@@ -151,6 +151,7 @@
 #include "SpecialEffectRecord.h"
 #include "aibench.h"                // scentest_*
 #include "newturncount.h"           // NewTurnCount::GetCurrentRound
+#include "intelligencewindow.h"     // IntelligenceWindow::GetAgreementTargets
 #include "Globals.h"
 #include "wonderutil.h"
 #include "ConstRecord.h"
@@ -8094,12 +8095,14 @@ SFN_ERROR Slic_TestMessageCount::Call(SlicArgList *args)
 	return SFN_ERROR_OK;
 }
 
-// TestSetAgreement(sender, receiver, PROPOSAL_...): makes an agreement between
-// the two players as an accepted proposal does (Diplomat::Execute_Agreement),
-// e.g. PROPOSAL_TREATY_TRADE_PACT. Check it with HasAgreement.
+// TestSetAgreement(sender, receiver, PROPOSAL_...[, value]): makes an
+// agreement between the two players as an accepted proposal does
+// (Diplomat::Execute_Agreement), e.g. PROPOSAL_TREATY_TRADE_PACT. Check it
+// with HasAgreement. value: the agreed pollution level, or percent for a
+// weapons reduction.
 SFN_ERROR Slic_TestSetAgreement::Call(SlicArgList *args)
 {
-	if (args->Count() != 3)
+	if (args->Count() != 3 && args->Count() != 4)
 		return SFN_ERROR_NUM_ARGS;
 
 	PLAYER_INDEX sender;
@@ -8129,9 +8132,45 @@ SFN_ERROR Slic_TestSetAgreement::Call(SlicArgList *args)
 	agreement.end                 = -1;
 	agreement.proposal.first_type = static_cast<PROPOSAL_TYPE>(type);
 
+	sint32 value;
+	if (args->Count() > 3)
+	{
+		if (!args->GetInt(3, value))
+			return SFN_ERROR_TYPE_ARGS;
+
+		agreement.proposal.first_arg.pollution = value;
+		agreement.proposal.first_arg.percent   = value / 100.0;
+	}
+
 	if (Diplomat::GetDiplomat(sender).Execute_Agreement(agreement))
 	{
 		AgreementMatrix::s_agreements.SetAgreement(agreement);
 	}
+	return SFN_ERROR_OK;
+}
+
+// TestAgreementTargets(player, visiblePlayer): writes the tooltip of the
+// treaty icons in the diplomacy and intelligence windows (agreed targets and
+// turns left, IntelligenceWindow::GetAgreementTargets) as a LOG line; 1 if
+// there is one, else 0.
+SFN_ERROR Slic_TestAgreementTargets::Call(SlicArgList *args)
+{
+	if (args->Count() != 2)
+		return SFN_ERROR_NUM_ARGS;
+
+	PLAYER_INDEX player;
+	if (!args->GetPlayer(0, player))
+		return SFN_ERROR_TYPE_ARGS;
+
+	PLAYER_INDEX visiblePlayer;
+	if (!args->GetPlayer(1, visiblePlayer))
+		return SFN_ERROR_TYPE_ARGS;
+
+	MBCHAR text[1024];
+	m_result.m_int = IntelligenceWindow::GetAgreementTargets(text, sizeof(text), player, visiblePlayer) ? 1 : 0;
+
+	MBCHAR line[1100];
+	snprintf(line, sizeof(line), "treaty tooltip: \"%s\"", text);
+	scentest_Log(line);
 	return SFN_ERROR_OK;
 }

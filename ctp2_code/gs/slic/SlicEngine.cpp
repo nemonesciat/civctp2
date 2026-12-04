@@ -999,6 +999,7 @@ void SlicEngine::AddBuiltinFunctions()
 	m_functionHash->Add(new Slic_TestCityHappinessReason);
 	m_functionHash->Add(new Slic_TestMessageCount);
 	m_functionHash->Add(new Slic_TestSetAgreement);
+	m_functionHash->Add(new Slic_TestAgreementTargets);
 
 }
 
