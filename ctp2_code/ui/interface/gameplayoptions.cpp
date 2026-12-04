@@ -77,12 +77,15 @@ static aui_Switch			*s_tutorialadvice			= NULL,
 
 							*s_leftHandedMouse			= NULL,
 							*s_wheelZoom				= NULL,
-							*s_middleDrag				= NULL;
+							*s_middleDrag				= NULL,
+							*s_edgeScroll				= NULL;
 
 static C3Slider				*s_mouseSpeed				= NULL;
 static c3_Static			*s_mouseSpeedN				= NULL;
 
 static BOOL					s_leftHandedMouseFlag = FALSE;
+
+static void gameplayoptions_wheelZoomPress(aui_Control *control, uint32 action, uint32 data, Cookie cookie);
 
 enum
 {
@@ -101,6 +104,7 @@ enum
 	GP_ENEMYHEALTH,
 	GP_WHEELZOOM,
 	GP_MIDDLEDRAG,
+	GP_EDGESCROLL,
 	GP_TOTAL
 };
 
@@ -121,6 +125,7 @@ static uint32 check[] =
 	GP_ENEMYHEALTH,
 	GP_WHEELZOOM,
 	GP_MIDDLEDRAG,
+	GP_EDGESCROLL,
 	GP_TOTAL
 };
 
@@ -154,8 +159,9 @@ sint32 gameplayoptions_updateData()
 	s_autoCenter->SetState(g_theProfileDB->IsAutoCenter());
 	s_autoTabSelect->SetState( g_theProfileDB->GetAutoSwitchTabs() );
 	s_EnemyHealth->SetState( g_theProfileDB->GetShowEnemyHealth() ); //emod4
-	s_wheelZoom->SetState( g_theProfileDB->IsWheelZoomAlone() );
+	s_wheelZoom->SetState( g_theProfileDB->GetWheelZoomModifier() );
 	s_middleDrag->SetState( g_theProfileDB->IsMiddleButtonDragsMap() );
+	s_edgeScroll->SetState( g_theProfileDB->IsScreenEdgeScroll() );
 
 	return 1;
 }
@@ -258,10 +264,13 @@ AUI_ERRCODE gameplayoptions_Initialize( void )
 	s_EnemyHealth		= spNew_aui_Switch(&errcode, windowBlock, "EnemyHealthButton",
 								gameplayoptions_checkPress, &check[GP_ENEMYHEALTH]);
 
+	// Four states, cycled by clicking: wheel alone, Ctrl, Alt, Shift.
 	s_wheelZoom			= spNew_aui_Switch(&errcode, windowBlock, "WheelZoomButton",
-								gameplayoptions_checkPress, &check[GP_WHEELZOOM]);
+								gameplayoptions_wheelZoomPress, &check[GP_WHEELZOOM]);
 	s_middleDrag		= spNew_aui_Switch(&errcode, windowBlock, "MiddleDragButton",
 								gameplayoptions_checkPress, &check[GP_MIDDLEDRAG]);
+	s_edgeScroll		= spNew_aui_Switch(&errcode, windowBlock, "EdgeScrollButton",
+								gameplayoptions_checkPress, &check[GP_EDGESCROLL]);
 
 
 
@@ -316,6 +325,14 @@ AUI_ERRCODE gameplayoptions_Cleanup()
 #undef mycleanup
 }
 
+// The wheel zoom switch has a state per key (see WheelZoomModifier); it
+// reports its new state when clicked.
+static void gameplayoptions_wheelZoomPress(aui_Control *control, uint32 action, uint32 data, Cookie cookie )
+{
+	if (action != (uint32)AUI_SWITCH_ACTION_ON && action != (uint32)AUI_SWITCH_ACTION_OFF) return;
+	g_theProfileDB->SetWheelZoomModifier((sint32)data);
+}
+
 void gameplayoptions_checkPress(aui_Control *control, uint32 action, uint32 data, Cookie cookie )
 {
 
@@ -343,8 +360,8 @@ void gameplayoptions_checkPress(aui_Control *control, uint32 action, uint32 data
 	case GP_BATTLEVIEWALWAYS: func = &ProfileDB::SetZoomedCombatAlways; break;
 	case GP_AUTOSAVE: func = &ProfileDB::SetAutoSave; break;
 	case GP_ENEMYHEALTH: func = &ProfileDB::SetEnemyHealth; break; //emod7
-	case GP_WHEELZOOM: func = &ProfileDB::SetWheelZoomAlone; break;
 	case GP_MIDDLEDRAG: func = &ProfileDB::SetMiddleButtonDragsMap; break;
+	case GP_EDGESCROLL: func = &ProfileDB::SetScreenEdgeScroll; break;
 	case GP_LEFTHANDEDMOUSE:
 		s_leftHandedMouseFlag = !state;
 		func = NULL;

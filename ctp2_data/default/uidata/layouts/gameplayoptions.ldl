@@ -123,9 +123,12 @@ GamePlayOptionsWindow {
 	WheelZoomButton:GAMEPLAY_CHECKBOX {
 		int	ypix	230
 		int	xpix	30
+		int	numstates	4
 		stringtable {
-			string	string0	"str_ldl_Wheel_Zoom_Ctrl"
-			string	string1	"str_ldl_Wheel_Zoom_Alone"
+			string	string0	"str_ldl_Wheel_Zoom_Alone"
+			string	string1	"str_ldl_Wheel_Zoom_Ctrl"
+			string	string2	"str_ldl_Wheel_Zoom_Alt"
+			string	string3	"str_ldl_Wheel_Zoom_Shift"
 		}
 	}
 	
@@ -177,6 +180,14 @@ GamePlayOptionsWindow {
 		stringtable {
 			string	string0	"str_ldl_Middle_Drag_Off"
 			string	string1	"str_ldl_Middle_Drag_On"
+		}
+	}
+	EdgeScrollButton:GAMEPLAY_CHECKBOX {
+		int	ypix	230
+		int	xpix	280
+		stringtable {
+			string	string0	"str_ldl_Edge_Scroll_Off"
+			string	string1	"str_ldl_Edge_Scroll_On"
 		}
 	}
 

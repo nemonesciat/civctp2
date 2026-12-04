@@ -137,11 +137,11 @@ KmScreen {
 
 	# The mouse map controls, worded by km_screen.cpp from the Gameplay options
 	MouseNote:CTP2_STANDARD_FONT {
-		int	xpix	25
-		int	ypix	336
-		int	widthpix	370
-		int	heightpix	20
-		string	just	"left"
+		int	xpix	325
+		int	ypix	290
+		int	widthpix	235
+		int	heightpix	60
+		string	textblttype	"fill"
 	}
 
 #	ResetButton:CTP2_STANDARD_FONT {

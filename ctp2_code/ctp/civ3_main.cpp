@@ -578,6 +578,31 @@ static bool ui_CheckForDragPan()
 #endif
 }
 
+/// Is the key chosen in Gameplay options for zooming with the mouse wheel held
+/// (WheelZoomModifier: 0 none, so the wheel alone zooms; 1 Ctrl; 2 Alt; 3 Shift)?
+static bool ui_IsWheelZoomModifierHeld()
+{
+	sint32 const modifier = g_theProfileDB ? g_theProfileDB->GetWheelZoomModifier() : 1;
+#if defined(USE_SDL)
+	SDL_Keymod const keys = SDL_GetModState();
+	switch (modifier)
+	{
+	case 0:  return true;
+	case 2:  return (keys & KMOD_ALT) != 0;
+	case 3:  return (keys & KMOD_SHIFT) != 0;
+	default: return (keys & KMOD_CTRL) != 0;
+	}
+#else
+	switch (modifier)
+	{
+	case 0:  return true;
+	case 2:  return (GetKeyState(VK_MENU) & 0x8000) != 0;
+	case 3:  return (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+	default: return (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+	}
+#endif
+}
+
 /// Handle mouse wheel operation
 /// \param delta Amount and direction of mouse wheel rotation
 void ui_HandleMouseWheel(sint16 delta)
@@ -592,16 +617,10 @@ void ui_HandleMouseWheel(sint16 delta)
 		// Scroll list box
 		box->ForceScroll(0, (delta < 0) ? 1 : -1);
 	}
-#if defined(USE_SDL)
-	else if ((SDL_GetModState() & KMOD_CTRL)
-	      || (g_theProfileDB && g_theProfileDB->IsWheelZoomAlone()))
-#else
-	else if ((GetKeyState(VK_CONTROL) & 0x8000)
-	      || (g_theProfileDB && g_theProfileDB->IsWheelZoomAlone()))
-#endif
+	else if (ui_IsWheelZoomModifierHeld())
 	{
-		// Ctrl+wheel zooms the main map (when available): up zooms in. With the
-		// WheelZoomAlone option (Gameplay options) the wheel zooms without Ctrl.
+		// Wheel + the chosen key (Ctrl by default, see Gameplay options) zooms
+		// the main map (when available): up zooms in.
 		// The plain wheel leaves the map alone (it used to scroll it up and
 		// down); the map moves with the arrow keys, the screen edges and the
 		// middle mouse button.
@@ -672,6 +691,14 @@ bool ui_CheckForScroll(void)
 
 	sint32 x = g_c3ui->TheMouse()->X();
 	sint32 y = g_c3ui->TheMouse()->Y();
+
+	if (g_theProfileDB && !g_theProfileDB->IsScreenEdgeScroll())
+	{
+		// Screen-edge scrolling switched off (Gameplay options): treat the
+		// mouse as away from the edges.
+		x = g_ScreenWidth / 2;
+		y = g_ScreenHeight / 2;
+	}
 
 	static bool     isMouseScrolling            = false;
 	static sint32   smoothX                     = 0;

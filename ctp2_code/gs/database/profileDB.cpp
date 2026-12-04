@@ -190,8 +190,9 @@ ProfileDB::ProfileDB()
     m_unitSpeed                         (1),
     m_mouseSpeed                        (SLIDER_MIDDLE),
     m_leftHandedMouse                   (FALSE),
-    m_wheelZoomAlone                    (FALSE),
+    m_wheelZoomModifier                 (1),
     m_middleButtonDragsMap              (TRUE),
+    m_screenEdgeScroll                  (TRUE),
     m_cityBuiltMessage                  (TRUE),
     m_useAttackMessages                 (FALSE),
     m_useOldRegisterClick               (FALSE),
@@ -402,8 +403,10 @@ ProfileDB::ProfileDB()
 	Var("UnitSpeed"                  , PV_NUM   , &m_unitSpeed                  , NULL, false);
 	Var("MouseSpeed"                 , PV_NUM   , &m_mouseSpeed                 , NULL, false);
 	Var("LeftHandedMouse"            , PV_BOOL  , &m_leftHandedMouse            , NULL);
-	Var("WheelZoomAlone"             , PV_BOOL  , &m_wheelZoomAlone             , NULL);
+	// Key held to zoom the map with the mouse wheel: 0 none, 1 Ctrl, 2 Alt, 3 Shift
+	Var("WheelZoomModifier"          , PV_NUM   , &m_wheelZoomModifier          , NULL);
 	Var("MiddleButtonDragsMap"       , PV_BOOL  , &m_middleButtonDragsMap       , NULL);
+	Var("ScreenEdgeScroll"           , PV_BOOL  , &m_screenEdgeScroll           , NULL);
 
 	Var("CityBuiltMessage"           , PV_BOOL  , &m_cityBuiltMessage           , NULL, false);
 	Var("UseAttackMessages"          , PV_BOOL  , &m_useAttackMessages          , NULL, false);
