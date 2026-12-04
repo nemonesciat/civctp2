@@ -98,7 +98,8 @@ machine from their own copy of the game**, with the tools in [`tools/hdui/`](../
 | `ctp2_images.py` | Reads the UI art: `pic565.zfs` and `pat565.zfs` archives (RIM images) and loose TGA files. |
 | `upscale.py` | Upscales 2x: Lanczos with light sharpening, seamless wrap-around for tiling textures, exact chroma-key (magenta or black) transparency with smooth outlines. |
 | `contact_sheet.py`, `compare.py` | Contact sheets and before/after comparisons. |
-| `mock_window.py` | A mock window built from the real art, today vs HD, with optical label centring. |
+| `mock_window.py` | A mock window built from the real art, today vs HD, with labels centred in their buttons. |
+| `remaster.py` | Redraws the standard button frame (`b1_*_nodule`) from a model of the original, crisp at any size, in its normal, highlighted and pressed states. |
 | `preview_page.py` | An HTML preview page of all of the above. |
 
 Output goes to `local/hd-ui/`, which is git-ignored. Full run: 2,297 images (36.5
