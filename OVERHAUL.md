@@ -23,7 +23,7 @@ The work happens in three phases, in order. Issue numbers such as #458 refer to 
 
 Make the project safe to change.
 
-- [ ] Automatic Windows builds on GitHub for every push and pull request (#6, #121).
+- [x] Automatic Windows builds on GitHub for every push and pull request (#6, #121).
 - [ ] Fix known crashes and freezes: ending a turn in older saves (#480), mouse events
       in invalid regions (#402), freezing on Windows 11 (#432).
 - [ ] Save-game robustness (#253, #429).
@@ -157,6 +157,8 @@ For Linux, see the upstream [README](README.md#building-on-linux).
 |---|---|---|
 | Windows build fix | `fix/windows-build` | Builds succeed when the repository path contains spaces. Quoted the `flex`, `byacc` and `ctpdb` build steps; fixed FFmpeg's use of `max_align_t` under MSVC. |
 | Project docs | `docs/project-docs` | This file and the [engine guide](doc/ENGINE.md). |
+| Windows CI | `ci/windows-build` | GitHub Actions builds Final-SDL x64 with Visual Studio 2022 on every push and pull request. |
+| Roadmap | `docs/roadmap` | The three-phase roadmap above. |
 
 ## Credits and licence
 
