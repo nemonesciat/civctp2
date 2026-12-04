@@ -46,8 +46,9 @@ Interface, audio and graphics.
   - [ ] Widescreen layout fixes.
   - [x] UI scale factor (`UIScale`) with HD art and natively rendered text.
   - [ ] Remaining UI scale gaps, centred labels, the map at full resolution.
-- [ ] **Interface:** fix known UI bugs: the wages slider (#27), the diplomacy window
-      staying open (#245), missing messages (#221, #231).
+- [x] **Interface:** known UI bugs: the wages slider (#27, already fixed upstream), the
+      diplomacy outcome window (#245), piracy message (#221), pact targets (#231).
+      Still to check in play: #245, #221 and #231 (no test game had them yet).
 - [ ] **Graphics:** sprite glitches (#394, #454); map zoom and rendering improvements.
 
 ### Phase 3: A better game
@@ -181,6 +182,7 @@ For Linux, see the upstream [README](README.md#building-on-linux).
 | HD UI tools | `feature/hd-ui-tools` | Tools that generate HD interface art from your own copy of the game, and the [high-resolution plan](doc/HIGHRES.md). |
 | Scaling switches | `feature/widescreen-layout` | Sharp Scaling and Whole-Number Scaling switches on the Graphics options screen, applied at once. |
 | UI scale | `feature/ui-scale`, `feature/ui-scale-text`, `feature/ui-scale-hd-art` | `UIScale=2`: the game renders at full resolution (for example 4K) with the interface laid out as at half that size, text drawn natively and HD art used where installed. See the [plan](doc/HIGHRES.md). |
+| UI bugs | `fix/ui-bugs` | The AI waits while the diplomacy window shows the outcome of its talks with you (#245); an immediate message when you pirate your own import (#221); pact targets and turns left in the treaty tooltip (#231). |
 
 ## Credits and licence
 
