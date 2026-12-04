@@ -42,6 +42,7 @@ it would appear on a high-resolution screen: <b>today</b> is the original stretc
 with smooth filtering (what the game does now), <b>HD</b> is the upscaled art, with
 text rendered natively at 2&times; and centred optically. View this page at 100% zoom.</p>
 
+{ingame}
 <h2>A window, today vs HD</h2>
 <p class="note">A mockup assembled from the real art (marble background, bronze
 border, parchment panel, title bar, buttons, icons, Arial at the game's sizes).
@@ -64,6 +65,23 @@ textures tile seamlessly; keyed art (magenta) keeps exact transparency.</p>
 {cards}
 </div>
 </main></body></html>
+"""
+
+# Shown only if the screenshots exist in the preview folder (taken from a real run).
+INGAME = """<h2>In the game: sharp scaling (ready to try)</h2>
+<p class="note">Real screenshots on a 3840&times;2160 screen with the game at
+1920&times;1080, an exact 2&times; scale. Left: today's smooth scaling. Right: the new
+<code>SharpScaling=Yes</code> option. Enlarged 2&times; so the difference is visible.</p>
+<img src="ingame_menu_sharp_vs_smooth.png" style="max-width:100%">
+<h2>Widescreen today (what step 2 fixes)</h2>
+<p class="note">The same 1920&times;1080 game on 16:9, scaled down to fit here. The map
+uses the full width, but the interface is still laid out for 4:3: the 800&times;600 main
+menu floats in the middle, and the control panel and minimap are small and pushed into
+the corners.</p>
+<div class="pair">
+  <figure><figcaption>Main menu</figcaption><img src="ingame_menu_1080_on_4k.png" width="640"></figure>
+  <figure><figcaption>In game</figcaption><img src="ingame_map_1080_on_4k.png" width="640"></figure>
+</div>
 """
 
 CARD = """<div class="card"><span class="uses">{uses}&times;</span><h3>{name}</h3>
@@ -114,7 +132,9 @@ def main():
 
     out = root / "preview" / "index.html"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(PAGE.format(count=len(cards), cards="\n".join(cards)), encoding="utf-8")
+    ingame = INGAME if (out.parent / "ingame_menu_sharp_vs_smooth.png").exists() else ""
+    out.write_text(PAGE.format(count=len(cards), cards="\n".join(cards), ingame=ingame),
+                   encoding="utf-8")
     print("wrote", out, "with", len(cards), "images")
 
 
