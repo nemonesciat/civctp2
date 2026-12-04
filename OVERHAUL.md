@@ -24,8 +24,10 @@ The work happens in three phases, in order. Issue numbers such as #458 refer to 
 Make the project safe to change.
 
 - [x] Automatic Windows builds on GitHub for every push and pull request (#6, #121).
-- [ ] Fix known crashes and freezes: ending a turn in older saves (#480), mouse events
-      in invalid regions (#402), freezing on Windows 11 (#432).
+- [x] Crash when a city revolts in an older save (#480).
+- [x] Crash on list box clicks that hit no item (#402).
+- [ ] Freezing on Windows 11 (#432): reported with the DirectX build; check whether the
+      SDL build is affected.
 - [ ] Save-game robustness (#253, #429).
 
 ### Phase 2: Playable on a modern PC
@@ -159,6 +161,8 @@ For Linux, see the upstream [README](README.md#building-on-linux).
 | Project docs | `docs/project-docs` | This file and the [engine guide](doc/ENGINE.md). |
 | Windows CI | `ci/windows-build` | GitHub Actions builds Final-SDL x64 with Visual Studio 2022 on every push and pull request. |
 | Roadmap | `docs/roadmap` | The three-phase roadmap above. |
+| List box crash | `fix/listbox-null-item` | Clicks that map to no list item are ignored instead of crashing (#402). |
+| Revolt crash | `fix/revolt-ghost-unit` | Stale unit ids are purged from city cells on load and skipped when a city revolts (#480). |
 
 ## Credits and licence
 
