@@ -3393,10 +3393,29 @@ void TiledMap::DrawCityNames(aui_Surface * mapSurf, sint32 layer)
 		return;
 	}
 
+	// On an enlarged map the labels are drawn on the window by PresentMix.
+	if (LabelsAfterPresent()) {
+		return;
+	}
+
 	// Labels are drawn in label pixels (logical interface pixels) so they keep
 	// their interface size at every zoom level, see MapLabelCanvas. At label
 	// scale 1 (UIScale 1, display factor 1) those are the map pixels.
 	MapLabelCanvas canvas(mapSurf, m_uiScale, m_displayFactor);
+	DrawCityLabels(canvas);
+}
+
+void TiledMap::AddLabelDirty(MapLabelCanvas & canvas, const RECT & rect)
+{
+	if (canvas.OnWindow()) {
+		canvas.Drawn(rect);
+	} else {
+		AddDirtyRectToMix(canvas.ToMap(rect));
+	}
+}
+
+void TiledMap::DrawCityLabels(MapLabelCanvas & canvas)
+{
 	aui_Surface * surf = NULL; // the label surface, from the first city drawn
 
 	sint32 showCityProd = g_theProfileDB->IsShowCityProduction();
@@ -3693,7 +3712,7 @@ void TiledMap::DrawCityNames(aui_Surface * mapSurf, sint32 layer)
 									outerBuildItemRect, playerColor, alpha);
 							outerBuildItemRect.right = buildItemTimeRect.right;
 
-							AddDirtyRectToMix(canvas.ToMap(outerBuildItemRect));
+							AddLabelDirty(canvas, outerBuildItemRect);
 						}
 						RECT cityIconsRect = DrawCityIcons(canvas, owner, fog, outerCityNameRect,isBioInfected,
 								isNanoInfected, isConverted, isFranchised, isInjoined, wasHappinessAttacked,
@@ -3704,13 +3723,13 @@ void TiledMap::DrawCityNames(aui_Surface * mapSurf, sint32 layer)
 							cityIconsRect.left -= 1;
 							canvas.ShadowRect(cityIconsRect);
 						}
-						AddDirtyRectToMix(canvas.ToMap(cityIconsRect));
+						AddLabelDirty(canvas, cityIconsRect);
 
 						RECT cityEnslavedRect = DrawCityEnslaved(canvas, outerCityNameRect, owner, slaveBits, alpha);
 						if (fog) {
 							canvas.ShadowRect(cityEnslavedRect);
 						}
-						AddDirtyRectToMix(canvas.ToMap(cityEnslavedRect));
+						AddLabelDirty(canvas, cityEnslavedRect);
 
 						primitives_ClippedFrame16(*surf, outerCityNameRect.left, outerCityNameRect.top,
 								outerCityNameRect.right - outerCityNameRect.left,
@@ -3718,7 +3737,7 @@ void TiledMap::DrawCityNames(aui_Surface * mapSurf, sint32 layer)
 						if (fog) {
 							canvas.ShadowRect(outerCityNameRect);
 						}
-						AddDirtyRectToMix(canvas.ToMap(outerCityNameRect));
+						AddLabelDirty(canvas, outerCityNameRect);
 
 						RECT religionIconsRect = DrawCityReligionIcons(canvas, pos, owner, cityIconsRect,
 								hasReligionIcon, alpha);
@@ -3727,7 +3746,7 @@ void TiledMap::DrawCityNames(aui_Surface * mapSurf, sint32 layer)
 							religionIconsRect.left -= 1;
 							canvas.ShadowRect(religionIconsRect);
 						}
-						AddDirtyRectToMix(canvas.ToMap(religionIconsRect));
+						AddLabelDirty(canvas, religionIconsRect);
 
 						/* As far as could be determined this is not used.
 						RECT specialIconsRect = DrawCitySpecialIcons(canvas, pos, owner, religionIconsRect,
@@ -3737,7 +3756,7 @@ void TiledMap::DrawCityNames(aui_Surface * mapSurf, sint32 layer)
 							specialIconsRect.left -= 1;
 							canvas.ShadowRect(specialIconsRect);
 						}
-						AddDirtyRectToMix(canvas.ToMap(specialIconsRect));
+						AddLabelDirty(canvas, specialIconsRect);
 						*/
 					}
 				}
@@ -4606,28 +4625,48 @@ void TiledMap::DrawNationalBorders(aui_Surface & surf, const MapPoint & pos)
 
 void TiledMap::DrawChatText()
 {
+	// On an enlarged map the chat is drawn on the window by PresentMix.
+	if (LabelsAfterPresent()) return;
+
 	if(g_screenManager && g_screenManager->GetSurface())
 	{
 		if(m_font)
 		{
+			aui_Surface *mixSurf = g_screenManager->GetSurface();
+			g_screenManager->UnlockSurface();
+
+			sint32 c = 0;
+			{
+				MapLabelCanvas canvas(mixSurf, m_uiScale, m_displayFactor);
+				RECT chatRect;
+				c = DrawChatLines(canvas, chatRect);
+				m_chatRect = canvas.ToMap(chatRect);
+			}
+			g_screenManager->LockSurface(mixSurf);
+
+			if(c > 0) {
+				AddDirtyRectToMix(m_chatRect);
+			}
+		}
+	}
+}
+
+// The chat sits at a fixed place over the map: positions and text are in
+// label pixels (logical interface pixels), see MapLabelCanvas. chatRect: the
+// lines' rectangle; returns the number of lines.
+sint32 TiledMap::DrawChatLines(MapLabelCanvas & canvas, RECT & chatRect)
+{
 			sint32 height = m_font->GetMaxHeight();
 			sint32 x = 150;
 			sint32 y = k_NUM_CHAT_LINES * height + 100;
 			RECT rect;
-			m_chatRect.left = rect.left = x;
-			m_chatRect.right = rect.right = x;
-			m_chatRect.top = rect.top = y + height;
-			m_chatRect.bottom = rect.bottom = y + height;
+			chatRect.left = rect.left = x;
+			chatRect.right = rect.right = x;
+			chatRect.top = rect.top = y + height;
+			chatRect.bottom = rect.bottom = y + height;
 			sint32 c = 0;
 
-			aui_Surface *mixSurf = g_screenManager->GetSurface();
-			g_screenManager->UnlockSurface();
-
 			{
-			// The chat sits at a fixed place over the map: positions and text
-			// are in label pixels (logical interface pixels), see
-			// MapLabelCanvas; m_chatRect ends up in map pixels.
-			MapLabelCanvas canvas(mixSurf, m_uiScale, m_displayFactor);
 			RECT footprint = { x - 2, 100 - 2, canvas.Width(), y + height + 2 };
 			aui_Surface *tempSurf = canvas.Begin(&footprint) ? canvas.Surface() : NULL;
 			if (tempSurf)
@@ -4644,7 +4683,7 @@ void TiledMap::DrawChatText()
 						m_font->DrawString(tempSurf, &timeRect, &timeRect, timebuf, 0, GetColorRef(COLOR_WHITE), 0);
 						timeRect.right++;
 						timeRect.bottom++;
-						AddDirtyRectToMix(canvas.ToMap(timeRect));
+						AddLabelDirty(canvas, timeRect);
 					} else {
 						sprintf(timebuf, "%s: %s", g_theStringDB->GetNameStr("NETWORK_CURRENT_PLAYER"), g_player[g_selected_item->GetCurPlayer()] && g_player[g_selected_item->GetCurPlayer()]->m_civilisation->m_id != 0 ? g_player[g_selected_item->GetCurPlayer()]->m_civilisation->GetLeaderName() : "---");
 						timeRect.right = timeRect.left + m_font->GetStringWidth(timebuf);
@@ -4654,7 +4693,7 @@ void TiledMap::DrawChatText()
 						m_font->DrawString(tempSurf, &timeRect, &timeRect, timebuf, 0, GetColorRef(color), 0);
 						timeRect.right++;
 						timeRect.bottom++;
-						AddDirtyRectToMix(canvas.ToMap(timeRect));
+						AddLabelDirty(canvas, timeRect);
 					}
 				}
 	
@@ -4662,9 +4701,9 @@ void TiledMap::DrawChatText()
 				for(; walk.IsValid() && c < k_NUM_CHAT_LINES; walk.Next(), c++)
 				{
 					rect.right = rect.left + m_font->GetStringWidth(walk.GetObj()->m_text);
-					m_chatRect.right = std::max(m_chatRect.right, rect.right);
+					chatRect.right = std::max(chatRect.right, rect.right);
 					rect.top -= height;
-					m_chatRect.top -= height;
+					chatRect.top -= height;
 					COLOR      color = g_colorSet->ComputePlayerColor(walk.GetObj()->m_sender);
 					m_font->DrawString(tempSurf, &rect, &rect, walk.GetObj()->m_text, 0, GetColorRef(COLOR_BLACK), 0);
 					OffsetRect(&rect, -1, -1);
@@ -4675,18 +4714,11 @@ void TiledMap::DrawChatText()
 			}
 
 			if(c > 0) {
-				m_chatRect.right++;
-				m_chatRect.bottom++;
+				chatRect.right++;
+				chatRect.bottom++;
 			}
-			m_chatRect = canvas.ToMap(m_chatRect);
 			}
-			g_screenManager->LockSurface(mixSurf);
-
-			if(c > 0) {
-				AddDirtyRectToMix(m_chatRect);
-			}
-		}
-	}
+			return c;
 }
 
 void TiledMap::AddChatDirtyRectToMap()

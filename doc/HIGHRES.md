@@ -180,23 +180,34 @@ resolves to map pixels (2 logical pixels when D is 2 at UIScale 1).
 
 **Map labels** (`feature/map-text`, `gfx/tilesys/maplabelcanvas.h`). City labels
 (name, population, growth and production boxes, their icons), army names and other
-`DrawSomeText` text, cell text, chat lines and the scenario editor's start location
+`DrawSomeText` text, chat lines, cell text and the scenario editor's start location
 labels keep their interface size at every zoom level. They are laid out in *label
-pixels*, logical interface pixels, and `MapLabelCanvas` stands for the map surface
-at the label scale S / D (map pixels per label pixel); anchors convert with
-`ToLabel`, dirty rectangles back with `ToMap`:
-- S = D (UIScale 1 at D = 1, the default view; UIScale 2 at D = 2): the map surface
-  itself, drawn exactly as before (blocky at UIScale 2, D = 2, as it always was).
-- S > D (UIScale 2, the full detail levels): a view of the map's pixels with UI
-  scale 2, as an interface window: text natively from the font at twice the point
-  size, frames and icons enlarged through `ScaledDraw`; label boxes and fog shadows
-  are painted on the real pixels so map and text under them stay sharp.
-- D > S (the enlarged closest levels): the label is drawn at its normal size on a
-  stand-in D / S times as large, started as an enlarged copy of the map, and
-  averaged back into the map pixels that changed: right size after enlargement,
-  anti-aliased but soft (frames come out lighter).
-The map font itself is unchanged, so `InfoBar` and the city screen's work map,
-which share it, are not affected.
+pixels*, logical interface pixels (label = map pixels x D / S), on a
+`MapLabelCanvas`; anchors convert with `ToLabel`, dirty rectangles back with `ToMap`:
+- D = 1: drawn into the map's mix. At UIScale 1 the canvas is the map surface
+  itself, exactly as before. At UIScale 2 (the full detail levels) it is a view of
+  the mix's pixels with UI scale 2, as an interface window: text natively from the
+  font at twice the point size, frames and icons enlarged through `ScaledDraw`;
+  label boxes and fog shadows are painted on the real pixels so map and text under
+  them stay sharp.
+- D > 1 (the enlarged levels, among them the default 96 level at UIScale 2): the
+  labels are not drawn into the map at all but on the background window's surface
+  (real resolution, scale S) right after `PresentMix` has enlarged the mix into it
+  (`DrawLabelsOnWindow`), in logical pixels: crisp like the interface. City labels
+  are laid out there from the map's state; `DrawSomeText` over the mix (army names,
+  unit labels) is collected in each frame's `RepaintSprites` (`m_postTexts`, moved
+  along by `OffsetSprites` when the map scrolls a step) and drawn there, as is the
+  chat. As the mix then never holds labels, the window under them is always the
+  enlarged mix: the rectangles drawn on are presented again by the next
+  `PresentMix` (`m_lastLabelRects`), which clears them before they are drawn anew,
+  and labels are clipped to the part of the window the mix covers. Panning moves the
+  window with its labels; a scroll step re-presents everything.
+- Cell text (drawn into the map surface) and the start location labels stay in the
+  mix; when D > S they use a stand-in D / S times as large that is averaged back:
+  the right size, but soft.
+Unit decorations (heralds and their stack numbers, health bars, the fortify "F")
+and city walls are art and scale with the map. The map font itself is unchanged,
+so `InfoBar` and the city screen's work map, which share it, are not affected.
 
 **Smooth scrolling** (`TiledMap::PanView`). The map still scrolls by whole tile
 columns and half rows (`ScrollMap`), but what is less than a step is kept as a pan

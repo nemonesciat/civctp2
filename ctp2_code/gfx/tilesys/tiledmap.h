@@ -100,6 +100,9 @@ extern TiledMap *   g_tiledMap;
 // Project dependencies
 //----------------------------------------------------------------------------
 
+#include <string>
+#include <vector>
+
 #ifndef __SPRITETEST__
 #include "aui.h"
 #include "aui_mouse.h"
@@ -273,6 +276,19 @@ public:
 
 	void            DrawChatText();
 	void            AddChatDirtyRectToMap();
+
+	// Map labels at the interface's size, see MapLabelCanvas. When the map
+	// is enlarged (display factor above 1) the labels are not drawn into the
+	// map but onto the background window after the enlargement, in
+	// PresentMix, so they are crisp at the real resolution.
+	bool            LabelsAfterPresent() const { return m_displayFactor > 1; }
+	void            DrawCityLabels(MapLabelCanvas & canvas);
+	RECT            DrawSomeTextOn(MapLabelCanvas & canvas, MBCHAR const * text, sint32 tx, sint32 ty,
+	                               COLORREF bgColorRef, COLORREF fgColorRef);
+	sint32          DrawChatLines(MapLabelCanvas & canvas, RECT & chatRect);
+	void            AddLabelDirty(MapLabelCanvas & canvas, const RECT & rect);
+	void            DrawLabelsOnWindow(aui_Surface * windowSurface, aui_DirtyList * windowDirty,
+	                                   sint32 width, sint32 height);
 
 #ifdef _DEBUG
 	void            DrawRectMetrics();
@@ -710,6 +726,18 @@ protected:
 	GridRect		**m_gridRects;
 
 	RECT m_chatRect;
+
+	// Labels drawn on the background window (LabelsAfterPresent).
+	struct PostText
+	{
+		std::string text;
+		sint32      tx, ty;     // map pixels
+		COLORREF    bgColorRef;
+		COLORREF    fgColorRef;
+	};
+	std::vector<PostText> m_postTexts;        // DrawSomeText of the last frame
+	bool                  m_recordPostTexts;  // collecting them (RepaintSprites)
+	std::vector<RECT>     m_lastLabelRects;   // drawn on the window, map pixels
 
 private:
 	void DrawUnfinishedPath(aui_Surface & surface, const Army & army);

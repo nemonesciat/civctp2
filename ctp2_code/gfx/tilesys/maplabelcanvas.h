@@ -7,28 +7,36 @@
 //----------------------------------------------------------------------------
 //
 // The map draws in map pixels, which the display factor D enlarges on the
-// way to the screen (see TiledMap::MapToLogical). Labels drawn into the map
-// (city names and their boxes, population, production, chat, army names)
-// should keep the size they have on the interface instead: one logical
-// interface pixel is S / D map pixels (S = UIScale), the *label scale*.
+// way to the screen (see TiledMap::MapToLogical). Labels on the map (city
+// names and their boxes, population, production, chat, army names) should
+// keep the size they have on the interface instead. They are laid out in
+// *label pixels*, logical interface pixels: label = map pixels x D / S
+// (S = UIScale).
 //
-// MapLabelCanvas gives label code a surface in *label pixels* (logical
-// interface pixels), standing for a map surface:
+// MapLabelCanvas gives label code a surface in label pixels. On a map
+// surface (map pixels, scale 1):
 //
-// - S == D (label scale 1, among them UIScale 1 at D = 1, the default view):
-//   the map surface itself. Nothing changes.
+// - S == D: the map surface itself. Nothing changes (UIScale 1 at D = 1).
 // - S > D (UIScale 2 at D = 1, the full detail zoomed out levels): a view of
 //   the map surface's pixels with a UI scale of S / D, like an interface
 //   window at UIScale 2. Text is drawn natively from a font at twice the
 //   point size; lines, frames and icons go through ScaledDraw (enlarged);
-//   PaintRect and ShadowRect work on the map pixels directly, so the map
+//   PaintRect and ShadowRect work on the real pixels directly, so the map
 //   under a label box and the text under a fog shadow stay sharp.
-// - D > S (the enlarged closest levels): a stand-in surface D / S times the
-//   size of the map surface, started as an enlarged copy of the map; the
-//   labels are drawn on it at their normal size, and at the end every map
-//   pixel whose block of stand-in pixels changed gets the block's average.
-//   The labels come out at their normal size once the map is enlarged,
-//   anti-aliased but softer than on the interface.
+// - D > S: a stand-in surface D / S times the size of the map surface,
+//   started as an enlarged copy of the map; the labels are drawn on it at
+//   their normal size, and at the end every map pixel whose block of
+//   stand-in pixels changed gets the block's average (right size after
+//   enlargement, but soft). The map labels themselves do not use this any
+//   more when D > 1 (see the window below); only the cell text and the
+//   scenario editor's start location labels do.
+//
+// On the background window (Window constructor), when D > 1: the window's
+// surface is at the real resolution (scale S) and is drawn on after the map
+// has been enlarged into it (TiledMap::PresentMix), in logical pixels, like
+// an interface window: the labels come out crisp at every display factor.
+// Drawn() collects what was drawn, for the window's dirty list and for
+// clearing it again on the next present.
 //
 // Positions on the map convert with ToLabel (map -> label pixels), dirty
 // rectangles back with ToMap (rounding outwards).
@@ -57,57 +65,105 @@
 class MapLabelCanvas
 {
 public:
+	// A canvas standing for a map surface (map pixels, scale 1).
 	MapLabelCanvas(aui_Surface * mapSurface, sint32 uiScale, sint32 displayFactor)
 	:
-		m_map       (mapSurface),
-		m_up        (1),
-		m_down      (1),
-		m_surface   (mapSurface),
-		m_mapBase   (NULL),
-		m_mapLocked (false),
+		m_target    (mapSurface),
+		m_onWindow  (false),
+		m_mode      (MODE_DIRECT),
+		m_k         (1),
+		m_cUp       (1),
+		m_cDown     (1),
+		m_surface   (NULL),
+		m_real      (NULL),
+		m_base      (NULL),
+		m_locked    (false),
 		m_own       (NULL),
 		m_ownBase   (NULL),
+		m_realView  (NULL),
+		m_realBase  (NULL),
+		m_width     (0),
+		m_height    (0),
 		m_begun     (false)
 	{
-		if (uiScale > displayFactor && displayFactor > 0)
+		SetConversion(uiScale, displayFactor);
+
+		if (m_cUp > 1)
 		{
-			m_up = uiScale / displayFactor;
+			m_mode = MODE_VIEW;
+			m_k    = m_cUp;
 		}
-		else if (displayFactor > uiScale && uiScale > 0)
+		else if (m_cDown > 1)
 		{
-			m_down = displayFactor / uiScale;
+			m_mode = MODE_STANDIN;
+		}
+		else
+		{
+			// Until Begin, and after, the map surface itself.
+			m_surface = mapSurface;
 		}
 
-		// Until Begin, only the map surface itself can be drawn on, at label
-		// scale 1.
-		if (!IsDirect()) m_surface = NULL;
+		SetRect(&m_area, 0, 0, 0, 0);
 
+		if (mapSurface)
+		{
+			m_width  = ToLabel(mapSurface->Width());
+			m_height = ToLabel(mapSurface->Height());
+		}
+	}
+
+	// A canvas on the background window's surface (logical pixels, scale
+	// uiScale), drawn on after the map's enlargement. width and height: the
+	// logical part of the window the map covers.
+	MapLabelCanvas(aui_Surface * windowSurface, sint32 uiScale, sint32 displayFactor, sint32 width, sint32 height)
+	:
+		m_target    (windowSurface),
+		m_onWindow  (true),
+		m_mode      (MODE_VIEW),
+		m_k         (uiScale > 0 ? uiScale : 1),
+		m_cUp       (1),
+		m_cDown     (1),
+		m_surface   (NULL),
+		m_real      (NULL),
+		m_base      (NULL),
+		m_locked    (false),
+		m_own       (NULL),
+		m_ownBase   (NULL),
+		m_realView  (NULL),
+		m_realBase  (NULL),
+		m_width     (width),
+		m_height    (height),
+		m_begun     (false)
+	{
+		SetConversion(uiScale, displayFactor);
 		SetRect(&m_area, 0, 0, 0, 0);
 	}
 
 	~MapLabelCanvas() { End(); }
 
-	// Label pixels are map pixels (label scale 1).
-	bool IsDirect() const { return m_up == 1 && m_down == 1; }
+	// Label pixels are the map surface's pixels (label scale 1 on a map
+	// surface).
+	bool IsDirect() const { return m_mode == MODE_DIRECT; }
+	bool OnWindow() const { return m_onWindow; }
 
 	// Map pixels -> label pixels (rounded down).
 	sint32 ToLabel(sint32 v) const
 	{
-		if (m_up > 1)   return FloorDiv(v, m_up);
-		if (m_down > 1) return v * m_down;
+		if (m_cUp > 1)   return FloorDiv(v, m_cUp);
+		if (m_cDown > 1) return v * m_cDown;
 		return v;
 	}
 
 	// Label pixels -> map pixels, rounded down or up.
 	sint32 ToMapFloor(sint32 v) const
 	{
-		if (m_up > 1)   return v * m_up;
-		if (m_down > 1) return FloorDiv(v, m_down);
+		if (m_cUp > 1)   return v * m_cUp;
+		if (m_cDown > 1) return FloorDiv(v, m_cDown);
 		return v;
 	}
 	sint32 ToMapCeil(sint32 v) const
 	{
-		if (m_down > 1) return FloorDiv(v + m_down - 1, m_down);
+		if (m_cDown > 1) return FloorDiv(v + m_cDown - 1, m_cDown);
 		return ToMapFloor(v);
 	}
 
@@ -126,53 +182,86 @@ public:
 	}
 
 	// The size of the label surface, valid before Begin.
-	sint32 Width() const  { return m_map ? ToLabel(m_map->Width())  : 0; }
-	sint32 Height() const { return m_map ? ToLabel(m_map->Height()) : 0; }
+	sint32 Width() const  { return m_width; }
+	sint32 Height() const { return m_height; }
 
 	// Prepares the label surface. footprint: the label pixels the drawing may
-	// touch (generous is fine; NULL for all). Only needed by the reduced
-	// (D > S) mode, which copies that area to the stand-in and back.
-	// At label scale 1 nothing happens: the map surface is used as it is,
-	// locked or not as the caller left it. Otherwise the map surface must
-	// not be locked by someone else.
+	// touch (generous is fine; NULL for all). Only the stand-in (D > S on a
+	// map surface) uses it, copying that area to the stand-in and back.
+	// Directly on a map surface nothing happens: it is used as it is, locked
+	// or not as the caller left it. Otherwise the target must not be locked
+	// by someone else.
 	bool Begin(const RECT * footprint = NULL)
 	{
 		if (m_begun) return m_surface != NULL;
 		m_begun = true;
 
-		if (!m_map) { m_surface = NULL; return false; }
+		if (!m_target) { m_surface = NULL; return false; }
 		if (IsDirect()) return true;
 
 		m_surface = NULL;
-		// The map's surfaces are in map pixels, without a UI scale.
-		if (m_map->BytesPerPixel() != 2 || m_map->Scale() != 1) return false;
 
-		m_mapBase = m_map->Buffer();
-		if (!m_mapBase)
+		// Map surfaces are in map pixels without a UI scale; the window's
+		// scale is the UI scale.
+		sint32 const expectedScale = m_onWindow ? m_k : 1;
+		if (m_target->BytesPerPixel() != 2 || m_target->Scale() != expectedScale) return false;
+
+		m_base = m_target->Buffer();
+		if (!m_base)
 		{
-			if (m_map->Lock(NULL, (LPVOID *)&m_mapBase, 0) != AUI_ERRCODE_OK || !m_mapBase)
+			if (m_target->Lock(NULL, (LPVOID *)&m_base, 0) != AUI_ERRCODE_OK || !m_base)
 			{
-				m_mapBase = NULL;
+				m_base = NULL;
 				return false;
 			}
-			m_mapLocked = true;
+			m_locked = true;
 		}
 
 		AUI_ERRCODE errcode = AUI_ERRCODE_OK;
-		sint32 const w = m_map->Width();
-		sint32 const h = m_map->Height();
-
-		if (m_up > 1)
+		sint32 w = m_target->RealWidth();
+		sint32 h = m_target->RealHeight();
+		if (m_onWindow)
 		{
-			// A view of the map's pixels with a UI scale.
-			m_own = new aui_Surface(&errcode, w, h, 16, m_map->Pitch(), m_mapBase);
+			// Only the part of the window the map covers: the labels are
+			// clipped to it, as only that is presented again to clear them.
+			w = std::min<sint32>(w, m_width * m_k);
+			h = std::min<sint32>(h, m_height * m_k);
+			if (w <= 0 || h <= 0) { Release(); return false; }
+		}
+
+		if (m_mode == MODE_VIEW)
+		{
+			// A view of the target's real pixels with the label's UI scale.
+			m_own = new aui_Surface(&errcode, w, h, 16, m_target->Pitch(), m_base);
 			if (!AUI_SUCCESS(errcode)) { Release(); return false; }
-			m_own->SetScale(m_up);
+			m_own->SetScale(m_k);
+
+			if (m_k > 1)
+			{
+				if (m_onWindow)
+				{
+					// The real pixels at scale 1, for PaintRect and ShadowRect.
+					m_realView = new aui_Surface(&errcode, w, h, 16, m_target->Pitch(), m_base);
+					if (!AUI_SUCCESS(errcode)) { Release(); return false; }
+					if (m_realView->Lock(NULL, &m_realBase, 0) != AUI_ERRCODE_OK)
+					{
+						m_realBase = NULL;
+						Release();
+						return false;
+					}
+					m_real = m_realView;
+				}
+				else
+				{
+					m_real = m_target;
+				}
+			}
 		}
 		else
 		{
-			sint32 const bigW = w * m_down;
-			sint32 const bigH = h * m_down;
+			sint32 const f    = m_cDown;
+			sint32 const bigW = w * f;
+			sint32 const bigH = h * f;
 			if (Buffer().size() < size_t(bigW) * size_t(bigH))
 			{
 				Buffer().resize(size_t(bigW) * size_t(bigH));
@@ -212,13 +301,13 @@ public:
 		return true;
 	}
 
-	// Finishes the drawing: in the reduced mode, writes the changed pixels
-	// back into the map. Called by the destructor.
+	// Finishes the drawing: for the stand-in, writes the changed pixels back
+	// into the map. Called by the destructor.
 	void End()
 	{
 		if (!m_begun || IsDirect()) return;
 
-		if (m_own && m_down > 1 && m_surface)
+		if (m_own && m_mode == MODE_STANDIN && m_surface)
 		{
 			Transfer(true);
 		}
@@ -230,22 +319,27 @@ public:
 	// The surface to draw the labels on, in label pixels (NULL if Begin failed).
 	aui_Surface * Surface() const { return m_surface; }
 
+	// On the window: records a rectangle (label pixels, right and bottom
+	// exclusive) that was drawn on.
+	void Drawn(const RECT & rect) { m_drawn.push_back(rect); }
+	std::vector<RECT> const & DrawnRects() const { return m_drawn; }
+
 	// primitives_ClippedPaintRect16 (rect inclusive) and
 	// primitives_ClippedPaint16 in label pixels.
 	void PaintRect(const RECT & rect, Pixel16 color, uint8 alpha = pixelutils_OPAQUE)
 	{
 		if (!m_surface) return;
 
-		if (m_up > 1)
+		if (m_real)
 		{
 			RECT real =
 			{
-				rect.left * m_up,
-				rect.top * m_up,
-				rect.right * m_up + m_up - 1,
-				rect.bottom * m_up + m_up - 1
+				rect.left * m_k,
+				rect.top * m_k,
+				rect.right * m_k + m_k - 1,
+				rect.bottom * m_k + m_k - 1
 			};
-			primitives_ClippedPaintRect16(*m_map, real, color, alpha);
+			primitives_ClippedPaintRect16(*m_real, real, color, alpha);
 		}
 		else
 		{
@@ -264,10 +358,10 @@ public:
 	{
 		if (!m_surface) return;
 
-		if (m_up > 1)
+		if (m_real)
 		{
-			RECT real = { rect.left * m_up, rect.top * m_up, rect.right * m_up, rect.bottom * m_up };
-			primitives_ClippedShadowRect16(*m_map, real);
+			RECT real = { rect.left * m_k, rect.top * m_k, rect.right * m_k, rect.bottom * m_k };
+			primitives_ClippedShadowRect16(*m_real, real);
 		}
 		else
 		{
@@ -276,6 +370,20 @@ public:
 	}
 
 private:
+	enum Mode { MODE_DIRECT, MODE_VIEW, MODE_STANDIN };
+
+	void SetConversion(sint32 uiScale, sint32 displayFactor)
+	{
+		if (uiScale > displayFactor && displayFactor > 0)
+		{
+			m_cUp = uiScale / displayFactor;
+		}
+		else if (displayFactor > uiScale && uiScale > 0)
+		{
+			m_cDown = displayFactor / uiScale;
+		}
+	}
+
 	static sint32 FloorDiv(sint32 v, sint32 d)
 	{
 		return (v >= 0) ? (v / d) : -((-v + d - 1) / d);
@@ -297,22 +405,31 @@ private:
 		m_own     = NULL;
 		m_ownBase = NULL;
 
-		if (m_mapLocked && m_mapBase) m_map->Unlock(m_mapBase);
-		m_mapLocked = false;
-		m_mapBase   = NULL;
+		if (m_realView)
+		{
+			if (m_realBase) m_realView->Unlock(m_realBase);
+			delete m_realView;
+		}
+		m_realView = NULL;
+		m_realBase = NULL;
+		m_real     = NULL;
+
+		if (m_locked && m_base) m_target->Unlock(m_base);
+		m_locked = false;
+		m_base   = NULL;
 	}
 
-	// Reduced mode. back == false: enlarge the map's area into the stand-in.
+	// Stand-in. back == false: enlarge the map's area into the stand-in.
 	// back == true: give every map pixel whose block changed the block's
 	// average.
 	void Transfer(bool back)
 	{
 		if (m_area.left >= m_area.right) return;
 
-		sint32 const    f        = m_down;
-		sint32 const    mapPitch = m_map->Pitch() / 2;
-		sint32 const    bigPitch = m_map->Width() * f;
-		uint16 *        mapBase  = (uint16 *)m_mapBase;
+		sint32 const    f        = m_cDown;
+		sint32 const    mapPitch = m_target->Pitch() / 2;
+		sint32 const    bigPitch = m_target->RealWidth() * f;
+		uint16 *        mapBase  = (uint16 *)m_base;
 		uint16 *        bigBase  = &Buffer()[0];
 		bool const      is565    = g_is565Format != 0;
 		sint32 const    n        = f * f;
@@ -378,16 +495,25 @@ private:
 		}
 	}
 
-	aui_Surface *   m_map;       // the map surface, map pixels, scale 1
-	sint32          m_up;        // label scale S / D when above 1
-	sint32          m_down;      // D / S when the label scale is below 1
-	aui_Surface *   m_surface;   // what labels are drawn on
-	uint8 *         m_mapBase;
-	bool            m_mapLocked;
-	aui_Surface *   m_own;       // the view (m_up) or stand-in (m_down)
-	LPVOID          m_ownBase;
-	RECT            m_area;      // reduced mode: map pixels copied to the stand-in
-	bool            m_begun;
+	aui_Surface *       m_target;    // map surface (scale 1) or window surface (scale S)
+	bool                m_onWindow;
+	Mode                m_mode;
+	sint32              m_k;         // view: real pixels per label pixel
+	sint32              m_cUp;       // map -> label: divide by this (S > D)
+	sint32              m_cDown;     // map -> label: multiply by this (D > S)
+	aui_Surface *       m_surface;   // what labels are drawn on
+	aui_Surface *       m_real;      // view with m_k > 1: the real pixels at scale 1
+	uint8 *             m_base;      // the target's pixels
+	bool                m_locked;
+	aui_Surface *       m_own;       // the view or the stand-in
+	LPVOID              m_ownBase;
+	aui_Surface *       m_realView;  // on the window: m_real
+	LPVOID              m_realBase;
+	RECT                m_area;      // stand-in: map pixels copied to it
+	sint32              m_width;     // label surface size
+	sint32              m_height;
+	bool                m_begun;
+	std::vector<RECT>   m_drawn;     // on the window: rectangles drawn on
 };
 
 #endif

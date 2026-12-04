@@ -230,7 +230,10 @@ TiledMap::TiledMap(MapPoint &size)
 	m_one_over_gridWidth    (1.0f),
 	m_one_over_gridHeight   (1.0f),
 	m_gridRects             (NULL),
-	m_chatRect              (RECT_INVISIBLE)
+	m_chatRect              (RECT_INVISIBLE),
+	m_postTexts             (),
+	m_recordPostTexts       (false),
+	m_lastLabelRects        ()
 {
     std::fill(m_fortifyString, m_fortifyString + 4, 0);
     std::copy(s_zoomTilePixelWidth, s_zoomTilePixelWidth + k_MAX_ZOOM_LEVELS,
@@ -678,6 +681,14 @@ void TiledMap::PresentMix(aui_Window *window)
 
 	CopyMixDirtyRects(m_presentList);
 
+	// The labels drawn on the window last time (LabelsAfterPresent) go:
+	// the mix under them is presented again, and they are drawn anew below.
+	for (size_t i = 0; i < m_lastLabelRects.size(); ++i)
+	{
+		m_presentList->AddRect(&m_lastLabelRects[i]);
+	}
+	m_lastLabelRects.clear();
+
 	aui_DirtyList * dest = window->GetDirtyList();
 	dest->Flush();
 
@@ -750,6 +761,62 @@ void TiledMap::PresentMix(aui_Window *window)
 	m_mixSurface->Unlock(srcBuf);
 
 	m_presentList->Flush();
+
+	if (LabelsAfterPresent())
+	{
+		DrawLabelsOnWindow(windowSurface, dest, maxRight, maxBottom);
+	}
+}
+
+// Draws the map labels on the background window's surface, after the map has
+// been enlarged into it (display factor above 1): in logical pixels at the
+// real resolution, so they are as crisp as the interface. The window under
+// the labels is the enlarged mix, as everything presented since is (the mix
+// never holds labels then), and the rectangles drawn on are presented again
+// next time (m_lastLabelRects), which clears them before they are drawn anew.
+void TiledMap::DrawLabelsOnWindow(aui_Surface * windowSurface, aui_DirtyList * windowDirty,
+                                  sint32 width, sint32 height)
+{
+	if (!m_font || !ReadyToDraw() || width <= 0 || height <= 0) return;
+
+	MapLabelCanvas canvas(windowSurface, m_uiScale, m_displayFactor, width, height);
+	if (!canvas.Begin()) return;
+
+	if (g_theProfileDB->GetShowCityNameAlpha() != pixelutils_TRANSPARENT)
+	{
+		DrawCityLabels(canvas);
+	}
+
+	for (size_t i = 0; i < m_postTexts.size(); ++i)
+	{
+		PostText const & postText = m_postTexts[i];
+		canvas.Drawn(DrawSomeTextOn(canvas, postText.text.c_str(), postText.tx, postText.ty,
+		                            postText.bgColorRef, postText.fgColorRef));
+	}
+
+	RECT chatRect;
+	if (DrawChatLines(canvas, chatRect) > 0)
+	{
+		canvas.Drawn(chatRect);
+	}
+
+	canvas.End();
+
+	std::vector<RECT> const & drawn = canvas.DrawnRects();
+	for (size_t i = 0; i < drawn.size(); ++i)
+	{
+		// A little extra for anything drawn just outside the rectangles.
+		RECT rect = drawn[i];
+		InflateRect(&rect, 2, 2);
+		rect.left   = std::max<sint32>(rect.left, 0);
+		rect.top    = std::max<sint32>(rect.top, 0);
+		rect.right  = std::min<sint32>(rect.right, width);
+		rect.bottom = std::min<sint32>(rect.bottom, height);
+		if (rect.left >= rect.right || rect.top >= rect.bottom) continue;
+
+		windowDirty->AddRect(&rect);
+		m_lastLabelRects.push_back(canvas.ToMap(rect));
+	}
 }
 
 void TiledMap::InitGrid(sint32 maxPixelsPerGridRectX, sint32 maxPixelsPerGridRectY)
@@ -2617,6 +2684,21 @@ void TiledMap::DrawSomeText
 	if (strlen(text) < 1) return;
 	if (m_font == NULL) return;
 
+	// When the map is enlarged, text over the mix is drawn on the window
+	// after the enlargement instead (PresentMix): remembered for it.
+	if (mixingPort && LabelsAfterPresent()) {
+		if (m_recordPostTexts) {
+			PostText postText;
+			postText.text       = text;
+			postText.tx         = tx;
+			postText.ty         = ty;
+			postText.bgColorRef = bgColorRef;
+			postText.fgColorRef = fgColorRef;
+			m_postTexts.push_back(postText);
+		}
+		return;
+	}
+
 	aui_Surface		*surface;
 	if (mixingPort) {
 		if (!g_screenManager) return;
@@ -2627,42 +2709,14 @@ void TiledMap::DrawSomeText
 		surface = m_mapSurface;
 	}
 
-	sint32  width = m_font->GetStringWidth(text);
-	sint32  height = m_font->GetMaxHeight();
-
 	if (mixingPort) {
 		g_screenManager->UnlockSurface();
 	}
 
-	// The text keeps its interface size, centred on (tx, ty) in map pixels:
-	// see MapLabelCanvas.
-	RECT		tempRect = {0, 0, width, height};
 	RECT		dirtyRect;
 	{
 		MapLabelCanvas canvas(surface, m_uiScale, m_displayFactor);
-
-		tx = canvas.ToLabel(tx) - (width / 2);
-		ty = canvas.ToLabel(ty) - (height / 2);
-
-		OffsetRect(&tempRect, tx, ty);
-
-		RECT footprint = tempRect;
-		InflateRect(&footprint, 2, 2);
-		if (canvas.Begin(&footprint))
-		{
-			aui_Surface * labelSurface = canvas.Surface();
-			m_font->DrawString(labelSurface, &tempRect, &tempRect, text, 0, bgColorRef, 0);
-			OffsetRect(&tempRect, -1, -1);
-			m_font->DrawString(labelSurface, &tempRect, &tempRect, text, 0, fgColorRef, 0);
-		}
-		else
-		{
-			OffsetRect(&tempRect, -1, -1);
-		}
-
-		tempRect.right++;
-		tempRect.bottom++;
-		dirtyRect = canvas.ToMap(tempRect);
+		dirtyRect = canvas.ToMap(DrawSomeTextOn(canvas, text, tx, ty, bgColorRef, fgColorRef));
 	}
 
 	if (mixingPort) {
@@ -2671,6 +2725,46 @@ void TiledMap::DrawSomeText
 	} else {
 		AddDirtyRectToMap(dirtyRect);
 	}
+}
+
+// The text keeps its interface size, centred on (tx, ty) in map pixels: see
+// MapLabelCanvas. Returns the label pixels drawn on.
+RECT TiledMap::DrawSomeTextOn
+(
+	MapLabelCanvas &    canvas,
+	MBCHAR const *      text,
+	sint32              tx,
+	sint32              ty,
+	COLORREF            bgColorRef,
+	COLORREF            fgColorRef
+)
+{
+	sint32  width = m_font->GetStringWidth(text);
+	sint32  height = m_font->GetMaxHeight();
+
+	tx = canvas.ToLabel(tx) - (width / 2);
+	ty = canvas.ToLabel(ty) - (height / 2);
+
+	RECT		tempRect = {0, 0, width, height};
+	OffsetRect(&tempRect, tx, ty);
+
+	RECT footprint = tempRect;
+	InflateRect(&footprint, 2, 2);
+	if (canvas.Begin(&footprint))
+	{
+		aui_Surface * labelSurface = canvas.Surface();
+		m_font->DrawString(labelSurface, &tempRect, &tempRect, text, 0, bgColorRef, 0);
+		OffsetRect(&tempRect, -1, -1);
+		m_font->DrawString(labelSurface, &tempRect, &tempRect, text, 0, fgColorRef, 0);
+	}
+	else
+	{
+		OffsetRect(&tempRect, -1, -1);
+	}
+
+	tempRect.right++;
+	tempRect.bottom++;
+	return tempRect;
 }
 
 #define k_UNIT_1_OFFSET_X		10
@@ -3338,6 +3432,13 @@ sint32 TiledMap::OffsetSprites(const RECT & paintRect, sint32 deltaX, sint32 del
 
 	g_director->OffsetActors(-deltaX, -deltaY);
 
+	// Text remembered for the window moves with its actors.
+	for (size_t i = 0; i < m_postTexts.size(); ++i)
+	{
+		m_postTexts[i].tx -= deltaX;
+		m_postTexts[i].ty -= deltaY;
+	}
+
 	return 0;
 }
 
@@ -3358,8 +3459,19 @@ sint32 TiledMap::RepaintSprites(aui_Surface *surf, const RECT & paintRect, bool 
 
 	g_screenManager->LockSurface(surf);
 
+	// Text over the sprites (army names and such) goes on the window after
+	// the enlargement when the map is enlarged (see PresentMix): collected
+	// afresh in each frame, not in the partial repaints of ScrollMap.
+	if (!scrolling)
+	{
+		m_postTexts.clear();
+	}
+	m_recordPostTexts = !scrolling && LabelsAfterPresent();
+
 	RepaintLayerSprites(paintRect, 0);
 	g_director->Draw(paintRect, 0);
+
+	m_recordPostTexts = false;
 
 	if (g_spriteEditWindow)
 		g_spriteEditWindow->DrawSprite();
@@ -5691,6 +5803,9 @@ void TiledMap::ZoomUpdate(sint32 viewZoomLevel)
 
 	ViewZoom const & zoom = m_viewZoom[viewZoomLevel];
 	m_viewZoomLevel = viewZoomLevel;
+
+	// Text remembered for the window is in the old level's map pixels.
+	m_postTexts.clear();
 
 	if (zoom.displayFactor != m_displayFactor)
 	{
