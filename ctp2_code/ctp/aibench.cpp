@@ -37,6 +37,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <map>
+#include <string>
 
 #include "SDL2/SDL.h"
 
@@ -96,6 +98,7 @@ namespace
 	sint32          s_testErrors    = 0;
 	bool            s_testFinished  = false;    // TestFinish called
 	sint32          s_testRound     = 0;        // rounds played, for the result lines
+	std::map<std::string, sint32> s_testMessages;   // shown messages: "<player> <name>"
 	sint32          s_endedPlayer   = -1;       // human turn ended: player and round
 	sint32          s_endedRound    = -1;
 	int             s_exitCode      = 0;
@@ -918,4 +921,22 @@ bool scentest_SlicError(char const * text)
 
 	TestError(text);
 	return true;
+}
+
+void scentest_Message(char const * name, sint32 player)
+{
+	if (scentest_IsEnabled() && name)
+	{
+		char key[256];
+		snprintf(key, sizeof(key), "%d %s", player, name);
+		++s_testMessages[key];
+	}
+}
+
+sint32 scentest_MessageCount(char const * name, sint32 player)
+{
+	char key[256];
+	snprintf(key, sizeof(key), "%d %s", player, name ? name : "");
+	std::map<std::string, sint32>::const_iterator i = s_testMessages.find(key);
+	return (i == s_testMessages.end()) ? 0 : i->second;
 }

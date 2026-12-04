@@ -651,5 +651,10 @@ SLICFUNC(SFR_INT, TestCheck)
 SLICFUNC(SFR_VOID, TestFinish)
 SLICFUNC(SFR_INT, TestCityHappiness)
 SLICFUNC(SFR_INT, TestCityHappinessReason)
+SLICFUNC(SFR_INT, TestMessages)
+SLICFUNC(SFR_INT, TestTraderUnits)
+SLICFUNC(SFR_INT, TestTradeRoute)
+SLICFUNC(SFR_INT, TestTradeRouteTile)
+SLICFUNC(SFR_INT, TestTradeRouteCancel)
 
 #endif // __SLICFUNC_H__

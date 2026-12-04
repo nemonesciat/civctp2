@@ -48,6 +48,11 @@ settings and scenario test saves of the main bench, the given executable as
 Code changes alone can use the main bench with a copy of the executable
 under another name (`--exe`).
 
+Features only mods use need data the game does not have: `--units-flag
+UNIT_X:Flag` (repeatable) gives the bench its own `Units.txt` in which the
+unit type has the flag, e.g. `--units-flag UNIT_WARRIOR:CanCaptureTile` for
+`pillage_capture_tile`. Tests that need it say so and check it.
+
 ## Game options
 
 The game side is part of the AI benchmark mode (`ctp2_code/ctp/aibench.cpp`):
@@ -105,6 +110,11 @@ Test functions:
 | `TestFinish()` | the test is done: the game ends with the result |
 | `TestCityHappiness(city, shown)` | the city's happiness in hundredths: `shown` 0 the game's value, 1 what the city window shows |
 | `TestCityHappinessReason(city, "HAPPY_REASON_...", mode)` | one entry of the city's happiness list, by its string id (see `HappyTracker::RefreshStringIds`): mode 0 the game's value, 1 the value the city window shows (0 if not listed), in hundredths; 2: 1 if listed |
+| `TestMessages(player, "name")` | how often the message (messagebox) `name` was sent to the player since the test started |
+| `TestTraderUnits(player)` | the player's number of trader units (caravans) |
+| `TestTradeRoute(city, index, what)` | the index-th trade route from the city: what 0 its cost, 1 the player pirating it (-1: none), 2 the tiles of its path; -1 if there is no such route |
+| `TestTradeRouteTile(city, index, n, location)` | sets location to the n-th tile of the route's path (0: the source city); 1 on success |
+| `TestTradeRouteCancel(city, index)` | the owner cancels the route, as in the trade manager; 1 on success |
 
 The result file has one line per log, check and error, with the round:
 
