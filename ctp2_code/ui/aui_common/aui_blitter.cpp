@@ -110,10 +110,10 @@ AUI_ERRCODE aui_Blitter::Blt(
 
 	clippedSrcRect.left -= dx;
 	clippedSrcRect.top -= dy;
-	if ( clippedSrcRect.right > srcSurf->Width() )
-		clippedSrcRect.right = srcSurf->Width();
-	if ( clippedSrcRect.bottom > srcSurf->Height() )
-		clippedSrcRect.bottom = srcSurf->Height();
+	if ( clippedSrcRect.right > srcSurf->RealWidth() )
+		clippedSrcRect.right = srcSurf->RealWidth();
+	if ( clippedSrcRect.bottom > srcSurf->RealHeight() )
+		clippedSrcRect.bottom = srcSurf->RealHeight();
 
 	if ( clippedSrcRect.left >= clippedSrcRect.right
 	||   clippedSrcRect.top >= clippedSrcRect.bottom )
@@ -131,8 +131,8 @@ AUI_ERRCODE aui_Blitter::Blt(
 
 	sint32 leftClip     = std::min<sint32>(destRect.left, 0);
 	sint32 topClip      = std::min<sint32>(destRect.top, 0);
-	sint32 rightClip    = std::max<sint32>(destRect.right - destSurf->Width(), 0);
-	sint32 bottomClip   = std::max<sint32>(destRect.bottom - destSurf->Height(), 0);
+	sint32 rightClip    = std::max<sint32>(destRect.right - destSurf->RealWidth(), 0);
+	sint32 bottomClip   = std::max<sint32>(destRect.bottom - destSurf->RealHeight(), 0);
 
 	destRect.left -= leftClip;
 	destRect.top -= topClip;
@@ -540,10 +540,38 @@ AUI_ERRCODE aui_Blitter::TileBlt(
 	uint32 flags )
 {
 	RECT realDestRect, realSrcRect;
+	if (destSurf && srcSurf && srcRect && destRect
+	&&  destSurf->Scale() != srcSurf->Scale()
+	&&  destSurf->BytesPerPixel() == 2 && srcSurf->BytesPerPixel() == 2)
+	{
+		// Bring the tile to the destination's scale first, then tile it.
+		// Like the unscaled path, only the part of srcRect inside the source
+		// surface counts; if none of it is, nothing is drawn.
+		RECT tileSrc =
+		{
+			std::max<sint32>(srcRect->left, 0),
+			std::max<sint32>(srcRect->top, 0),
+			std::min<sint32>(srcRect->right, srcSurf->Width()),
+			std::min<sint32>(srcRect->bottom, srcSurf->Height())
+		};
+		srcRect = &tileSrc;
+		sint32 const w  = srcRect->right - srcRect->left;
+		sint32 const h  = srcRect->bottom - srcRect->top;
+		sint32 const ds = destSurf->Scale();
+		if (w <= 0 || h <= 0) return AUI_ERRCODE_OK;
+
+		AUI_ERRCODE errcode;
+		aui_Surface tile(&errcode, w * ds, h * ds, 16);
+		if (!AUI_SUCCESS(errcode)) return errcode;
+		tile.SetScale(ds);
+		tile.SetChromaKey(srcSurf->GetChromaKey());
+
+		RECT tileRect = { 0, 0, w, h };
+		ScaledBlt16(&tile, 0, 0, srcSurf, srcRect, k_AUI_BLITTER_FLAG_COPY);
+		return TileBlt(destSurf, destRect, &tile, &tileRect, anchorx, anchory, flags);
+	}
 	if (IsScaled(destSurf, srcSurf))
 	{
-		// Tiles keep their source size in real pixels for now: a 1x pattern
-		// on a 2x surface repeats at half the logical size.
 		anchorx *= destSurf->Scale();
 		anchory *= destSurf->Scale();
 		destRect = RealRect(destSurf, destRect, realDestRect);
@@ -596,10 +624,10 @@ AUI_ERRCODE aui_Blitter::TileBlt(
 
 	clippedDestRect.left -= destdx;
 	clippedDestRect.top -= destdy;
-	if ( clippedDestRect.right > destSurf->Width() )
-		clippedDestRect.right = destSurf->Width();
-	if ( clippedDestRect.bottom > destSurf->Height() )
-		clippedDestRect.bottom = destSurf->Height();
+	if ( clippedDestRect.right > destSurf->RealWidth() )
+		clippedDestRect.right = destSurf->RealWidth();
+	if ( clippedDestRect.bottom > destSurf->RealHeight() )
+		clippedDestRect.bottom = destSurf->RealHeight();
 
 	if ( clippedDestRect.left >= clippedDestRect.right
 	||   clippedDestRect.top >= clippedDestRect.bottom )
@@ -614,10 +642,10 @@ AUI_ERRCODE aui_Blitter::TileBlt(
 
 	clippedSrcRect.left -= srcdx;
 	clippedSrcRect.top -= srcdy;
-	if ( clippedSrcRect.right > srcSurf->Width() )
-		clippedSrcRect.right = srcSurf->Width();
-	if ( clippedSrcRect.bottom > srcSurf->Height() )
-		clippedSrcRect.bottom = srcSurf->Height();
+	if ( clippedSrcRect.right > srcSurf->RealWidth() )
+		clippedSrcRect.right = srcSurf->RealWidth();
+	if ( clippedSrcRect.bottom > srcSurf->RealHeight() )
+		clippedSrcRect.bottom = srcSurf->RealHeight();
 
 	if ( clippedSrcRect.left >= clippedSrcRect.right
 	||   clippedSrcRect.top >= clippedSrcRect.bottom )
@@ -1093,10 +1121,10 @@ AUI_ERRCODE aui_Blitter::BevelBlt(
 
 	clippedDestRect.left -= dx;
 	clippedDestRect.top -= dy;
-	if ( clippedDestRect.right > destSurf->Width() )
-		clippedDestRect.right = destSurf->Width();
-	if ( clippedDestRect.bottom > destSurf->Height() )
-		clippedDestRect.bottom = destSurf->Height();
+	if ( clippedDestRect.right > destSurf->RealWidth() )
+		clippedDestRect.right = destSurf->RealWidth();
+	if ( clippedDestRect.bottom > destSurf->RealHeight() )
+		clippedDestRect.bottom = destSurf->RealHeight();
 
 	if ( clippedDestRect.left >= clippedDestRect.right
 	||   clippedDestRect.top >= clippedDestRect.bottom )
@@ -1524,10 +1552,10 @@ AUI_ERRCODE aui_Blitter::ColorBlt(
 
 	clippedDestRect.left -= dx;
 	clippedDestRect.top -= dy;
-	if ( clippedDestRect.right > destSurf->Width() )
-		clippedDestRect.right = destSurf->Width();
-	if ( clippedDestRect.bottom > destSurf->Height() )
-		clippedDestRect.bottom = destSurf->Height();
+	if ( clippedDestRect.right > destSurf->RealWidth() )
+		clippedDestRect.right = destSurf->RealWidth();
+	if ( clippedDestRect.bottom > destSurf->RealHeight() )
+		clippedDestRect.bottom = destSurf->RealHeight();
 
 	if ( clippedDestRect.left >= clippedDestRect.right
 	||   clippedDestRect.top >= clippedDestRect.bottom )
@@ -2026,8 +2054,8 @@ static spanIndex CreateStencilRow(uint16 *src, sint32 width, aui_StencilSpan *sp
 
 aui_Stencil *aui_CreateStencil(aui_Surface *pSurface)
 {
-	sint32      height      = pSurface->Height();
-	sint32      width       = pSurface->Width();
+	sint32      height      = pSurface->RealHeight();
+	sint32      width       = pSurface->RealWidth();
 	sint32      srow        = pSurface->Pitch() >> 1;
 	uint16 *    pSrcBase    = (uint16 *) pSurface->Buffer();
 	bool        wasUnlocked = pSrcBase == NULL;
@@ -2089,6 +2117,9 @@ AUI_ERRCODE aui_Blitter::StencilMixBlt16(
 	destRect   = RealRect(destSurf, destRect, realDestRect);
 	topRect    = RealRect(topSurf, topRect, realTopRect);
 	bottomRect = RealRect(bottomSurf, bottomRect, realBottomRect);
+	// The window stencil is built at the window surface's real size.
+	RECT realStencilRect;
+	stencilRect = RealRect(destSurf, stencilRect, realStencilRect);
 
 	AUI_ERRCODE retcode = AUI_ERRCODE_OK;
 	AUI_ERRCODE errcode;
@@ -2228,10 +2259,10 @@ AUI_ERRCODE aui_Blitter::StretchBlt(
 
 	clippedDestRect.left -= destdx;
 	clippedDestRect.top -= destdy;
-	if ( clippedDestRect.right > destSurf->Width() )
-		clippedDestRect.right = destSurf->Width();
-	if ( clippedDestRect.bottom > destSurf->Height() )
-		clippedDestRect.bottom = destSurf->Height();
+	if ( clippedDestRect.right > destSurf->RealWidth() )
+		clippedDestRect.right = destSurf->RealWidth();
+	if ( clippedDestRect.bottom > destSurf->RealHeight() )
+		clippedDestRect.bottom = destSurf->RealHeight();
 
 	if ( clippedDestRect.left >= clippedDestRect.right
 	||   clippedDestRect.top >= clippedDestRect.bottom )
@@ -2246,10 +2277,10 @@ AUI_ERRCODE aui_Blitter::StretchBlt(
 
 	clippedSrcRect.left -= srcdx;
 	clippedSrcRect.top -= srcdy;
-	if ( clippedSrcRect.right > srcSurf->Width() )
-		clippedSrcRect.right = srcSurf->Width();
-	if ( clippedSrcRect.bottom > srcSurf->Height() )
-		clippedSrcRect.bottom = srcSurf->Height();
+	if ( clippedSrcRect.right > srcSurf->RealWidth() )
+		clippedSrcRect.right = srcSurf->RealWidth();
+	if ( clippedSrcRect.bottom > srcSurf->RealHeight() )
+		clippedSrcRect.bottom = srcSurf->RealHeight();
 
 	if ( clippedSrcRect.left >= clippedSrcRect.right
 	||   clippedSrcRect.top >= clippedSrcRect.bottom )
@@ -2583,6 +2614,16 @@ AUI_ERRCODE aui_Blitter::StretchBlt24To24(
 	return AUI_ERRCODE_INVALIDPARAM;
 }
 
+AUI_ERRCODE aui_Blitter::PixelColorBlt(
+	aui_Surface *destSurf,
+	RECT *destRect,
+	uint32 color,
+	uint32 flags )
+{
+	RECT realDestRect;
+	return ColorBlt16(destSurf, RealRect(destSurf, destRect, realDestRect), color, flags);
+}
+
 AUI_ERRCODE aui_Blitter::ScaledBlt16(
 	aui_Surface *destSurf,
 	sint32 destx,
@@ -2605,8 +2646,8 @@ AUI_ERRCODE aui_Blitter::ScaledBlt16(
 	RECT src = *srcRect;
 	if (src.left < 0) { destx -= src.left; src.left = 0; }
 	if (src.top  < 0) { desty -= src.top;  src.top  = 0; }
-	src.right  = std::min<sint32>(src.right,  srcSurf->Width()  / ss);
-	src.bottom = std::min<sint32>(src.bottom, srcSurf->Height() / ss);
+	src.right  = std::min<sint32>(src.right,  srcSurf->RealWidth()  / ss);
+	src.bottom = std::min<sint32>(src.bottom, srcSurf->RealHeight() / ss);
 	if (src.left >= src.right || src.top >= src.bottom) return AUI_ERRCODE_OK;
 
 	sint32 const originX = destx * ds;
@@ -2615,8 +2656,8 @@ AUI_ERRCODE aui_Blitter::ScaledBlt16(
 	{
 		std::max<sint32>(originX, 0),
 		std::max<sint32>(originY, 0),
-		std::min<sint32>(originX + (src.right - src.left) * ds, destSurf->Width()),
-		std::min<sint32>(originY + (src.bottom - src.top) * ds, destSurf->Height())
+		std::min<sint32>(originX + (src.right - src.left) * ds, destSurf->RealWidth()),
+		std::min<sint32>(originY + (src.bottom - src.top) * ds, destSurf->RealHeight())
 	};
 	if (dest.left >= dest.right || dest.top >= dest.bottom) return AUI_ERRCODE_OK;
 
@@ -2776,7 +2817,7 @@ AUI_ERRCODE aui_Blitter::SpanBlt16To16(
 			if ( flags & k_AUI_BLITTER_FLAG_COPY )
 			{
 				aui_SpanList *          curSpanList  = srcSpanListArray;
-				const aui_SpanList *    stopSpanList = curSpanList + srcSurf->Height();
+				const aui_SpanList *    stopSpanList = curSpanList + srcSurf->RealHeight();
 
 				do
 				{

@@ -120,7 +120,9 @@ AUI_ERRCODE c3_CheckBox::DrawThis(
 	primitives_BevelRect16(surface, &checkrect, m_bevelWidth, 1, 16,16);
 
 	uint16 *pixel;
-	AUI_ERRCODE errcode = surface->Lock( &rect, (void **)&pixel, 0 );
+	RECT realRect = rect;
+	surface->ToReal( &realRect );   // locked and darkened in real pixels
+	AUI_ERRCODE errcode = surface->Lock( &realRect, (void **)&pixel, 0 );
 	Assert( AUI_SUCCESS(errcode) );
 
 	if ( AUI_SUCCESS(errcode) )
@@ -146,12 +148,12 @@ AUI_ERRCODE c3_CheckBox::DrawThis(
 
 			const uint32 blendRgbMask = pixelutils_GetBlend16RGBMask();
 			const sint32 pitch = surface->Pitch() / 2;
-			const sint32 width = rect.right - rect.left;
+			const sint32 width = realRect.right - realRect.left;
 			const sint32 diff = pitch - width;
 
 			uint16 *stopHorizontal = pixel + width;
 			const uint16 *stopVertical = pixel +
-				pitch * ( rect.bottom - rect.top );
+				pitch * ( realRect.bottom - realRect.top );
 
 			do
 			{

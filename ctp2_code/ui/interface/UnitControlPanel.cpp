@@ -60,6 +60,7 @@
 #include "ldl_data.hpp"
 #include "colorset.h"
 #include "primitives.h"
+#include "scaleddraw.h"             // UI scale
 
 extern C3UI *g_c3ui;
 
@@ -925,15 +926,21 @@ AUI_ERRCODE UnitControlPanel::StackSymbolDrawCallback(ctp2_Static * control, aui
 			: (k_16_BIT_COLORIZE_PIXEL & 0x7FE0) << 1 | (k_16_BIT_COLORIZE_PIXEL & 0x001F);
 	Pixel16 chromaPixel = sourceSurface->GetChromaKey();
 
-	sint32 destinationPitch = surface->Pitch() / 2;
 	sint32 sourcePitch      = sourceSurface->Pitch() / 2;
-
-	LPVOID destinationBuffer = NULL;
-	surface->Lock(&rect, &destinationBuffer, 0);
 
 	LPVOID sourceBuffer = NULL;
 	RECT sourceRect = { 0, 0, sourceSurface->Width(), sourceSurface->Height() };
 	sourceSurface->Lock(&sourceRect, &sourceBuffer, 0);
+
+	{
+	// UI scale: the colouring draws at 1x (see scaleddraw.h); the stack size
+	// below is drawn on the real surface, so its text stays sharp.
+	aui_Surface * target = surface;
+	ScaledDraw scaledDraw(target, rect);
+
+	sint32 destinationPitch = target->Pitch() / 2;
+	LPVOID destinationBuffer = NULL;
+	target->Lock(&rect, &destinationBuffer, 0);
 
 	Pixel16 * sourcePixel       = (Pixel16*) sourceBuffer;
 	Pixel16 * destinationRow    = (Pixel16*) destinationBuffer;
@@ -957,6 +964,9 @@ AUI_ERRCODE UnitControlPanel::StackSymbolDrawCallback(ctp2_Static * control, aui
 		destinationRow += destinationPitch;
 	}
 
+	target->Unlock(destinationBuffer);
+	}
+
 	aui_BitmapFont * font = control->GetTextFont();
 	if (font) {
 		MBCHAR stackString[80];
@@ -969,7 +979,6 @@ AUI_ERRCODE UnitControlPanel::StackSymbolDrawCallback(ctp2_Static * control, aui
 	}
 
 	sourceSurface->Unlock(sourceBuffer);
-	surface->Unlock(destinationBuffer);
 
 	return AUI_ERRCODE_OK;
 }

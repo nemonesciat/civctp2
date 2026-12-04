@@ -477,7 +477,7 @@ AUI_ERRCODE ScienceManagementDialog::ColorBoxActionCallback(ctp2_Static *control
 	colorRect.right		-= 1;
 	colorRect.bottom	-= 1;
 
-	return(g_c3ui->TheBlitter()->ColorBlt16(surface, &colorRect,
+	return(g_c3ui->TheBlitter()->PixelColorBlt(surface, &colorRect,
 		g_colorSet->GetPlayerColor(cookie.m_sin32Type), 0));
 }
 
@@ -499,7 +499,7 @@ AUI_ERRCODE ScienceManagementDialog::ColorHeaderActionCallback(aui_Switch *contr
 		!player->HasContactWith(index)))
 		return(AUI_ERRCODE_OK);
 
-	return(g_c3ui->TheBlitter()->ColorBlt16(surface, &colorRect,
+	return(g_c3ui->TheBlitter()->PixelColorBlt(surface, &colorRect,
 		g_colorSet->GetPlayerColor(index), 0));
 }
 

@@ -95,8 +95,12 @@ public:
 		return classId == m_surfaceClassId;
 	}
 
-	sint32 Width( void ) const { return m_width; }
-	sint32 Height( void ) const { return m_height; }
+	// Size in logical (interface) pixels; with a UI scale of 2 the surface
+	// holds twice as many real pixels each way (RealWidth, RealHeight).
+	sint32 Width( void ) const { return m_width / m_scale; }
+	sint32 Height( void ) const { return m_height / m_scale; }
+	sint32 RealWidth( void ) const { return m_width; }
+	sint32 RealHeight( void ) const { return m_height; }
 	sint32 BitsPerPixel( void ) const { return m_bpp; }
 	sint32 BytesPerPixel( void ) const { return m_Bpp; }
 	sint32 Bytewidth( void ) const { return m_bytewidth; }
@@ -111,9 +115,9 @@ public:
 
 	BOOL IsPrimary( void ) const { return m_isPrimary; }
 
-	// Real pixels per logical pixel (UI scale). Width(), Height(), Pitch() and
-	// Buffer() are in real pixels; the blitter takes logical rectangles and
-	// converts them with this scale. 1 for every surface unless UIScale is set.
+	// Real pixels per logical pixel (UI scale). Pitch(), Buffer(), RealWidth()
+	// and RealHeight() are in real pixels; Width(), Height() and the blitter's
+	// rectangles are logical. 1 for every surface unless UIScale is set.
 	sint32 Scale( void ) const { return m_scale; }
 	void SetScale( sint32 scale ) { m_scale = scale > 0 ? scale : 1; }
 	void ToReal( RECT *rect ) const

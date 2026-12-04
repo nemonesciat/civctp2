@@ -46,6 +46,31 @@
 #include "tileset.h"
 #include "colorset.h"               // g_colorSet
 
+#include "scaleddraw.h"
+
+#include <algorithm>
+
+// UI scale helpers for the primitives; see scaleddraw.h.
+namespace
+{
+
+	RECT Inflated(RECT const & r, sint32 by)
+	{
+		RECT out = { r.left - by, r.top - by, r.right + by, r.bottom + by };
+		return out;
+	}
+
+	RECT LineBox(sint32 x1, sint32 y1, sint32 x2, sint32 y2)
+	{
+		RECT out =
+		{
+			std::min(x1, x2) - 2, std::min(y1, y2) - 2,
+			std::max(x1, x2) + 3, std::max(y1, y2) + 3
+		};
+		return out;
+	}
+}
+
 #define SWAPVARS(a, b) { sint32 temp; temp = a; a = b; b = temp; }
 
 sint32 g_patternOffsetX = 0;
@@ -63,6 +88,9 @@ PRIMITIVES_ERRCODE primitives_FrameRect16(
 	Pixel16 color
 	)
 {
+	if (pSurface == NULL || pRect == NULL) return PRIMITIVES_ERRCODE_INVALIDPARAM;
+	ScaledDraw scaledDraw(pSurface, Inflated(*pRect, 2));
+
 	BOOL			wasUnlocked = FALSE;
 	AUI_ERRCODE		errcode;
 
@@ -267,6 +295,9 @@ PRIMITIVES_ERRCODE primitives_PaintRect16(
 	Pixel16 color
 	)
 {
+	if (pSurface == NULL || pRect == NULL) return PRIMITIVES_ERRCODE_INVALIDPARAM;
+	ScaledDraw scaledDraw(pSurface, Inflated(*pRect, 2));
+
 	BOOL			wasUnlocked = FALSE;
 	AUI_ERRCODE		errcode;
 
@@ -327,6 +358,9 @@ PRIMITIVES_ERRCODE primitives_BevelRect16(
 	sint32 blendDark
 	)
 {
+	if (pSurface == NULL || pRect == NULL) return PRIMITIVES_ERRCODE_INVALIDPARAM;
+	ScaledDraw scaledDraw(pSurface, Inflated(*pRect, 8));
+
 	Assert(pSurface);
 	if (pSurface == NULL) return PRIMITIVES_ERRCODE_INVALIDPARAM;
 
@@ -544,6 +578,9 @@ PRIMITIVES_ERRCODE primitives_FrameThickRect16(
 	sint32 level
 	)
 {
+	if (pSurface == NULL || pRect == NULL) return PRIMITIVES_ERRCODE_INVALIDPARAM;
+	ScaledDraw scaledDraw(pSurface, Inflated(*pRect, 8));
+
 	Assert(pSurface);
 	if (pSurface == NULL) return PRIMITIVES_ERRCODE_INVALIDPARAM;
 
@@ -676,6 +713,9 @@ PRIMITIVES_ERRCODE primitives_DrawLine16(
 	Pixel16 color
 	)
 {
+	if (pSurface == NULL) return PRIMITIVES_ERRCODE_INVALIDPARAM;
+	ScaledDraw scaledDraw(pSurface, LineBox(x1, y1, x2, y2));
+
 	Assert(pSurface);
 	if(pSurface == NULL) return PRIMITIVES_ERRCODE_INVALIDPARAM;
 
@@ -1299,6 +1339,9 @@ PRIMITIVES_ERRCODE primitives_BevelPane16(
 	AUI_TABGROUP_ALIGNMENT a
 	)
 {
+	if (pSurface == NULL || pRect == NULL) return PRIMITIVES_ERRCODE_INVALIDPARAM;
+	ScaledDraw scaledDraw(pSurface, Inflated(*pRect, 8));
+
 	Assert(pSurface);
 	if (pSurface == NULL) return PRIMITIVES_ERRCODE_INVALIDPARAM;
 
@@ -1479,6 +1522,9 @@ PRIMITIVES_ERRCODE primitives_BevelTabSelected16(
 	AUI_TABGROUP_ALIGNMENT a
 	)
 {
+	if (pSurface == NULL || pRect == NULL) return PRIMITIVES_ERRCODE_INVALIDPARAM;
+	ScaledDraw scaledDraw(pSurface, Inflated(*pRect, 8));
+
 	Assert(pSurface);
 	if (pSurface == NULL) return PRIMITIVES_ERRCODE_INVALIDPARAM;
 
@@ -1646,6 +1692,9 @@ PRIMITIVES_ERRCODE primitives_BevelTabDeselected16(
 	AUI_TABGROUP_ALIGNMENT a
 	)
 {
+	if (pSurface == NULL || pRect == NULL) return PRIMITIVES_ERRCODE_INVALIDPARAM;
+	ScaledDraw scaledDraw(pSurface, Inflated(*pRect, 8));
+
 	Assert(pSurface);
 	if (pSurface == NULL) return PRIMITIVES_ERRCODE_INVALIDPARAM;
 
@@ -1822,6 +1871,11 @@ PRIMITIVES_ERRCODE primitives_BevelLeftPiece16(
 	AUI_TABGROUP_ALIGNMENT a
 	)
 {
+	if (pSurface == NULL || tab == NULL || pane == NULL) return PRIMITIVES_ERRCODE_INVALIDPARAM;
+	RECT bevelArea;
+	UnionRect(&bevelArea, tab, pane);
+	ScaledDraw scaledDraw(pSurface, Inflated(bevelArea, 8));
+
 	Assert(pSurface);
 	if (pSurface == NULL) return PRIMITIVES_ERRCODE_INVALIDPARAM;
 
@@ -1928,6 +1982,11 @@ PRIMITIVES_ERRCODE primitives_BevelRightPiece16(
 	AUI_TABGROUP_ALIGNMENT a
 	)
 {
+	if (pSurface == NULL || tab == NULL || pane == NULL) return PRIMITIVES_ERRCODE_INVALIDPARAM;
+	RECT bevelArea;
+	UnionRect(&bevelArea, tab, pane);
+	ScaledDraw scaledDraw(pSurface, Inflated(bevelArea, 8));
+
 	Assert(pSurface);
 	if (pSurface == NULL) return PRIMITIVES_ERRCODE_INVALIDPARAM;
 
@@ -2826,7 +2885,7 @@ void SpecialDrawPatternLine16(Pixel16 * base, sint32 x, sint32 y, sint32 deltaX,
 	}
 }
 
-void primitives_BaseClippedDrawLine16(aui_Surface & surf, sint32 x1, sint32 y1, sint32 x2, sint32 y2, Pixel16 color,
+static void Unscaled_BaseClippedDrawLine16(aui_Surface & surf, sint32 x1, sint32 y1, sint32 x2, sint32 y2, Pixel16 color,
 		LINE_FLAGS lineFlags, uint32 fullPattern, uint32 patternLength)
 {
 	// Verify that patternLength is a multitude of 2
@@ -2869,7 +2928,14 @@ void primitives_BaseClippedDrawLine16(aui_Surface & surf, sint32 x1, sint32 y1, 
 	}
 }
 
-void primitives_ClippedPaintRect16(aui_Surface & surf, const RECT & rect, Pixel16 color, uint8 alpha)
+void primitives_BaseClippedDrawLine16(aui_Surface & surf, sint32 x1, sint32 y1, sint32 x2, sint32 y2, Pixel16 color, LINE_FLAGS lineFlags, uint32 fullPattern, uint32 patternLength)
+{
+	aui_Surface * target = &surf;
+	ScaledDraw scaledDraw(target, LineBox(x1, y1, x2, y2), true);
+	Unscaled_BaseClippedDrawLine16(*target, x1, y1, x2, y2, color, lineFlags, fullPattern, patternLength);
+}
+
+static void Unscaled_ClippedPaintRect16(aui_Surface & surf, const RECT & rect, Pixel16 color, uint8 alpha)
 {
 	RECT clippedRect = ClipRect(surf, rect);
 	sint32 width  = clippedRect.right - clippedRect.left + 1;
@@ -2885,7 +2951,14 @@ void primitives_ClippedPaintRect16(aui_Surface & surf, const RECT & rect, Pixel1
 	}
 }
 
-void primitives_ClippedFrameRect16(aui_Surface & surf, const RECT & rect, Pixel16 color, uint8 alpha)
+void primitives_ClippedPaintRect16(aui_Surface & surf, const RECT & rect, Pixel16 color, uint8 alpha)
+{
+	aui_Surface * target = &surf;
+	ScaledDraw scaledDraw(target, Inflated(rect, 2), true);
+	Unscaled_ClippedPaintRect16(*target, rect, color, alpha);
+}
+
+static void Unscaled_ClippedFrameRect16(aui_Surface & surf, const RECT & rect, Pixel16 color, uint8 alpha)
 {
 	const int blendRGBMask = pixelutils_GetBlend16RGBMask();
 
@@ -2918,7 +2991,14 @@ void primitives_ClippedFrameRect16(aui_Surface & surf, const RECT & rect, Pixel1
 	}
 }
 
-void primitives_ClippedShadowRect16(aui_Surface & surf, const RECT & rect)
+void primitives_ClippedFrameRect16(aui_Surface & surf, const RECT & rect, Pixel16 color, uint8 alpha)
+{
+	aui_Surface * target = &surf;
+	ScaledDraw scaledDraw(target, Inflated(rect, 2), true);
+	Unscaled_ClippedFrameRect16(*target, rect, color, alpha);
+}
+
+static void Unscaled_ClippedShadowRect16(aui_Surface & surf, const RECT & rect)
 {
 	const int shadowRGBMask = pixelutils_GetShadow16RGBMask();
 
@@ -2937,6 +3017,13 @@ void primitives_ClippedShadowRect16(aui_Surface & surf, const RECT & rect)
 	}
 }
 
+void primitives_ClippedShadowRect16(aui_Surface & surf, const RECT & rect)
+{
+	aui_Surface * target = &surf;
+	ScaledDraw scaledDraw(target, Inflated(rect, 2), true);
+	Unscaled_ClippedShadowRect16(*target, rect);
+}
+
 sint32 angleDirection (sint32 x1, sint32 y1, sint32 x2, sint32 y2, sint32 x3, sint32 y3)
 {
 	return (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1);
@@ -2945,7 +3032,7 @@ sint32 angleDirection (sint32 x1, sint32 y1, sint32 x2, sint32 y2, sint32 x3, si
 /*
  * Method can be tested by TestClipRectangle per example by calling it from RadarMap::RenderMap
  */
-void primitives_ClippedTriangle16(aui_Surface & surf, const RECT & rect, TRIANGLE_ID triangleId, Pixel16 color,
+static void Unscaled_ClippedTriangle16(aui_Surface & surf, const RECT & rect, TRIANGLE_ID triangleId, Pixel16 color,
 		uint8 alpha, bool antiAliased)
 {
 	if (!RectIntersectSurface(surf, rect)) {
@@ -3072,6 +3159,13 @@ void primitives_ClippedTriangle16(aui_Surface & surf, const RECT & rect, TRIANGL
 		}
 		primitives_ClippedPaintRect16(surf, fillRect, color, alpha);
 	}
+}
+
+void primitives_ClippedTriangle16(aui_Surface & surf, const RECT & rect, TRIANGLE_ID triangleId, Pixel16 color, uint8 alpha, bool antiAliased)
+{
+	aui_Surface * target = &surf;
+	ScaledDraw scaledDraw(target, Inflated(rect, 2), true);
+	Unscaled_ClippedTriangle16(*target, rect, triangleId, color, alpha, antiAliased);
 }
 
 RECT primitives_GetScreenAdjustedRectCopy(aui_Surface *surf, RECT &theRect)
