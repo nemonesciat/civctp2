@@ -1,0 +1,55 @@
+// civctp2 #236: "Central Matter Decompiler wonder not working?"
+// The Central Matter Decompiler should give every city of its owner a Matter
+// Decompiler, as the Internet gives a Computer Center and the National Shield
+// a Forcefield (only to the cities that exist when the wonder is completed,
+// see #211).
+//
+// Setup: three cities for player 1, then both wonders are completed in the
+// first city through the game's CreateWonder event (what a finished build
+// queue item does). The Internet is the control: if its Computer Centers are
+// there, the setup and the checks work.
+
+int_t P;
+int_t NUM_CITIES;
+city_t CITY_0;
+city_t CITY_1;
+city_t CITY_2;
+
+void_f CheckCity(city_t city, int_t index)
+{
+	TestCheck(CityHasBuilding(city, "IMPROVE_COMPUTER_CENTER"),
+	          "control: city %d has a Computer Center (Internet)", index);
+	TestCheck(CityHasBuilding(city, "IMPROVE_MATTER_DECOMPILER"),
+	          "city %d has a Matter Decompiler (Central Matter Decompiler)", index);
+}
+
+void_f TestSetup()
+{
+	unit_t u;
+	location_t loc;
+
+	P = 1;
+	GetUnitByIndex(P, 0, u);
+	loc = u.location;
+	NUM_CITIES = 0;
+	NUM_CITIES = NUM_CITIES + CreateCity(P, loc, 0, CITY_0);
+	NUM_CITIES = NUM_CITIES + CreateCity(P, loc, 4, CITY_1);
+	NUM_CITIES = NUM_CITIES + CreateCity(P, loc, 7, CITY_2);
+	TestCheck(NUM_CITIES == 3, "setup: three cities created (%d)", NUM_CITIES);
+
+	// Plenty of gold, so that no building is sold for its upkeep
+	AddGold(P, 100000);
+
+	Event:CreateWonder(CITY_0, WonderDB(WONDER_INTERNET));
+	Event:CreateWonder(CITY_0, WonderDB(WONDER_CENTRAL_MATTER_DECOMPILER));
+}
+
+void_f TestTurn(int_t round)
+{
+	TestCheck(PlayerHasWonder(P, WonderDB(WONDER_CENTRAL_MATTER_DECOMPILER)),
+	          "setup: player %d owns the Central Matter Decompiler", P);
+	CheckCity(CITY_0, 0);
+	CheckCity(CITY_1, 1);
+	CheckCity(CITY_2, 2);
+	TestFinish();
+}
