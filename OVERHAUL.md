@@ -69,10 +69,11 @@ Improve the experience, or build a new one on this foundation. Candidates:
   (#117, #192, #215, #257), a balance pass on the tech tree, units and late game.
 - **New and restored content:** the space layer from the first Call to Power (#356),
   plunder of conquered cities (#206), food trade (#196), new diplomacy options.
-- **Interface quality-of-life:** research goal paths (#145), trade route info (#153),
-  franchise income (#189), the city work map (#247). Show when several armies share a
-  tile (for example "Army #5 (+1 more)"); select several armies at once by dragging a
-  box, and give them one move order.
+- **Interface quality-of-life (done):** the advances still needed for the research goal
+  (#145), trade routes listed in the tile info (#153), franchise production in the Empire
+  Manager (#189), worked tiles shaded in the city window (#247), "(+N)" when several armies
+  share a tile, Shift+drag to select several armies with group moves and orders, and menu
+  bar buttons that close their menu on a second click.
 - **Modding:** new SLIC functions, a mod loader, a new map generator plug-in.
 - **Multiplayer:** testing and fixes (#163, #170).
 - **Save format:** saves currently stay compatible with the original game (format 66).
@@ -198,6 +199,7 @@ For Linux, see the upstream [README](README.md#building-on-linux).
 | Sprite fixes | `fix/sprites` | The Nuke animates and turns while moving (#394); corrupt rows in a stock sprite are skipped (#454). |
 | Interface polish | `feature/ui-polish` | Interface size switch, HD mouse cursors, a globe-artwork backdrop behind the menu screens. |
 | Map labels | `feature/map-text` | City names and other map labels keep their interface size and stay crisp at every zoom level. |
+| Interface QoL | `feature/science-econ`, `feature/tile-city-info`, `feature/army-select`, `fix/menubar-state` | Research goal path, franchise production, trade route list, worked-tile shading, army stack label, box selection with group moves and orders, menu bar fixes. |
 
 ## Credits and licence
 
