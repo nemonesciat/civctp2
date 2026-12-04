@@ -539,6 +539,22 @@ void ui_HandleMouseWheel(sint16 delta)
 		// Scroll list box
 		box->ForceScroll(0, (delta < 0) ? 1 : -1);
 	}
+#if defined(USE_SDL)
+	else if (!(SDL_GetModState() & KMOD_SHIFT))
+#else
+	else if (!(GetKeyState(VK_SHIFT) & 0x8000))
+#endif
+	{
+		// Zoom main map (when available): wheel up zooms in.
+		// With Shift held the wheel scrolls the map instead, as it used to.
+		if (g_civApp->IsGameLoaded() && g_tiledMap)
+		{
+			if (delta > 0)
+				g_tiledMap->ZoomIn();
+			else
+				g_tiledMap->ZoomOut();
+		}
+	}
 	else
 	{
 		// Scroll main map (when available)
