@@ -570,13 +570,8 @@ static bool ui_CheckForDragPan()
 	s_restY -= rows * rowHeight;
 
 	// Dragging the mouse right pulls the map right: the view moves left.
-	if (!g_tiledMap->ScrollMap(-columns, -rows)) return false;
-
-	g_tiledMap->RetargetTileSurface(NULL);
-	g_tiledMap->Refresh();
-	g_tiledMap->InvalidateMap();
-	g_tiledMap->ValidateMix();
-	return true;
+	// The caller (ui_CheckForScroll) redraws, as for keyboard scrolling.
+	return g_tiledMap->ScrollMap(-columns, -rows);
 #else
 	return false;
 #endif
@@ -603,29 +598,15 @@ void ui_HandleMouseWheel(sint16 delta)
 #endif
 	{
 		// Ctrl+wheel zooms the main map (when available): up zooms in.
-		// The plain wheel scrolls the map, as it always did.
+		// The plain wheel leaves the map alone (it used to scroll it up and
+		// down); the map moves with the arrow keys, the screen edges and the
+		// middle mouse button.
 		if (g_civApp->IsGameLoaded() && g_tiledMap)
 		{
 			if (delta > 0)
 				g_tiledMap->ZoomIn();
 			else
 				g_tiledMap->ZoomOut();
-		}
-	}
-	else
-	{
-		// Scroll main map (when available)
-		bool isMapScrolled =
-		    g_civApp->IsGameLoaded() &&
-		    g_tiledMap &&
-		    g_tiledMap->ScrollMap(0, 2 * ((delta < 0) ? 1 : -1));
-
-		if(isMapScrolled)
-		{
-			g_tiledMap->RetargetTileSurface(NULL);
-			g_tiledMap->Refresh();
-			g_tiledMap->InvalidateMap();
-			g_tiledMap->ValidateMix();
 		}
 	}
 }
@@ -668,6 +649,9 @@ bool compute_scroll_deltas(sint32 time,sint32 &deltaX,sint32 &deltaY)
 bool ui_CheckForScroll(void)
 {
 	if (!g_tiledMap) return false;
+
+	// Dragging with the middle mouse button scrolls like the arrow keys.
+	if (ui_CheckForDragPan()) return true;
 
 	sint32		hscroll = g_tiledMap->GetZoomTilePixelWidth();
 	sint32		vscroll = g_tiledMap->GetZoomTilePixelHeight()/2;
@@ -879,8 +863,6 @@ int ui_Process(void)
 
 	uint32			curTicks    = Os::GetTicks();
 	static uint32	lastTicks   = curTicks;
-
-	ui_CheckForDragPan();
 
 	if (ui_CheckForScroll())
 	{
