@@ -87,6 +87,7 @@
 #include <map>
 
 #include "ctpai.h"
+#include "aibench.h"              // g_aiBenchAutoplay
 
 #include "profileai.h"
 #include "gfx_options.h"
@@ -717,7 +718,8 @@ STDEHANDLER(CtpAi_ProcessMatchesEvent)
 			}
 		}
 
-		if (playerId != NewTurnCount::GetStopPlayer())
+		// In the AI benchmark the stop player is an AI too and ends its turn.
+		if (playerId != NewTurnCount::GetStopPlayer() || g_aiBenchAutoplay)
 		{
 			Assert(playerId == g_selected_item->GetCurPlayer());
 			if (playerId == g_selected_item->GetCurPlayer())

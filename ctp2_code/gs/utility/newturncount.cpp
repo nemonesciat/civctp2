@@ -38,6 +38,7 @@
 #include "c3.h"
 
 #include "newturncount.h"
+#include "aibench.h"
 #include "GameEventManager.h"
 
 #include "c3errors.h"
@@ -264,6 +265,8 @@ void NewTurnCount::ChooseNextActivePlayer()
 
 void NewTurnCount::StartNewYear()
 {
+	aibench_NewYear();
+
 	Barbarians::BeginYear();
 
 	g_slicEngine->RunYearlyTriggers();

@@ -103,6 +103,7 @@ ctp_ctp2_SOURCES = \
 	ctp/fingerprint/shroud.c \
 	ctp/fingerprint/verify.c \
 	ctp/c3.cpp \
+	ctp/aibench.cpp \
 	ctp/civ3_main.cpp \
 	ctp/civapp.cpp \
 	ctp/display.cpp \
