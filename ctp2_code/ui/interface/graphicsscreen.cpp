@@ -63,6 +63,7 @@ static aui_Switch	*s_walk						= NULL,
 					*s_windowedMode				= NULL,
 					*s_sharpScaling				= NULL,
 					*s_integerScaling			= NULL,
+					*s_uiScale					= NULL,
 #endif
 					*s_NULL						= NULL;
 
@@ -97,6 +98,7 @@ enum
 	GS_RUNINBACKGROUNT,
 	GS_SHARPSCALING,
 	GS_INTEGERSCALING,
+	GS_UISCALE,
 
 	GS_TOTAL
 };
@@ -124,6 +126,7 @@ static uint32 check[] =
 	GS_RUNINBACKGROUNT,
 	GS_SHARPSCALING,
 	GS_INTEGERSCALING,
+	GS_UISCALE,
 
 	GS_TOTAL
 };
@@ -197,6 +200,7 @@ void graphicsscreen_initializeValues()
 	s_windowedMode    ->SetState(g_theProfileDB->IsWindowedMode());
 	s_sharpScaling    ->SetState(g_theProfileDB->IsSharpScaling());
 	s_integerScaling  ->SetState(g_theProfileDB->IsIntegerScaling());
+	s_uiScale         ->SetState(g_theProfileDB->GetUIScale() > 1);
 #endif
 }
 
@@ -276,6 +280,7 @@ AUI_ERRCODE graphicsscreen_Initialize( void )
 	s_windowedMode     = spNew_aui_Switch  (&errcode, windowBlock, "WindowedModeButton",     graphicsscreen_checkPress, &check[GS_WINDOWEDMODE]);
 	s_sharpScaling     = spNew_aui_Switch  (&errcode, windowBlock, "SharpScalingButton",     graphicsscreen_checkPress, &check[GS_SHARPSCALING]);
 	s_integerScaling   = spNew_aui_Switch  (&errcode, windowBlock, "IntegerScalingButton",   graphicsscreen_checkPress, &check[GS_INTEGERSCALING]);
+	s_uiScale          = spNew_aui_Switch  (&errcode, windowBlock, "UIScaleButton",          graphicsscreen_checkPress, &check[GS_UISCALE]);
 #endif
 	s_unitSpeed        = spNew_C3Slider    (&errcode, windowBlock, "UnitSpeedSlider",        graphicsscreen_unitSpeedSlide);
 	s_unitSpeedN       = spNew_c3_Static   (&errcode, windowBlock, "UnitSpeedName");
@@ -328,6 +333,7 @@ void graphicsscreen_Cleanup()
 	mycleanup(s_windowedMode);
 	mycleanup(s_sharpScaling);
 	mycleanup(s_integerScaling);
+	mycleanup(s_uiScale);
 #endif
 #undef mycleanup
 }
@@ -443,6 +449,12 @@ void graphicsscreen_checkPress(aui_Control *control, uint32 action, uint32 data,
 	case GS_INTEGERSCALING:
 		g_theProfileDB->SetIntegerScaling(state ? FALSE : TRUE);
 		g_c3ui->ApplyScalingOptions();
+		break;
+	case GS_UISCALE:
+		// Large interface: everything drawn at twice the size, at the full
+		// screen resolution (UIScale 2, see doc/HIGHRES.md). The screen is
+		// built at start-up, so this takes effect after a restart.
+		g_theProfileDB->SetUIScale(state ? 1 : 2);
 #endif
 	break;
 	case GS_TOTAL:  break;

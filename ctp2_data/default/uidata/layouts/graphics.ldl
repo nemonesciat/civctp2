@@ -39,7 +39,7 @@ GraphicsWindow {
 	string	xanchor	"center"
 	string	yanchor	"center"
 	int	widthpix	700
-	int	heightpix	450
+	int	heightpix	480
 	int	xpix	0
 	int	ypix	0
 	Name:CTP_GREY_TITLE_FONT {
@@ -188,6 +188,14 @@ GraphicsWindow {
 			string	string1	"str_ldl_Run_In_Background_On"
 		}
 	}
+	UIScaleButton:GRAPHICS_CHECKBOX {
+		int	xpix	30
+		int	ypix	370
+		stringtable {
+			string	string0	"str_ldl_UI_Scale_Normal"
+			string	string1	"str_ldl_UI_Scale_Large"
+		}
+	}
 	IntegerScalingButton:GRAPHICS_CHECKBOX {
 		int	xpix	350
 		int	ypix	340
@@ -206,7 +214,7 @@ GraphicsWindow {
 		string	imagebltflag	"chromakey"
 #		int xpix	279
 		string	xanchor	"center"
-		int	ypix	380
+		int	ypix	410
 		string	text	"str_ldl_RES_CHANGE_BUTTON"
 	}
 

@@ -50,6 +50,10 @@ aui_Image::aui_Image(
 
 	if (filename==NULL)
 	{
+		// An image filled in by the caller (LoadEmpty, LoadFileMapped).
+		m_surface = NULL;
+		m_format  = NULL;
+		memset( m_filename, '\0', sizeof( m_filename ) );
 		*retval = AUI_ERRCODE_OK;
 		return;
 	}
