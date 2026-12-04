@@ -57,7 +57,7 @@ exact screen.</p>
 <p class="note">Left to right: original with pixels doubled, today's smooth stretch,
 HD. Shown enlarged a further 2&times; so the edges are visible.</p>
 <img src="cmp-buttons.png" style="max-width:100%">
-
+{remaster}
 <h2>The {count} most-used interface images</h2>
 <p class="note">Ranked by how many times the layout files use them. Background
 textures tile seamlessly; keyed art (magenta) keeps exact transparency.</p>
@@ -65,6 +65,16 @@ textures tile seamlessly; keyed art (magenta) keeps exact transparency.</p>
 {cards}
 </div>
 </main></body></html>
+"""
+
+# Shown only if remaster.py's comparison sheet was copied into the preview folder.
+REMASTER = """<h2>Redrawn from scratch: the standard button</h2>
+<p class="note">Upscaling has limits, so the game's most common button frame was redrawn
+from a model of the original (measured band by band: bronze rim, accent ring, dark line,
+cream pillow face, light from the top left) by <code>tools/hdui/remaster.py</code>. It
+renders crisp at any size. Rows: normal, highlighted, pressed. Columns: today, upscaled HD,
+redrawn.</p>
+<img src="remaster_compare.png" style="image-rendering:pixelated; width:{rw}px">
 """
 
 # Shown only if the screenshots exist in the preview folder (taken from a real run).
@@ -133,7 +143,12 @@ def main():
     out = root / "preview" / "index.html"
     out.parent.mkdir(parents=True, exist_ok=True)
     ingame = INGAME if (out.parent / "ingame_menu_sharp_vs_smooth.png").exists() else ""
-    out.write_text(PAGE.format(count=len(cards), cards="\n".join(cards), ingame=ingame),
+    remaster = ""
+    sheet = out.parent / "remaster_compare.png"
+    if sheet.exists():
+        remaster = REMASTER.format(rw=png_size(sheet)[0] * 2)
+    out.write_text(PAGE.format(count=len(cards), cards="\n".join(cards), ingame=ingame,
+                               remaster=remaster),
                    encoding="utf-8")
     print("wrote", out, "with", len(cards), "images")
 
