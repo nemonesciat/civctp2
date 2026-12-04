@@ -227,6 +227,8 @@ LPCSTR                              gszMainWindowClass = "CTP II";
 LPCSTR                              gszMainWindowName = "CTP II";
 sint32                              g_ScreenWidth = 0;
 sint32                              g_ScreenHeight = 0;
+// Real pixels per interface pixel (UIScale); g_ScreenWidth/Height are in interface pixels.
+sint32                              g_uiScale = 1;
 
 C3UI                                *g_c3ui = NULL;
 StatusWindow                        *g_statusWindow = NULL;

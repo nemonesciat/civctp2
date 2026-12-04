@@ -424,6 +424,7 @@ private:
     /// Only scale the game image to the screen by whole numbers (2x, 3x),
     /// leaving a border if the screen is not an exact multiple
     sint32 m_integerScaling;
+    sint32 m_uiScale;
 
     PointerList<ProfileVar> *m_vars;
     BOOL m_loadedFromTutorial;
@@ -627,6 +628,7 @@ public:
     void SetSleepingUnitsBoard(BOOL val)                { m_sleepingUnitsBoard = val; }
     void SetSharpScaling(BOOL val)                      { m_sharpScaling = val; }
     void SetIntegerScaling(BOOL val)                    { m_integerScaling = val; }
+    void SetUIScale(sint32 val)                         { m_uiScale = val; }
 
     sint32      GetNPlayers() const             { return m_nPlayers; }
 
@@ -888,6 +890,7 @@ public:
     BOOL    IsSleepingUnitsBoard() const        { return m_sleepingUnitsBoard; }
     BOOL    IsSharpScaling() const              { return m_sharpScaling; }
     BOOL    IsIntegerScaling() const            { return m_integerScaling; }
+    sint32  GetUIScale() const                  { return m_uiScale; }
 };
 
 extern ProfileDB *g_theProfileDB;

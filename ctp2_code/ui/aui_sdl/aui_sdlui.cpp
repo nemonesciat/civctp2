@@ -53,6 +53,7 @@ extern ProfileDB*           g_theProfileDB;
 extern BOOL                 g_createDirectDrawOnSecondary;
 extern sint32               g_ScreenWidth;
 extern sint32               g_ScreenHeight;
+extern sint32               g_uiScale;
 
 extern sint32               g_is565Format;
 
@@ -124,8 +125,14 @@ AUI_ERRCODE aui_SDLUI::CreateNativeScreen( BOOL useExclusiveMode )
 	// Windows are right now not resizable, the content is also be shrunken, which should not happen.
 	uint32 sdl_flags = g_theProfileDB->IsWindowedMode() ? SDL_WINDOW_ALLOW_HIGHDPI /*| SDL_WINDOW_RESIZABLE*/ : SDL_WINDOW_FULLSCREEN_DESKTOP;
 
+	// m_width and m_height are the interface's logical size; the screen surfaces
+	// and the window are UIScale times larger (see doc/HIGHRES.md).
+	sint32 const scale      = g_uiScale > 1 ? g_uiScale : 1;
+	sint32 const realWidth  = m_width * scale;
+	sint32 const realHeight = m_height * scale;
+
 	m_SDLWindow = SDL_CreateWindow("Call To Power 2", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-	                               m_width, m_height, sdl_flags);
+	                               realWidth, realHeight, sdl_flags);
 
 	if (!m_SDLWindow)
 	{
@@ -133,7 +140,7 @@ AUI_ERRCODE aui_SDLUI::CreateNativeScreen( BOOL useExclusiveMode )
 	}
 
 	if (g_theProfileDB->IsWindowedMode())
-		SDL_SetWindowMinimumSize(m_SDLWindow, 800, 600); // These numbers should be constants.
+		SDL_SetWindowMinimumSize(m_SDLWindow, 800 * scale, 600 * scale); // These numbers should be constants.
 
 	m_SDLRenderer = SDL_CreateRenderer(m_SDLWindow, -1, 0);
 	if (!m_SDLRenderer)
@@ -146,10 +153,13 @@ AUI_ERRCODE aui_SDLUI::CreateNativeScreen( BOOL useExclusiveMode )
 	// 1920x1080 game on a 3840x2160 screen); integer scaling only uses
 	// whole-number factors, with a border if the screen is not a multiple.
 	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, g_theProfileDB->IsSharpScaling() ? "nearest" : "linear");
+	// The logical size is the interface's, so SDL reports mouse positions in
+	// interface pixels; the texture is the real size and is drawn 1:1 on a
+	// screen of that size.
 	SDL_RenderSetLogicalSize(m_SDLRenderer, m_width, m_height);
 	SDL_RenderSetIntegerScale(m_SDLRenderer, g_theProfileDB->IsIntegerScaling() ? SDL_TRUE : SDL_FALSE);
 	m_SDLTexture = SDL_CreateTexture(m_SDLRenderer, aui_SDLSurface::TransformSurfacePixelFormatToSDL(m_pixelFormat),
-		SDL_TEXTUREACCESS_STREAMING, m_width, m_height);
+		SDL_TEXTUREACCESS_STREAMING, realWidth, realHeight);
 
 	if (!m_SDLTexture)
 	{
@@ -157,15 +167,17 @@ AUI_ERRCODE aui_SDLUI::CreateNativeScreen( BOOL useExclusiveMode )
 	}
 	ApplyScalingOptions();
 
-	m_primary = new aui_SDLSurface(&errcode, m_width, m_height, m_bpp, NULL, TRUE);
+	m_primary = new aui_SDLSurface(&errcode, realWidth, realHeight, m_bpp, NULL, TRUE);
 	Assert( AUI_NEWOK(m_primary,errcode) );
 	if ( !AUI_NEWOK(m_primary,errcode) ) return AUI_ERRCODE_MEMALLOCFAILED;
+	m_primary->SetScale(scale);
 
 	if(!m_secondary)
 	{
-		m_secondary = new aui_SDLSurface(&errcode, m_width, m_height, m_bpp, NULL, FALSE);
+		m_secondary = new aui_SDLSurface(&errcode, realWidth, realHeight, m_bpp, NULL, FALSE);
 		Assert( AUI_NEWOK(m_secondary,errcode) );
 		if ( !AUI_NEWOK(m_secondary,errcode) ) return AUI_ERRCODE_MEMALLOCFAILED;
+		m_secondary->SetScale(scale);
 	}
 
 	m_pixelFormat = m_primary->PixelFormat();

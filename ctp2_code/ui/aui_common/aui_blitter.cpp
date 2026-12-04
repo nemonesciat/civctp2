@@ -33,9 +33,30 @@
 #include "aui_blitter.h"
 
 #include <algorithm>          // std::fill, std::max, std::min
+#include <vector>
 #include "aui_surface.h"
 #include "aui_dirtylist.h"
 #include "aui_pixel.h"
+
+// UI scale: the public blitter functions take rectangles in logical pixels.
+// Surfaces with a scale other than 1 (aui_Surface::Scale) have that many real
+// pixels per logical pixel, so rectangles are converted to real pixels on the
+// way in. With UIScale 1 nothing changes.
+namespace
+{
+	RECT * RealRect(aui_Surface const * surf, RECT * rect, RECT & store)
+	{
+		if (!surf || !rect || surf->Scale() == 1) return rect;
+		store = *rect;
+		surf->ToReal(&store);
+		return &store;
+	}
+
+	bool IsScaled(aui_Surface const * a, aui_Surface const * b = NULL)
+	{
+		return (a && a->Scale() != 1) || (b && b->Scale() != 1);
+	}
+}
 
 AUI_ERRCODE aui_Blitter::Blt(
 	aui_Surface *destSurf,
@@ -45,6 +66,17 @@ AUI_ERRCODE aui_Blitter::Blt(
 	RECT *srcRect,
 	uint32 flags )
 {
+	RECT realSrcRect;
+	if (destSurf && srcSurf && srcRect && IsScaled(destSurf, srcSurf))
+	{
+		if (destSurf->Scale() != srcSurf->Scale())
+			return ScaledBlt16(destSurf, destx, desty, srcSurf, srcRect, flags);
+
+		destx *= destSurf->Scale();
+		desty *= destSurf->Scale();
+		srcRect = RealRect(srcSurf, srcRect, realSrcRect);
+	}
+
 	Assert( destSurf != NULL );
 	if ( !destSurf ) return AUI_ERRCODE_INVALIDPARAM;
 	Assert( srcSurf != NULL );
@@ -507,6 +539,17 @@ AUI_ERRCODE aui_Blitter::TileBlt(
 	sint32 anchory,
 	uint32 flags )
 {
+	RECT realDestRect, realSrcRect;
+	if (IsScaled(destSurf, srcSurf))
+	{
+		// Tiles keep their source size in real pixels for now: a 1x pattern
+		// on a 2x surface repeats at half the logical size.
+		anchorx *= destSurf->Scale();
+		anchory *= destSurf->Scale();
+		destRect = RealRect(destSurf, destRect, realDestRect);
+		srcRect  = RealRect(srcSurf, srcRect, realSrcRect);
+	}
+
 	Assert( destSurf != NULL );
 	if ( !destSurf ) return AUI_ERRCODE_INVALIDPARAM;
 	Assert( srcSurf != NULL );
@@ -1004,6 +1047,14 @@ AUI_ERRCODE aui_Blitter::BevelBlt(
 	sint32 lighty,
 	uint32 flags )
 {
+	RECT realDestRect, realBevelRect;
+	if (IsScaled(destSurf))
+	{
+		bevelThickness *= destSurf->Scale();
+		destRect  = RealRect(destSurf, destRect, realDestRect);
+		bevelRect = RealRect(destSurf, bevelRect, realBevelRect);
+	}
+
 	Assert( destSurf != NULL );
 	if ( !destSurf ) return AUI_ERRCODE_INVALIDPARAM;
 
@@ -1445,6 +1496,9 @@ AUI_ERRCODE aui_Blitter::ColorBlt(
 	COLORREF color,
 	uint32 flags )
 {
+	RECT realDestRect;
+	destRect = RealRect(destSurf, destRect, realDestRect);
+
 	Assert( destSurf != NULL );
 	if ( !destSurf ) return AUI_ERRCODE_INVALIDPARAM;
 
@@ -1676,6 +1730,10 @@ AUI_ERRCODE aui_Blitter::ColorStencilBlt(
 	COLORREF color,
 	uint32 flags )
 {
+	RECT realDestRect, realStencilRect;
+	destRect    = RealRect(destSurf, destRect, realDestRect);
+	stencilRect = RealRect(stencilSurf, stencilRect, realStencilRect);
+
 	return ColorStencilBlt16(destSurf, destRect, stencilSurf, stencilRect, color, flags);
 }
 
@@ -1802,6 +1860,11 @@ AUI_ERRCODE aui_Blitter::StencilBlt16(
 	RECT *sourceRect,
 	uint32 flags )
 {
+	RECT realDestRect, realStencilRect, realSourceRect;
+	destRect    = RealRect(destSurf, destRect, realDestRect);
+	stencilRect = RealRect(stencilSurf, stencilRect, realStencilRect);
+	sourceRect  = RealRect(sourceSurf, sourceRect, realSourceRect);
+
 	AUI_ERRCODE retcode = AUI_ERRCODE_OK;
 	AUI_ERRCODE errcode;
 
@@ -2022,6 +2085,11 @@ AUI_ERRCODE aui_Blitter::StencilMixBlt16(
 		aui_Stencil *stencil,
 		RECT *stencilRect)
 {
+	RECT realDestRect, realTopRect, realBottomRect;
+	destRect   = RealRect(destSurf, destRect, realDestRect);
+	topRect    = RealRect(topSurf, topRect, realTopRect);
+	bottomRect = RealRect(bottomSurf, bottomRect, realBottomRect);
+
 	AUI_ERRCODE retcode = AUI_ERRCODE_OK;
 	AUI_ERRCODE errcode;
 
@@ -2110,6 +2178,10 @@ AUI_ERRCODE aui_Blitter::StretchBlt(
 	RECT *srcRect,
 	uint32 flags )
 {
+	RECT realDestRect, realSrcRect;
+	destRect = RealRect(destSurf, destRect, realDestRect);
+	srcRect  = RealRect(srcSurf, srcRect, realSrcRect);
+
 	Assert( destSurf != NULL );
 	if ( !destSurf ) return AUI_ERRCODE_INVALIDPARAM;
 	Assert( srcSurf != NULL );
@@ -2509,6 +2581,106 @@ AUI_ERRCODE aui_Blitter::StretchBlt24To24(
 
 	Assert( FALSE );
 	return AUI_ERRCODE_INVALIDPARAM;
+}
+
+AUI_ERRCODE aui_Blitter::ScaledBlt16(
+	aui_Surface *destSurf,
+	sint32 destx,
+	sint32 desty,
+	aui_Surface *srcSurf,
+	RECT *srcRect,
+	uint32 flags )
+{
+	// Nearest-neighbour enlarging or reducing, so a 1x image lands on a 2x
+	// surface as 2x2 blocks. Clips against both surfaces without changing
+	// the mapping between them.
+	Assert(destSurf && srcSurf && srcRect);
+	if (!destSurf || !srcSurf || !srcRect) return AUI_ERRCODE_INVALIDPARAM;
+	if (destSurf->BytesPerPixel() != 2 || srcSurf->BytesPerPixel() != 2)
+		return AUI_ERRCODE_INVALIDPARAM;
+
+	sint32 const ds = destSurf->Scale();
+	sint32 const ss = srcSurf->Scale();
+
+	RECT src = *srcRect;
+	if (src.left < 0) { destx -= src.left; src.left = 0; }
+	if (src.top  < 0) { desty -= src.top;  src.top  = 0; }
+	src.right  = std::min<sint32>(src.right,  srcSurf->Width()  / ss);
+	src.bottom = std::min<sint32>(src.bottom, srcSurf->Height() / ss);
+	if (src.left >= src.right || src.top >= src.bottom) return AUI_ERRCODE_OK;
+
+	sint32 const originX = destx * ds;
+	sint32 const originY = desty * ds;
+	RECT dest =
+	{
+		std::max<sint32>(originX, 0),
+		std::max<sint32>(originY, 0),
+		std::min<sint32>(originX + (src.right - src.left) * ds, destSurf->Width()),
+		std::min<sint32>(originY + (src.bottom - src.top) * ds, destSurf->Height())
+	};
+	if (dest.left >= dest.right || dest.top >= dest.bottom) return AUI_ERRCODE_OK;
+
+	uint16 * destBase      = (uint16 *)destSurf->Buffer();
+	bool const destLocked  = destBase != NULL;
+	if (!destLocked && destSurf->Lock(NULL, (LPVOID *)&destBase, 0) != AUI_ERRCODE_OK)
+		return AUI_ERRCODE_SURFACELOCKFAILED;
+
+	uint16 * srcBase       = (uint16 *)srcSurf->Buffer();
+	bool const srcLocked   = srcBase != NULL;
+	if (!srcLocked && srcSurf->Lock(NULL, (LPVOID *)&srcBase, 0) != AUI_ERRCODE_OK)
+	{
+		if (!destLocked) destSurf->Unlock(destBase);
+		return AUI_ERRCODE_SURFACELOCKFAILED;
+	}
+
+	sint32 const destPitch = destSurf->Pitch() / 2;
+	sint32 const srcPitch  = srcSurf->Pitch() / 2;
+	bool const   chromakey = (flags & k_AUI_BLITTER_FLAG_CHROMAKEY) != 0;
+	bool const   blend     = (flags & k_AUI_BLITTER_FLAG_BLEND) != 0;
+	bool const   is555     = destSurf->PixelFormat() == AUI_SURFACE_PIXELFORMAT_555;
+	uint16 const key       = (uint16)srcSurf->GetChromaKey();
+	sint32 const srcLeft   = src.left * ss;
+	sint32 const srcTop    = src.top * ss;
+
+	// Source column for each destination column, worked out once.
+	sint32 const width = dest.right - dest.left;
+	std::vector<sint32> srcColumn(width);
+	for (sint32 i = 0; i < width; ++i)
+	{
+		srcColumn[i] = srcLeft + ((dest.left + i - originX) * ss) / ds;
+	}
+
+	bool const plainCopy = !chromakey && !blend;
+	sint32 previousSrcY  = -1;
+	for (sint32 y = dest.top; y < dest.bottom; ++y)
+	{
+		sint32 const   srcY = srcTop + ((y - originY) * ss) / ds;
+		uint16 *       d    = destBase + y * destPitch + dest.left;
+
+		if (plainCopy && srcY == previousSrcY)
+		{
+			// Enlarging: this row repeats the one above.
+			memcpy(d, d - destPitch, width * sizeof(uint16));
+			continue;
+		}
+		previousSrcY = srcY;
+
+		uint16 const * srcRow = srcBase + srcY * srcPitch;
+		for (sint32 i = 0; i < width; ++i, ++d)
+		{
+			uint16 const p = srcRow[srcColumn[i]];
+			if (chromakey && p == key) continue;
+			if (blend)
+				*d = is555 ? aui_Pixel::Blend555(*d, p, 16) : aui_Pixel::Blend565(*d, p, 16);
+			else
+				*d = p;
+		}
+	}
+
+	if (!srcLocked)  srcSurf->Unlock(srcBase);
+	if (!destLocked) destSurf->Unlock(destBase);
+
+	return AUI_ERRCODE_OK;
 }
 
 AUI_ERRCODE aui_Blitter::SpanBlt(

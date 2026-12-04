@@ -1,5 +1,7 @@
 #include "c3.h"
 
+#include <algorithm>
+
 #include "display.h"
 
 #include "pointerlist.h"
@@ -26,6 +28,7 @@ extern HWND					gHwnd;
 extern LRESULT CALLBACK		WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, LPARAM lParam);
 extern sint32				g_ScreenWidth;
 extern sint32				g_ScreenHeight;
+extern sint32				g_uiScale;
 extern BOOL					g_exclusiveMode;
 extern BOOL					g_createDirectDrawOnSecondary;
 
@@ -326,6 +329,24 @@ int display_Initialize(HINSTANCE hInstance, int iCmdShow)
 		g_ScreenWidth = 800;
 		g_ScreenHeight = 600;
 	}
+
+	// UIScale: the game renders at the chosen resolution, and the interface
+	// works in logical pixels, that resolution divided by the scale. The
+	// interface needs at least 800x600 logical pixels.
+	g_uiScale = 1;
+#if defined(__AUI_USE_SDL__)
+	sint32 scale = std::min<sint32>(std::max<sint32>(g_theProfileDB->GetUIScale(), 1), 4);
+	while (scale > 1 && (g_ScreenWidth / scale < 800 || g_ScreenHeight / scale < 600))
+	{
+		scale--;
+	}
+	if (scale > 1)
+	{
+		g_uiScale = scale;
+		g_ScreenWidth /= scale;
+		g_ScreenHeight /= scale;
+	}
+#endif
 
 #ifdef __AUI_USE_DIRECTX__
 	display_InitWindow(hInstance, iCmdShow);
