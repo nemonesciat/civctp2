@@ -120,6 +120,7 @@
 #include "RandGen.h"
 
 #include "Happy.h"
+#include "HappyTracker.h"
 #include "SoundRecord.h"
 #include "soundmanager.h"
 #include "TerrainRecord.h"
@@ -7976,5 +7977,80 @@ SFN_ERROR Slic_TestFinish::Call(SlicArgList *args)
 		return SFN_ERROR_NUM_ARGS;
 
 	scentest_Finish();
+	return SFN_ERROR_OK;
+}
+
+namespace
+{
+	sint32 Hundredths(double value)
+	{
+		return static_cast<sint32>(floor(value * 100.0 + 0.5));
+	}
+}
+
+// TestCityHappiness(city, shown): the city's happiness in hundredths of a
+// point; shown = 0: the game's value, shown = 1: the value the city window
+// shows.
+SFN_ERROR Slic_TestCityHappiness::Call(SlicArgList *args)
+{
+	if (args->Count() != 2)
+		return SFN_ERROR_NUM_ARGS;
+
+	Unit city;
+	if (!args->GetCity(0, city))
+		return SFN_ERROR_TYPE_BUILTIN;
+
+	sint32 shown;
+	if (!args->GetInt(1, shown))
+		return SFN_ERROR_TYPE_ARGS;
+
+	double const happiness = city.GetCityData()->GetHappiness();
+	m_result.m_int = Hundredths(shown ? HappyTracker::ShownValue(happiness) : happiness);
+	return SFN_ERROR_OK;
+}
+
+// TestCityHappinessReason(city, "HAPPY_REASON_...", mode): one entry of the
+// city's happiness list (the names are in HappyTracker::RefreshStringIds).
+// mode 0: the game's value, 1: the value the city window shows (0 if the
+// entry is not listed), both in hundredths of a point; 2: 1 if the city
+// window lists the entry, else 0.
+SFN_ERROR Slic_TestCityHappinessReason::Call(SlicArgList *args)
+{
+	if (args->Count() != 3)
+		return SFN_ERROR_NUM_ARGS;
+
+	Unit city;
+	if (!args->GetCity(0, city))
+		return SFN_ERROR_TYPE_BUILTIN;
+
+	char * name = NULL;
+	if (!args->GetString(1, name))
+		return SFN_ERROR_TYPE_ARGS;
+
+	sint32 mode;
+	if (!args->GetInt(2, mode))
+		return SFN_ERROR_TYPE_ARGS;
+
+	HAPPY_REASON reason;
+	if (!HappyTracker::FindReason(name, reason))
+		return SFN_ERROR_OUT_OF_RANGE;
+
+	double      amount;
+	StringId    text;
+	city.GetCityData()->GetHappy()->GetHappyTracker()->GetHappiness(reason, amount, text);
+
+	bool const listed = HappyTracker::IsListed(amount);
+	switch (mode)
+	{
+	case 0:
+		m_result.m_int = Hundredths(amount);
+		break;
+	case 1:
+		m_result.m_int = listed ? Hundredths(HappyTracker::ShownValue(amount)) : 0;
+		break;
+	default:
+		m_result.m_int = listed ? 1 : 0;
+		break;
+	}
 	return SFN_ERROR_OK;
 }

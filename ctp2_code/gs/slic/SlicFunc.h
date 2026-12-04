@@ -649,5 +649,7 @@ SLICFUNC(SFR_INT, GetStoredProduction)
 SLICFUNC(SFR_VOID, TestLog)
 SLICFUNC(SFR_INT, TestCheck)
 SLICFUNC(SFR_VOID, TestFinish)
+SLICFUNC(SFR_INT, TestCityHappiness)
+SLICFUNC(SFR_INT, TestCityHappinessReason)
 
 #endif // __SLICFUNC_H__

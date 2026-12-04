@@ -745,7 +745,7 @@ void CityWindow::Update()
 	}
 
 	if(m_happinessValue) {
-		sprintf(buf, "%d", static_cast<sint32>(cityData->GetHappiness()));
+		HappyTracker::FormatShown(cityData->GetHappiness(), false, buf, sizeof(buf));
 		m_happinessValue->SetText(buf);
 	}
 
@@ -2184,7 +2184,7 @@ void CityWindow::FillHappinessList()
 		StringId    name;
 		ht->GetHappiness((HAPPY_REASON)i, amount, name);
 
-		if (amount < 0.1 && amount > -0.1)
+		if (!HappyTracker::IsListed(amount))
 			continue;
 
 		happies[numHappies].reason = (HAPPY_REASON)i;
@@ -2220,7 +2220,7 @@ void CityWindow::FillHappinessList()
 		}
 
 		char buf[20];
-		sprintf(buf, "%c%d", char(happies[i].amount > 0 ? '+' : ' '), (sint32)happies[i].amount);
+		HappyTracker::FormatShown(happies[i].amount, true, buf, sizeof(buf));
 		ctp2_Static *numeric = (ctp2_Static *)box->GetChildByIndex(3);
 		if (numeric)
 		{

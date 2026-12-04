@@ -2,6 +2,7 @@
 #include "HappyTracker.h"
 
 #include <algorithm>
+#include <cstdio>
 #include "civarchive.h"
 #include "gamefile.h"
 #include "StrDB.h"          // g_theStringDB
@@ -178,3 +179,42 @@ void HappyTracker::Dump()
     }
 }
 #endif
+
+bool HappyTracker::IsListed(double amount)
+{
+	return amount >= 0.1 || amount <= -0.1;
+}
+
+double HappyTracker::ShownValue(double amount)
+{
+	return static_cast<double>(static_cast<sint32>(amount));
+}
+
+void HappyTracker::FormatShown(double amount, bool withSign, char * text, size_t size)
+{
+	if (withSign)
+	{
+		snprintf(text, size, "%c%d", char(amount > 0 ? '+' : ' '), static_cast<sint32>(amount));
+	}
+	else
+	{
+		snprintf(text, size, "%d", static_cast<sint32>(amount));
+	}
+}
+
+bool HappyTracker::FindReason(char const * name, HAPPY_REASON & which)
+{
+	StringId id;
+	if (!name || !g_theStringDB->GetStringID(name, id))
+		return false;
+
+	for (int i = 0; i < HAPPY_REASON_MAX; ++i)
+	{
+		if (sm_happinessNames[i] == id)
+		{
+			which = static_cast<HAPPY_REASON>(i);
+			return true;
+		}
+	}
+	return false;
+}

@@ -995,6 +995,8 @@ void SlicEngine::AddBuiltinFunctions()
 	m_functionHash->Add(new Slic_TestLog);
 	m_functionHash->Add(new Slic_TestCheck);
 	m_functionHash->Add(new Slic_TestFinish);
+	m_functionHash->Add(new Slic_TestCityHappiness);
+	m_functionHash->Add(new Slic_TestCityHappinessReason);
 
 }
 
