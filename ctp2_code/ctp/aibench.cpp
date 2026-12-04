@@ -31,6 +31,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <vector>
 
 #include "SDL2/SDL.h"
 
@@ -104,6 +105,8 @@ namespace
 	sint32          s_fuelLost[k_MAX_PLAYERS];  // units crashed for lack of fuel
 	sint32          s_captured[k_MAX_PLAYERS];  // cities captured
 	sint32          s_razed[k_MAX_PLAYERS];     // captured cities razed
+	sint32          s_woundedLost[k_MAX_PLAYERS];   // wounded units gone by the next round
+	std::vector<uint32> s_woundedIds[k_MAX_PLAYERS];  // wounded at the last round start
 	bool            s_present[k_MAX_PLAYERS];
 
 	uint32 const    k_IDLE_KICK_MS     = 2000;
@@ -235,7 +238,7 @@ namespace
 				// New columns go at the end, so older scripts and result sets still fit.
 				fprintf(s_csv, "turn,rel_turn,player,civ,alive,score,cities,population,advances,"
 				               "gold,military,units,units_lost,knowledge,land,turn_ms,"
-				               "wounded,hp_healed,fuel_lost,captured,razed\n");
+				               "wounded,hp_healed,fuel_lost,captured,razed,wounded_lost\n");
 				fflush(s_csv);
 			}
 			else
@@ -248,6 +251,7 @@ namespace
 		memset(s_fuelLost,  0, sizeof(s_fuelLost));
 		memset(s_captured,  0, sizeof(s_captured));
 		memset(s_razed,     0, sizeof(s_razed));
+		memset(s_woundedLost, 0, sizeof(s_woundedLost));
 		for (sint32 i = 0; i < k_MAX_PLAYERS; ++i)
 		{
 			s_hpHealed[i] = 0.0;
@@ -323,19 +327,32 @@ STDEHANDLER(AiBench_CaptureCityEvent)
 namespace
 {
 	// Units of a player with less than half of their hit points, the
-	// threshold the AI uses (ArmyData::IsWounded).
-	sint32 CountWounded(Player * player)
+	// threshold the AI uses (ArmyData::IsWounded). Also counts the units
+	// that were wounded at the previous round start and are gone now (most
+	// of them killed before they healed).
+	sint32 CountWounded(sint32 index, Player * player)
 	{
-		sint32 wounded = 0;
+		std::vector<uint32> & ids = s_woundedIds[index];
+		for (size_t k = 0; k < ids.size(); ++k)
+		{
+			if (!Unit(ids[k]).IsValid())
+			{
+				++s_woundedLost[index];
+			}
+		}
+		ids.clear();
+
+		if (!player || !player->m_all_units) return 0;
+
 		for (sint32 i = 0; i < player->m_all_units->Num(); ++i)
 		{
 			Unit const & u = player->m_all_units->Access(i);
 			if (u.IsValid() && u.GetHP() < 0.5 * u.AccessData()->CalculateTotalHP())
 			{
-				++wounded;
+				ids.push_back(u.m_id);
 			}
 		}
-		return wounded;
+		return static_cast<sint32>(ids.size());
 	}
 
 	void StartAutoplay()
@@ -664,6 +681,8 @@ void aibench_NewYear()
 			char name[64];
 			CivName(i, player, name, sizeof(name));
 
+			sint32 const wounded = CountWounded(i, alive ? player : NULL);
+
 			if (alive)
 			{
 				sint32 advances = 0;
@@ -672,7 +691,7 @@ void aibench_NewYear()
 					if (player->m_advances->HasAdvance(a)) ++advances;
 				}
 
-				fprintf(s_csv, "%d,%d,%d,%s,1,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%d,%.0f,%d,%d,%d\n",
+				fprintf(s_csv, "%d,%d,%d,%s,1,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%d,%.0f,%d,%d,%d,%d\n",
 				        round, rel, i, name,
 				        player->m_score->GetTotalScore(),
 				        player->m_all_cities->Num(),
@@ -685,18 +704,19 @@ void aibench_NewYear()
 				        player->GetKnowledgeStrength(),
 				        player->GetLandArea(),
 				        turnMs,
-				        CountWounded(player),
+				        wounded,
 				        s_hpHealed[i],
 				        s_fuelLost[i],
 				        s_captured[i],
-				        s_razed[i]);
+				        s_razed[i],
+				        s_woundedLost[i]);
 			}
 			else
 			{
 				sint32 const score = (player && player->m_score) ? player->m_score->GetTotalScore() : 0;
-				fprintf(s_csv, "%d,%d,%d,%s,0,%d,0,0,0,0,0,0,%d,0,0,%u,0,%.0f,%d,%d,%d\n",
+				fprintf(s_csv, "%d,%d,%d,%s,0,%d,0,0,0,0,0,0,%d,0,0,%u,0,%.0f,%d,%d,%d,%d\n",
 				        round, rel, i, name, score, s_unitsLost[i], turnMs,
-				        s_hpHealed[i], s_fuelLost[i], s_captured[i], s_razed[i]);
+				        s_hpHealed[i], s_fuelLost[i], s_captured[i], s_razed[i], s_woundedLost[i]);
 			}
 		}
 		fflush(s_csv);

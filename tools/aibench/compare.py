@@ -11,8 +11,9 @@ between games. "t" is Welch's t of the two sets of games; "paired t" compares
 game by game (same start save and repeat, which run.py plays with the same
 seed) and is used for the flag when every game has its partner. A difference
 is flagged * when |t| is at least 2 and ** when at least 3 (needs two or more
-games on each side). Games are deterministic, so a change that does nothing
-gives exactly zero differences.
+games on each side). Games are meant to be deterministic, so that a change
+that does nothing gives zero differences, but some nondeterminism is left (see
+the README): two runs of the same build differ a little too.
 
 Newer logs have extra columns (see EXTRA_METRICS); they are shown when at
 least one of the sets has them ("-" for a set without them). wounded is a
@@ -35,7 +36,7 @@ import common  # noqa: E402
 METRICS = ['score', 'cities', 'population', 'advances', 'gold', 'military', 'units',
            'units_lost', 'knowledge', 'land']
 # Columns added later; older result sets do not have them.
-EXTRA_METRICS = ['wounded', 'hp_healed', 'fuel_lost', 'captured', 'razed']
+EXTRA_METRICS = ['wounded', 'hp_healed', 'fuel_lost', 'captured', 'razed', 'wounded_lost']
 CHECKPOINTS = [25, 50, 100, 150, 200, 300]
 
 

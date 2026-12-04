@@ -18,6 +18,7 @@ turn, and compares two sets of games, so that AI changes can be measured.
   | `aibenchplayers:<n>`, `aibenchmapsize:<0-3>` | new game settings (otherwise from `userprofile.txt`) |
   | `aibenchsave:<file>` | with `aibenchnew`: save at the first turn and exit (start positions) |
   | `aibenchwatch` | play animations instead of fast-forwarding (slower) |
+  | `aibenchcapture:<0\|1>` | switch the "city capture options" rule (raze/liberate/occupy) for the run; it is stored in the save |
   | `windowdisplay:<n>` | open the window on SDL display `<n>` (works without the benchmark too) |
 
   The game finds `-l` and `-s` anywhere in its command line, so no other argument may
@@ -45,6 +46,7 @@ built) to the bench folder, then:
     py -3.13 -I tools/aibench/run.py --label mychange --turns 150 --repeats 20 --jobs 6
     py -3.13 -I tools/aibench/compare.py baseline mychange
 
+Extra game options go through `--opt`, e.g. `--opt aibenchcapture:1`.
 Use the same `--turns` and `--repeats` as the result set you compare with. A 150 turn
 game takes 10 to 40 seconds (more on bigger maps); 400 turns take one to six minutes.
 
@@ -60,6 +62,14 @@ One CSV line per player (barbarians are player 0) at the start of every new roun
 attack), `units`, `units_lost` (units killed by another player since the start of the
 run), `knowledge` (cost of the known advances), `land` (tiles owned), `turn_ms` (wall
 clock time of the round). Eliminated civilisations keep a line with `alive=0`.
+
+Later columns, appended so that older result sets still compare: `wounded` (units below
+half of their hit points, the AI's own threshold), `hp_healed` (hit points regained at
+turn ends since the start of the run), `fuel_lost` (units crashed for lack of fuel),
+`captured` (cities captured), `razed` (captured cities the AI razed) and `wounded_lost`
+(units that were wounded at a round start and were gone at the next one, nearly always
+killed before they could heal). `compare.py` shows them when a set has them (`wounded`
+as the average over all turns).
 
 The side log records the settings, the displays, every intervention of the watchdog
 (an AI turn started for the former human player of a loaded game, a turn ended by force
@@ -79,6 +89,13 @@ random generator is reseeded when the autoplay starts, each repeat is a differen
 again reproducible game, and two result sets play the same variants. `compare.py`
 therefore also reports a paired t (game by game); a change that does not affect the AI
 gives exactly zero differences. `--no-reseed` replays the saves as they are.
+
+Caveat: in practice this does not fully hold. Playing the same start saves and seeds
+twice with the same `ctp2.exe` (`--jobs 6`) gave identical CSVs for only some games;
+the others diverged somewhere between turn 37 and 149, so some source of
+nondeterminism is still left (not yet found). Two runs of the same build therefore
+differ a little as well; for a 120 game set that noise reached |paired t| = 2 for a
+single metric, so read one `*` with care and look for `**` or consistent changes.
 
 Turn times are wall clock times and depend on the machine's load, including other
 benchmark games running at the same time (`--jobs`); compare them only between runs
