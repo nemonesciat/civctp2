@@ -134,6 +134,7 @@ extern C3UI             *g_c3ui;
 extern sint32           g_is565Format;
 extern Background       *g_background;
 extern RECT             g_backgroundViewport;
+extern sint32           g_uiScale;  // civ3_main.cpp; also the background window's surface scale (Background::CreateSurface)
 extern ScreenManager    *g_screenManager;
 extern SpriteEditWindow *g_spriteEditWindow;
 extern GrabItem         *g_grabbedItem;
@@ -177,7 +178,7 @@ TiledMap::TiledMap(MapPoint &size)
 	m_numViewZooms          (0),
 	m_viewZoomLevel         (0),
 	m_displayFactor         (1),
-	m_uiScale               (1),
+	m_uiScale               (g_uiScale > 1 ? g_uiScale : 1),
 	m_viewLogicalWidth      (0),
 	m_viewLogicalHeight     (0),
 	m_mixSurface            (NULL),
@@ -324,10 +325,11 @@ sint32 TiledMap::Initialize(RECT *viewRect)
 // The map at a display factor (see tiledmap.h, MapToLogical)
 //----------------------------------------------------------------------------
 
-// The view zoom levels, as tile widths in logical pixels (the same steps at
-// every UIScale). 48 to 96 are the original levels; 144 and 192 show the art
-// enlarged.
-static sint32 const s_viewZoomTileWidth[] = {48, 56, 64, 72, 80, 88, 96, 144, 192};
+// The view zoom levels, as tile widths in logical pixels. 48 to 96 are the
+// original levels; 144 and 192 show the art enlarged. 24 to 44 only exist at
+// UIScale 2, where they are drawn at the real resolution (48 to 88 pixels);
+// BuildViewZoomTable leaves out widths the art cannot be drawn at.
+static sint32 const s_viewZoomTileWidth[] = {24, 28, 32, 36, 40, 44, 48, 56, 64, 72, 80, 88, 96, 144, 192};
 static sint32 const s_viewZoomDefaultTileWidth = 96;
 
 void TiledMap::BuildViewZoomTable()

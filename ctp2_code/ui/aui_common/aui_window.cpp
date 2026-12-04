@@ -128,8 +128,10 @@ AUI_ERRCODE aui_Window::CreateSurface( void )
 	if ( !m_surface )
 	{
 		// With UIScale, interface windows get surfaces in real pixels so text and
-		// art can be drawn at full resolution. The map's background window stays
-		// at 1x for now and is enlarged on the way to the screen.
+		// art can be drawn at full resolution. Windows of the background type
+		// stay at 1x and are enlarged on the way to the screen; the map's own
+		// background window (class Background) overrides this and gets a
+		// real-size surface, see TiledMap::PresentMix.
 		sint32 const scale = (m_type == AUI_WINDOW_TYPE_BACKGROUND || g_uiScale < 2) ? 1 : g_uiScale;
 		m_surface = aui_Factory::new_Surface(errcode, m_width * scale, m_height * scale);
 		if (m_surface) m_surface->SetScale(scale);

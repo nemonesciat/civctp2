@@ -85,6 +85,11 @@ public:
 	virtual AUI_ERRCODE Idle(void);
 
 protected:
+	// A surface in real pixels (scale UIScale), like the interface windows:
+	// the map draws in its own map pixels and enlarges them into it, see
+	// TiledMap::PresentMix.
+	virtual AUI_ERRCODE CreateSurface(void);
+
     sint32 m_lbutton_isdown;
     sint32 m_rbutton_isdown;
 
