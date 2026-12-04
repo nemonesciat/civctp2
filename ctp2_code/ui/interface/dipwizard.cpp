@@ -82,6 +82,7 @@
 #include "Gold.h"
 
 #include "network.h"
+#include "director.h"                   // g_director
 #include "UnitData.h"
 
 #include "primitives.h"
@@ -90,6 +91,21 @@
 extern C3UI         *g_c3ui;
 
 static DipWizard    *s_dipWizard;
+
+// Robot player whose AddBeginScheduler is held back while the window shows
+// the final outcome of its negotiation with the human, -1 if none.
+static sint32        s_heldBeginScheduler = -1;
+
+static void ReleaseHeldBeginScheduler()
+{
+	if(s_heldBeginScheduler >= 0) {
+		sint32 const player = s_heldBeginScheduler;
+		s_heldBeginScheduler = -1;
+		if(g_director)
+			g_director->AddBeginScheduler(player);
+	}
+}
+
 static const MBCHAR *s_dipWizardBlock = "DipWizard";
 
 ctp2_Static       *DipWizard::m_stages[DIP_WIZ_STAGE_MAX];
@@ -325,6 +341,8 @@ AUI_ERRCODE DipWizard::Initialize()
 AUI_ERRCODE DipWizard::Cleanup()
 {
 	if(s_dipWizard) {
+		// Shutting down: nothing must be scheduled from here.
+		s_heldBeginScheduler = -1;
 		Hide();
 
 		delete s_dipWizard;
@@ -335,6 +353,9 @@ AUI_ERRCODE DipWizard::Cleanup()
 
 AUI_ERRCODE DipWizard::Display()
 {
+	// A held outcome is about to be replaced, let the game go on.
+	ReleaseHeldBeginScheduler();
+
 	if(!s_dipWizard)
 		Initialize();
 
@@ -387,7 +408,11 @@ AUI_ERRCODE DipWizard::Hide()
 		return AUI_ERRCODE_INVALIDPARAM;
 
 	s_dipWizard->m_window->Hide();
-	return g_c3ui->RemoveWindow(s_dipWizard->m_window->Id());
+	AUI_ERRCODE const err = g_c3ui->RemoveWindow(s_dipWizard->m_window->Id());
+
+	ReleaseHeldBeginScheduler();
+
+	return err;
 }
 
 bool DipWizard::CanInitiateRightNow()
@@ -2732,4 +2757,55 @@ aui_Window *DipWizard::GetWindow()
 		return NULL;
 
 	return s_dipWizard->m_window;
+}
+
+//----------------------------------------------------------------------------
+//
+// Name       : DipWizard::HoldBeginScheduler
+//
+// Description: Called when the diplomacy of a robot player has ended and its
+//              turn would continue. If the window still shows the final
+//              outcome (accepted or rejected counter proposal) of that
+//              player's negotiation with the human, the continuation is held
+//              back until the human closes the window (or it is replaced).
+//              Otherwise the game went on behind the window, and the next
+//              player's proposal could open under the mouse just when the
+//              human clicked Close, the Accept button being at the place of
+//              the Close button (GitHub #245).
+//
+// Parameters : player : the robot player whose diplomacy has ended
+//
+// Returns    : true if the caller must not call AddBeginScheduler(player)
+//              now, it is called when the window is closed or replaced.
+//
+// Remark(s)  : Single player only, network games are left as they were.
+//
+//----------------------------------------------------------------------------
+bool DipWizard::HoldBeginScheduler(sint32 player)
+{
+	if(!s_dipWizard || !s_dipWizard->m_window || s_dipWizard->m_window->IsHidden())
+		return false;
+
+	if(g_network.IsActive())
+		return false;
+
+	sint32 const visiblePlayer = g_selected_item->GetVisiblePlayer();
+	if(!g_player[visiblePlayer] || g_player[visiblePlayer]->IsRobot())
+		return false;
+
+	if(player == visiblePlayer || !g_player[player] || !g_player[player]->IsRobot())
+		return false;
+
+	if(GetStage() != DIP_WIZ_STAGE_VIEW_PROPOSAL
+	|| m_viewType != DIP_WIZ_VIEW_TYPE_FINAL_RESPONSE)
+		return false;
+
+	if(m_viewSender != player && m_viewRecipient != player)
+		return false;
+
+	if(s_heldBeginScheduler >= 0 && s_heldBeginScheduler != player)
+		return false;
+
+	s_heldBeginScheduler = player;
+	return true;
 }

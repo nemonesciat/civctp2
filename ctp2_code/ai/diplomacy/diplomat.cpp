@@ -2913,7 +2913,13 @@ void Diplomat::ContinueDiplomacy(const PLAYER_INDEX & foreignerId) {
 			{
 				DPRINTF(k_DBG_SCHEDULER, ("PLAYER_SYNC: ContinueDiplomacy(%d) with foreigner %d concluding, curPlayer=%d\n",
 				                          m_playerId, foreignerId, g_selected_item->GetCurPlayer()));
-				g_director->AddBeginScheduler(m_playerId);
+
+				// While the diplomacy window still shows the final outcome
+				// for the human, the turn goes on when it is closed (#245).
+				if (!DipWizard::HoldBeginScheduler(m_playerId))
+				{
+					g_director->AddBeginScheduler(m_playerId);
+				}
 			}
 		}
 	}
