@@ -1,7 +1,7 @@
 # High resolution, UI scaling and widescreen
 
 Plan for Phase 2 of the [roadmap](../OVERHAUL.md): making CTP2 look right on today's
-screens (1080p to 4K, 16:9 and wider). Status: **step 1 in progress**.
+screens (1080p to 4K, 16:9 and wider). Status: **step 1 done** (options in `userprofile.txt`; a graphics-screen option is still to do).
 
 ## How the engine draws today
 
@@ -38,7 +38,7 @@ Verified in the code (SDL build):
 
 ## Steps
 
-### 1. Sharp scaling (in progress, `feature/sharp-scaling`)
+### 1. Sharp scaling (done, `feature/sharp-scaling`)
 
 Two new `userprofile.txt` options:
 

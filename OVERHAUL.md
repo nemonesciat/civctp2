@@ -41,7 +41,7 @@ Interface, audio and graphics.
       play immediately.
 - [ ] **Interface:** high resolutions, UI scaling and widescreen; see the
       [plan](doc/HIGHRES.md).
-  - [ ] Sharp and integer scaling options.
+  - [x] Sharp and integer scaling options (`SharpScaling`, `IntegerScaling` in `userprofile.txt`).
   - [ ] Widescreen layout fixes.
   - [ ] UI scale factor with HD art, natively rendered text and centred labels.
 - [ ] **Interface:** fix known UI bugs: the wages slider (#27), the diplomacy window
@@ -175,6 +175,7 @@ For Linux, see the upstream [README](README.md#building-on-linux).
 | List box crash | `fix/listbox-null-item` | Clicks that map to no list item are ignored instead of crashing (#402). |
 | Revolt crash | `fix/revolt-ghost-unit` | Stale unit ids are purged from city cells on load and skipped when a city revolts (#480). |
 | Music | `fix/ogg-music-tracks` | Ogg music plays the right tracks (Track02 to Track11), random order includes the last track, and a chosen track plays at once (#34, #458). |
+| Sharp scaling | `feature/sharp-scaling` | `SharpScaling` and `IntegerScaling` options for crisp, whole-number scaling of the game image (for example 1920x1080 on a 4K screen). |
 | HD UI tools | `feature/hd-ui-tools` | Tools that generate HD interface art from your own copy of the game, and the [high-resolution plan](doc/HIGHRES.md). |
 
 ## Credits and licence
