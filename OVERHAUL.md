@@ -65,6 +65,12 @@ Improve the experience, or build a new one on this foundation. Candidates:
 
 - **AI:** war, economy, diplomacy, research and path finding, aiming for strength
   without cheating (#239, #233, #180, #223, #254, #130, #237, #415).
+  - [x] AI benchmark: AI-only games with statistics per turn, to measure every AI change
+        (`tools/aibench`).
+  - Paused. Fixes for #233 (heal before attacking) and #180 (air fuel) made no
+    measurable difference to AI strength, and #239 (razing) is unfinished; all three are
+    parked on `feature/ai-gaps`. Next time, start from where the AI is weak (slow
+    expansion and research in the benchmark), not from the issue list.
 - **Gameplay and balance:** rule bugs (#389, #211, #236, #212), trade and piracy
   (#117, #192, #215, #257), a balance pass on the tech tree, units and late game.
 - **New and restored content:** the space layer from the first Call to Power (#356),
@@ -200,6 +206,8 @@ For Linux, see the upstream [README](README.md#building-on-linux).
 | Interface polish | `feature/ui-polish` | Interface size switch, HD mouse cursors, a globe-artwork backdrop behind the menu screens. |
 | Map labels | `feature/map-text` | City names and other map labels keep their interface size and stay crisp at every zoom level. |
 | Interface QoL | `feature/science-econ`, `feature/tile-city-info`, `feature/army-select`, `fix/menubar-state` | Research goal path, franchise production, trade route list, worked-tile shading, army stack label, box selection with group moves and orders, menu bar fixes. |
+| AI benchmark | `feature/ai-bench` | Command line options and scripts that let the AI play every civilisation and log statistics per turn, to measure AI changes. |
+| Crash fixes | `feature/crash-report` | A rare crash when the animated busy cursor changed on two threads at once; crashes now leave `crash.dmp` and `crash-stack.txt` next to the game. |
 
 ## Credits and licence
 
