@@ -61,6 +61,8 @@ static aui_Switch	*s_walk						= NULL,
 					*s_cityProd					= NULL,
 #if defined(__AUI_USE_SDL__)
 					*s_windowedMode				= NULL,
+					*s_sharpScaling				= NULL,
+					*s_integerScaling			= NULL,
 #endif
 					*s_NULL						= NULL;
 
@@ -93,6 +95,8 @@ enum
 	GS_CITYPROD,
 	GS_WINDOWEDMODE,
 	GS_RUNINBACKGROUNT,
+	GS_SHARPSCALING,
+	GS_INTEGERSCALING,
 
 	GS_TOTAL
 };
@@ -118,6 +122,8 @@ static uint32 check[] =
 	GS_CITYPROD,
 	GS_WINDOWEDMODE,
 	GS_RUNINBACKGROUNT,
+	GS_SHARPSCALING,
+	GS_INTEGERSCALING,
 
 	GS_TOTAL
 };
@@ -189,6 +195,8 @@ void graphicsscreen_initializeValues()
 	s_cityProd        ->SetState(g_theProfileDB->IsShowCityProduction());
 #if defined(__AUI_USE_SDL__)
 	s_windowedMode    ->SetState(g_theProfileDB->IsWindowedMode());
+	s_sharpScaling    ->SetState(g_theProfileDB->IsSharpScaling());
+	s_integerScaling  ->SetState(g_theProfileDB->IsIntegerScaling());
 #endif
 }
 
@@ -266,6 +274,8 @@ AUI_ERRCODE graphicsscreen_Initialize( void )
 	s_cityProd         = spNew_aui_Switch  (&errcode, windowBlock, "ShowCityProdButton",     graphicsscreen_checkPress, &check[GS_CITYPROD]);
 #if defined(__AUI_USE_SDL__)
 	s_windowedMode     = spNew_aui_Switch  (&errcode, windowBlock, "WindowedModeButton",     graphicsscreen_checkPress, &check[GS_WINDOWEDMODE]);
+	s_sharpScaling     = spNew_aui_Switch  (&errcode, windowBlock, "SharpScalingButton",     graphicsscreen_checkPress, &check[GS_SHARPSCALING]);
+	s_integerScaling   = spNew_aui_Switch  (&errcode, windowBlock, "IntegerScalingButton",   graphicsscreen_checkPress, &check[GS_INTEGERSCALING]);
 #endif
 	s_unitSpeed        = spNew_C3Slider    (&errcode, windowBlock, "UnitSpeedSlider",        graphicsscreen_unitSpeedSlide);
 	s_unitSpeedN       = spNew_c3_Static   (&errcode, windowBlock, "UnitSpeedName");
@@ -316,6 +326,8 @@ void graphicsscreen_Cleanup()
 	mycleanup(s_cityProd);
 #if defined(__AUI_USE_SDL__)
 	mycleanup(s_windowedMode);
+	mycleanup(s_sharpScaling);
+	mycleanup(s_integerScaling);
 #endif
 #undef mycleanup
 }
@@ -423,6 +435,14 @@ void graphicsscreen_checkPress(aui_Control *control, uint32 action, uint32 data,
 #if defined(__AUI_USE_SDL__)
 	case GS_WINDOWEDMODE:
 		func = &ProfileDB::SetWindowedMode;
+		break;
+	case GS_SHARPSCALING:
+		g_theProfileDB->SetSharpScaling(state ? FALSE : TRUE);
+		g_c3ui->ApplyScalingOptions();
+		break;
+	case GS_INTEGERSCALING:
+		g_theProfileDB->SetIntegerScaling(state ? FALSE : TRUE);
+		g_c3ui->ApplyScalingOptions();
 #endif
 	break;
 	case GS_TOTAL:  break;

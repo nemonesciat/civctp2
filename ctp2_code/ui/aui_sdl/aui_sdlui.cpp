@@ -155,6 +155,7 @@ AUI_ERRCODE aui_SDLUI::CreateNativeScreen( BOOL useExclusiveMode )
 	{
 		c3errors_FatalDialog("aui_SDLUI", "SDL texture creation failed:\n%s\n", SDL_GetError());
 	}
+	ApplyScalingOptions();
 
 	m_primary = new aui_SDLSurface(&errcode, m_width, m_height, m_bpp, NULL, TRUE);
 	Assert( AUI_NEWOK(m_primary,errcode) );
@@ -336,6 +337,20 @@ AUI_ERRCODE aui_SDLUI::AltTabIn( void )
 	}
 
 	return FlushDirtyList();
+}
+
+void aui_SDLUI::ApplyScalingOptions(void)
+{
+	if (m_SDLRenderer)
+	{
+		SDL_RenderSetIntegerScale(m_SDLRenderer,
+			g_theProfileDB->IsIntegerScaling() ? SDL_TRUE : SDL_FALSE);
+	}
+	if (m_SDLTexture)
+	{
+		SDL_SetTextureScaleMode(m_SDLTexture,
+			g_theProfileDB->IsSharpScaling() ? SDL_ScaleModeNearest : SDL_ScaleModeLinear);
+	}
 }
 
 aui_MovieManager* aui_SDLUI::CreateMovieManager( void )
