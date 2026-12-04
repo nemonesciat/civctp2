@@ -3372,6 +3372,8 @@ str_ldl_Sharp_Scaling_Off		"Smooth Scaling"
 str_ldl_Sharp_Scaling_On		"Sharp Scaling"
 str_ldl_Integer_Scaling_Off		"Scale to Fill Screen"
 str_ldl_Integer_Scaling_On		"Whole-Number Scaling Only"
+str_ldl_UI_Scale_Normal			"Normal Interface Size"
+str_ldl_UI_Scale_Large			"Large Interface, 2x (after restart)"
 
 str_tbl_ldl_AlienLife_Off				"Win without the Gaia Controller"
 str_tbl_ldl_AlienLife_On				"Win with the Gaia Controller"
