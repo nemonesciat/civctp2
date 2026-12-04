@@ -58,6 +58,9 @@
 #include "aui_uniqueid.h"
 #include "aui_window.h"
 
+#include <algorithm>
+#include <vector>
+
 #include "ldl_file.hpp"
 
 #if defined(__AUI_USE_DIRECTX__)
@@ -98,6 +101,8 @@ aui_UI::aui_UI
 	m_image                     (NULL),
 	m_colorAreas                (NULL),
 	m_imageAreas                (NULL),
+	m_backdrop                  (NULL),
+	m_backdropDirty             (false),
 	m_virtualFocus              (NULL),
 	m_dxver                     (0),
 	m_editMode                  (false),
@@ -302,6 +307,9 @@ aui_UI::~aui_UI()
 	delete m_secondary;
 	delete m_colorAreas;
 	delete m_imageAreas;
+	if (m_image == m_backdrop) m_image = NULL;
+	delete m_backdrop;
+	m_backdrop = NULL;
 	delete m_imageResource;
 	delete m_cursorResource;
 	delete m_bitmapFontResource;
@@ -383,6 +391,168 @@ COLORREF aui_UI::SetBackgroundColor( COLORREF color )
 	return prevColor;
 }
 
+//----------------------------------------------------------------------------
+//
+// Name       : aui_UI::UpdateBackdrop
+//
+// Description: The menu screens (main menu, new game, load game...) are
+//              800x600 windows; on a larger or wider screen the rest used to
+//              be black. When no map is shown and a window covers a good part
+//              of the screen, the area around it shows a blurred, darkened
+//              copy of that window instead, enlarged to the whole screen.
+//              Called when windows are added or removed.
+//
+//----------------------------------------------------------------------------
+void aui_UI::UpdateBackdrop( void )
+{
+	if (!m_secondary || !m_childList) return;
+
+	// Find the largest visible window; a visible map (background window)
+	// means a game is shown, which needs no backdrop.
+	aui_Window * source  = NULL;
+	sint32       area    = 0;
+	bool         mapShown = false;
+	ListPos position = m_childList->GetHeadPosition();
+	for (size_t i = m_childList->L(); i; i--)
+	{
+		aui_Window * window = (aui_Window *)m_childList->GetNext(position);
+		if (!window || window->IsHidden()) continue;
+		if (window->Type() == AUI_WINDOW_TYPE_BACKGROUND)
+		{
+			mapShown = true;
+			continue;
+		}
+		sint32 const a = window->Width() * window->Height();
+		if (a > area && window->TheSurface())
+		{
+			area   = a;
+			source = window;
+		}
+	}
+
+	sint32 const screenWidth  = m_secondary->Width();
+	sint32 const screenHeight = m_secondary->Height();
+	bool const   wanted = source && !mapShown
+		&& area * 4 >= screenWidth * screenHeight     // a menu screen, not a popup
+		&& (source->Width() < screenWidth || source->Height() < screenHeight);
+
+	if (!wanted)
+	{
+		if (m_image == m_backdrop && m_backdrop)
+		{
+			SetBackgroundImage(NULL);
+			AddDirtyRect(0, 0, screenWidth, screenHeight);
+		}
+		return;
+	}
+
+	// Make sure the window has drawn itself, then reduce it to a small grid.
+	source->Draw();
+	aui_Surface * surface = source->TheSurface();
+	sint32 const  sw = surface->RealWidth();
+	sint32 const  sh = surface->RealHeight();
+	sint32 const  cell  = 16 * surface->Scale();           // real pixels per grid cell
+	sint32 const  gw    = std::max<sint32>(sw / cell, 2);
+	sint32 const  gh    = std::max<sint32>(sh / cell, 2);
+	bool const    is555 = surface->PixelFormat() == AUI_SURFACE_PIXELFORMAT_555;
+
+	std::vector<float> grid(gw * gh * 3, 0.0f);
+	uint16 * pixels = NULL;
+	if (surface->Lock(NULL, (LPVOID *)&pixels, 0) != AUI_ERRCODE_OK) return;
+	sint32 const pitch = surface->Pitch() / 2;
+	for (sint32 gy = 0; gy < gh; ++gy)
+	for (sint32 gx = 0; gx < gw; ++gx)
+	{
+		float r = 0, g = 0, b = 0;
+		sint32 n = 0;
+		for (sint32 y = gy * sh / gh; y < (gy + 1) * sh / gh; y += 2)
+		for (sint32 x = gx * sw / gw; x < (gx + 1) * sw / gw; x += 2)
+		{
+			uint16 const p = pixels[y * pitch + x];
+			if (is555) { r += (p >> 10) & 31; g += ((p >> 5) & 31) * 2; b += p & 31; }
+			else       { r += p >> 11;        g += (p >> 5) & 63;       b += p & 31; }
+			++n;
+		}
+		float * c = &grid[(gy * gw + gx) * 3];
+		c[0] = n ? r / n : 0; c[1] = n ? g / n : 0; c[2] = n ? b / n : 0;
+	}
+	surface->Unlock(pixels);
+
+	// Blur the grid (a few box passes) for a soft, out-of-focus look.
+	std::vector<float> tmp(grid.size());
+	for (int pass = 0; pass < 3; ++pass)
+	{
+		for (sint32 gy = 0; gy < gh; ++gy)
+		for (sint32 gx = 0; gx < gw; ++gx)
+		for (int k = 0; k < 3; ++k)
+		{
+			float s = 0; int n = 0;
+			for (sint32 dy = -1; dy <= 1; ++dy)
+			for (sint32 dx = -1; dx <= 1; ++dx)
+			{
+				sint32 const x = std::min<sint32>(std::max<sint32>(gx + dx, 0), gw - 1);
+				sint32 const y = std::min<sint32>(std::max<sint32>(gy + dy, 0), gh - 1);
+				s += grid[(y * gw + x) * 3 + k];
+				++n;
+			}
+			tmp[(gy * gw + gx) * 3 + k] = s / n;
+		}
+		grid.swap(tmp);
+	}
+
+	// Enlarge to the whole screen with bilinear interpolation, darkened.
+	if (!m_backdrop)
+	{
+		AUI_ERRCODE errcode;
+		m_backdrop = new aui_Image(&errcode, NULL);
+	}
+	aui_Surface * backdrop = m_backdrop->TheSurface();
+	if (!backdrop || backdrop->RealWidth() != m_secondary->RealWidth()
+	|| backdrop->RealHeight() != m_secondary->RealHeight())
+	{
+		m_backdrop->Unload();
+		m_backdrop->LoadEmpty(m_secondary->RealWidth(), m_secondary->RealHeight(), 16);
+		backdrop = m_backdrop->TheSurface();
+		if (!backdrop) return;
+		backdrop->SetScale(m_secondary->Scale());
+	}
+
+	uint16 * out = NULL;
+	if (backdrop->Lock(NULL, (LPVOID *)&out, 0) != AUI_ERRCODE_OK) return;
+	sint32 const ow = backdrop->RealWidth();
+	sint32 const oh = backdrop->RealHeight();
+	sint32 const opitch = backdrop->Pitch() / 2;
+	bool const   out555 = backdrop->PixelFormat() == AUI_SURFACE_PIXELFORMAT_555;
+	float const  dark   = 0.35f;
+	for (sint32 y = 0; y < oh; ++y)
+	{
+		float const fy = std::min<float>(std::max<float>((y + 0.5f) * gh / oh - 0.5f, 0.0f), gh - 1.001f);
+		sint32 const y0 = (sint32)fy;
+		float const  ty = fy - y0;
+		uint16 * row = out + y * opitch;
+		for (sint32 x = 0; x < ow; ++x)
+		{
+			float const fx = std::min<float>(std::max<float>((x + 0.5f) * gw / ow - 0.5f, 0.0f), gw - 1.001f);
+			sint32 const x0 = (sint32)fx;
+			float const  tx = fx - x0;
+			float c[3];
+			for (int k = 0; k < 3; ++k)
+			{
+				float const a = grid[(y0 * gw + x0) * 3 + k]       * (1 - tx) + grid[(y0 * gw + x0 + 1) * 3 + k]       * tx;
+				float const b = grid[((y0 + 1) * gw + x0) * 3 + k] * (1 - tx) + grid[((y0 + 1) * gw + x0 + 1) * 3 + k] * tx;
+				c[k] = (a * (1 - ty) + b * ty) * dark;
+			}
+			uint16 const r5 = (uint16)c[0], g6 = (uint16)c[1], b5 = (uint16)c[2];
+			row[x] = out555 ? (uint16)((r5 << 10) | ((g6 >> 1) << 5) | b5)
+			                : (uint16)((r5 << 11) | (g6 << 5) | b5);
+		}
+	}
+	backdrop->Unlock(out);
+
+	SetBackgroundImage(m_backdrop, 0, 0);
+	AddDirtyRect(0, 0, screenWidth, screenHeight);
+}
+
 aui_Image *aui_UI::SetBackgroundImage( aui_Image *image, sint32 x, sint32 y )
 {
 	aui_Image *prevImage = m_image;
@@ -412,6 +582,8 @@ aui_Image *aui_UI::SetBackgroundImage( aui_Image *image, sint32 x, sint32 y )
 
 AUI_ERRCODE aui_UI::AddChild( aui_Region *child )
 {
+	m_backdropDirty = true;
+
 	Assert( child != NULL );
 	if ( !child ) return AUI_ERRCODE_INVALIDPARAM;
 
@@ -467,6 +639,8 @@ AUI_ERRCODE aui_UI::AddChild( aui_Region *child )
 
 AUI_ERRCODE aui_UI::RemoveChild( uint32 windowId )
 {
+	m_backdropDirty = true;
+
 	ListPos position = m_childList->GetHeadPosition();
 	for ( size_t i = m_childList->L(); i; i-- )
 	{
@@ -1044,6 +1218,13 @@ AUI_ERRCODE aui_UI::Draw( void )
 	ClipAndConsolidate();
 
 	if (m_mouse == NULL) return AUI_ERRCODE_OK;
+
+	if (m_backdropDirty)
+	{
+		m_backdropDirty = false;
+		UpdateBackdrop();
+		ClipAndConsolidate();
+	}
 
 	errcode = m_mouse->Suspend( FALSE );
 	Assert( errcode == AUI_ERRCODE_OK );

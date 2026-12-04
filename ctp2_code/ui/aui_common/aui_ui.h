@@ -126,6 +126,8 @@ protected:
 		m_image                     (NULL),
 		m_colorAreas                (NULL),
 		m_imageAreas                (NULL),
+		m_backdrop                  (NULL),
+		m_backdropDirty             (false),
 		m_virtualFocus              (NULL),
 		m_dxver                     (0),
 		m_editMode                  (false),
@@ -442,6 +444,12 @@ protected:
 	RECT			m_imageRect;
 	aui_DirtyList	*m_colorAreas;
 	aui_DirtyList	*m_imageAreas;
+
+	// Backdrop behind full-screen menus that are smaller than the screen: a
+	// blurred, darkened copy of the largest window (see UpdateBackdrop).
+	aui_Image		*m_backdrop;
+	bool			m_backdropDirty;
+	void			UpdateBackdrop( void );
 
 	aui_Control		*m_virtualFocus;
 
