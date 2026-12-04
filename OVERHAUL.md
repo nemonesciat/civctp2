@@ -51,7 +51,8 @@ Interface, audio and graphics.
       Still to check in play: #245, #221 and #231 (no test game had them yet).
 - [ ] **Graphics:** sprite glitches (#394, #454).
 - [x] **Map:** closer zoom levels, and the map drawn at full resolution with `UIScale`
-      (sharper when zoomed out). Mouse controls and smooth panning in progress.
+      (sharper when zoomed out); smooth panning; Ctrl+wheel zoom, middle-button drag and
+      their options in Gameplay options.
 
 ### Phase 3: A better game
 
@@ -186,6 +187,7 @@ For Linux, see the upstream [README](README.md#building-on-linux).
 | UI scale | `feature/ui-scale`, `feature/ui-scale-text`, `feature/ui-scale-hd-art` | `UIScale=2`: the game renders at full resolution (for example 4K) with the interface laid out as at half that size, text drawn natively and HD art used where installed. See the [plan](doc/HIGHRES.md). |
 | UI bugs | `fix/ui-bugs` | The AI waits while the diplomacy window shows the outcome of its talks with you (#245); an immediate message when you pirate your own import (#221); pact targets and turns left in the treaty tooltip (#231). |
 | Map zoom | `feature/map-zoom` | Closer zoom levels (tiles up to 192 pixels); with `UIScale=2` the map draws at full resolution, keeping full detail when zoomed out. |
+| Map controls | `feature/wheel-zoom`, `feature/smooth-pan`, `feature/mouse-options` | Smooth scrolling and dragging with the middle button; wheel zoom with a chosen key (or off); screen-edge scrolling can be turned off. |
 
 ## Credits and licence
 
