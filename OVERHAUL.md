@@ -65,7 +65,9 @@ Improve the experience, or build a new one on this foundation. Candidates:
 - **New and restored content:** the space layer from the first Call to Power (#356),
   plunder of conquered cities (#206), food trade (#196), new diplomacy options.
 - **Interface quality-of-life:** research goal paths (#145), trade route info (#153),
-  franchise income (#189), the city work map (#247).
+  franchise income (#189), the city work map (#247). Show when several armies share a
+  tile (for example "Army #5 (+1 more)"); select several armies at once by dragging a
+  box, and give them one move order.
 - **Modding:** new SLIC functions, a mod loader, a new map generator plug-in.
 - **Multiplayer:** testing and fixes (#163, #170).
 - **Save format:** saves currently stay compatible with the original game (format 66).
