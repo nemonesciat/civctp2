@@ -26,8 +26,8 @@ Make the project safe to change.
 - [x] Automatic Windows builds on GitHub for every push and pull request (#6, #121).
 - [x] Crash when a city revolts in an older save (#480).
 - [x] Crash on list box clicks that hit no item (#402).
-- [ ] Freezing on Windows 11 (#432): reported with the DirectX build; check whether the
-      SDL build is affected.
+- [x] Freezing on Windows 11 (#432): reported with the DirectX build; the SDL build
+      doesn't freeze in the main menu on Windows 11.
 - [x] Save-game robustness: reviewed. #253 is debug-build AI assertions with no player
       impact; #429 (saving the minimap recentre) needs a new save format, so it moves to
       Phase 3.
@@ -36,8 +36,14 @@ Make the project safe to change.
 
 Interface, audio and graphics.
 
-- [ ] **Audio:** play the ripped music tracks (GOG/Steam) on Windows (#458, #34).
-- [ ] **Interface:** high resolutions and UI scaling for today's screens.
+- [x] **Audio:** play the ripped music tracks (GOG/Steam) on Windows (#458, #34). The
+      SDL build already played them; fixed the track numbering and made chosen tracks
+      play immediately.
+- [ ] **Interface:** high resolutions, UI scaling and widescreen; see the
+      [plan](doc/HIGHRES.md).
+  - [x] Sharp and integer scaling options (`SharpScaling`, `IntegerScaling` in `userprofile.txt`).
+  - [ ] Widescreen layout fixes.
+  - [ ] UI scale factor with HD art, natively rendered text and centred labels.
 - [ ] **Interface:** fix known UI bugs: the wages slider (#27), the diplomacy window
       staying open (#245), missing messages (#221, #231).
 - [ ] **Graphics:** sprite glitches (#394, #454); map zoom and rendering improvements.
@@ -168,6 +174,9 @@ For Linux, see the upstream [README](README.md#building-on-linux).
 | Roadmap | `docs/roadmap` | The three-phase roadmap above. |
 | List box crash | `fix/listbox-null-item` | Clicks that map to no list item are ignored instead of crashing (#402). |
 | Revolt crash | `fix/revolt-ghost-unit` | Stale unit ids are purged from city cells on load and skipped when a city revolts (#480). |
+| Music | `fix/ogg-music-tracks` | Ogg music plays the right tracks (Track02 to Track11), random order includes the last track, and a chosen track plays at once (#34, #458). |
+| Sharp scaling | `feature/sharp-scaling` | `SharpScaling` and `IntegerScaling` options for crisp, whole-number scaling of the game image (for example 1920x1080 on a 4K screen). |
+| HD UI tools | `feature/hd-ui-tools` | Tools that generate HD interface art from your own copy of the game, and the [high-resolution plan](doc/HIGHRES.md). |
 
 ## Credits and licence
 
