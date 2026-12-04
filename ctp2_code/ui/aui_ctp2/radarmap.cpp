@@ -2274,6 +2274,10 @@ MapPoint RadarMap::CenterMap(const MapPoint & pos)
 
 	m_lastCenteredPoint = pos;
 
+	// Centre exactly, without a pending smooth scroll offset; callers
+	// redraw the map.
+	g_tiledMap->ResetPan();
+
 	RECT mapViewRect = g_tiledMap->GetMapViewRect();
 	ComputeCenteredMap(pos, &mapViewRect);
 	g_tiledMap->UpdateAndClipMapViewRect(mapViewRect);
@@ -2427,6 +2431,7 @@ void RadarMap::MouseLGrabInside(aui_MouseEvent * data)
 	}
 
 	g_tiledMap->SetSmoothScrollOffsets(0,0);
+	g_tiledMap->ResetPan();
 
 	sint32 mapWidth, mapHeight;
 	g_tiledMap->GetMapMetrics(&mapWidth, &mapHeight);

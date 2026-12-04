@@ -534,8 +534,6 @@ static bool ui_CheckForDragPan()
 	static bool   s_dragging = false;
 	static sint32 s_lastX    = 0;
 	static sint32 s_lastY    = 0;
-	static sint32 s_restX    = 0;   // drag not yet turned into scrolling, map pixels
-	static sint32 s_restY    = 0;
 
 	bool const held = (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON(SDL_BUTTON_MIDDLE)) != 0;
 	if (!held || !g_civApp || !g_civApp->IsGameLoaded() || !g_tiledMap || !g_c3ui->TheMouse())
@@ -551,27 +549,18 @@ static bool ui_CheckForDragPan()
 		s_dragging = true;
 		s_lastX = x;
 		s_lastY = y;
-		s_restX = s_restY = 0;
 		return false;
 	}
 
-	s_restX += g_tiledMap->LogicalToMap(x - s_lastX);
-	s_restY += g_tiledMap->LogicalToMap(y - s_lastY);
+	sint32 const dx = x - s_lastX;
+	sint32 const dy = y - s_lastY;
 	s_lastX  = x;
 	s_lastY  = y;
 
-	sint32 const columnWidth = g_tiledMap->GetZoomTilePixelWidth();
-	sint32 const rowHeight   = g_tiledMap->GetZoomTilePixelHeight() / 2;
-	sint32 const columns     = (columnWidth > 0) ? s_restX / columnWidth : 0;
-	sint32 const rows        = (rowHeight   > 0) ? s_restY / rowHeight   : 0;
-	if (columns == 0 && rows == 0) return false;
-
-	s_restX -= columns * columnWidth;
-	s_restY -= rows * rowHeight;
-
-	// Dragging the mouse right pulls the map right: the view moves left.
-	// The caller (ui_CheckForScroll) redraws, as for keyboard scrolling.
-	return g_tiledMap->ScrollMap(-columns, -rows);
+	// Dragging the mouse right pulls the map right: the view moves left,
+	// pixel for pixel (TiledMap::PanView). The caller (ui_CheckForScroll)
+	// redraws, as for keyboard scrolling.
+	return g_tiledMap->PanView(-dx, -dy);
 #else
 	return false;
 #endif
@@ -646,15 +635,84 @@ bool compute_scroll_deltas(sint32 time,sint32 &deltaX,sint32 &deltaY)
 	return retval;
 }
 
+// Arrow keys and screen edges scroll continuously (TiledMap::PanView), at
+// the speed the old whole-tile steps had: k_SCROLL_STEPS_PER_SECOND tile
+// columns (or half rows) a second, starting at k_SCROLL_START_PERMILLE of
+// that and reaching it after k_SCROLL_RAMP_TICKS. The speed is in logical
+// pixels per tick, so it is the same at any frame rate.
+static sint32 const k_SCROLL_STEPS_PER_SECOND = 20;
+static sint32 const k_SCROLL_START_PERMILLE   = 300;
+static uint32 const k_SCROLL_RAMP_TICKS       = 400;
+
+static bool   s_steadyScrolling = false;
+static sint32 s_steadyDirX      = 0;
+static sint32 s_steadyDirY      = 0;
+static uint32 s_steadyStart     = 0;
+static uint32 s_steadyLast      = 0;
+static sint32 s_steadyRestX     = 0;  // thousandths of a logical pixel
+static sint32 s_steadyRestY     = 0;
+
+static void ui_StopSteadyScroll()
+{
+	s_steadyScrolling = false;
+}
+
+static void ui_ScrollSteadily(sint32 dirX, sint32 dirY)
+{
+	// Millisecond ticks: GetTickCount moves in 16 ms jumps on Windows,
+	// which would make the motion uneven.
+#if defined(USE_SDL)
+	uint32 const now = SDL_GetTicks();
+#else
+	uint32 const now = GetTickCount();
+#endif
+
+	// A new scroll, a new direction or a long pause: start slowly again.
+	if (!s_steadyScrolling || dirX != s_steadyDirX || dirY != s_steadyDirY || now - s_steadyLast > 1000)
+	{
+		s_steadyScrolling = true;
+		s_steadyDirX      = dirX;
+		s_steadyDirY      = dirY;
+		s_steadyStart     = now;
+		s_steadyLast      = now;
+		s_steadyRestX     = 0;
+		s_steadyRestY     = 0;
+	}
+
+	uint32 elapsed = now - s_steadyLast;
+	if (elapsed > 100) elapsed = 100;
+	s_steadyLast = now;
+
+	uint32 const sinceStart = now - s_steadyStart;
+	sint32 const permille   = (sinceStart >= k_SCROLL_RAMP_TICKS)
+	    ? 1000
+	    : k_SCROLL_START_PERMILLE + (sint32)(sinceStart * (1000 - k_SCROLL_START_PERMILLE) / k_SCROLL_RAMP_TICKS);
+
+	// A column and a half row in logical pixels; pixels a second at full
+	// speed times permille times ticks gives thousandths of a pixel.
+	sint32 const columnWidth = g_tiledMap->MapToLogical(g_tiledMap->GetZoomTilePixelWidth());
+	sint32 const rowHeight   = g_tiledMap->MapToLogical(g_tiledMap->GetZoomTilePixelHeight() / 2);
+
+	s_steadyRestX += dirX * (columnWidth * k_SCROLL_STEPS_PER_SECOND * permille / 1000) * (sint32)elapsed;
+	s_steadyRestY += dirY * (rowHeight   * k_SCROLL_STEPS_PER_SECOND * permille / 1000) * (sint32)elapsed;
+
+	sint32 const dx = s_steadyRestX / 1000;
+	sint32 const dy = s_steadyRestY / 1000;
+	s_steadyRestX -= dx * 1000;
+	s_steadyRestY -= dy * 1000;
+
+	if (dx || dy)
+	{
+		g_tiledMap->PanView(dx, dy);
+	}
+}
+
 bool ui_CheckForScroll(void)
 {
 	if (!g_tiledMap) return false;
 
 	// Dragging with the middle mouse button scrolls like the arrow keys.
 	if (ui_CheckForDragPan()) return true;
-
-	sint32		hscroll = g_tiledMap->GetZoomTilePixelWidth();
-	sint32		vscroll = g_tiledMap->GetZoomTilePixelHeight()/2;
 
 	if (g_controlPanel)
 		g_controlPanel->Idle();
@@ -670,16 +728,8 @@ bool ui_CheckForScroll(void)
 	sint32 y = g_c3ui->TheMouse()->Y();
 
 	static bool     isMouseScrolling            = false;
-	static sint32   smoothX                     = 0;
-	static sint32   smoothY                     = 0;
 	static bool     scrolled_last_time          = false;
 	static uint32   scroll_start;
-
-//	const int       k_MAX_SMOOTH_SCROLL         = 64;
-	const int       k_TICKS_PER_ACCELERATION    = 50;
-	/* Limit the number of scroll actions per second. */
-	const int       k_NUMBER_OF_SCROLL_ACTIONS  = 20;
-	const int       k_TICKS_PER_SCROLL          = 1000 / k_NUMBER_OF_SCROLL_ACTIONS;
 
 	sint32	deltaX = 0,
 			deltaY = 0;
@@ -734,6 +784,8 @@ bool ui_CheckForScroll(void)
 			if (deltaX)
 				deltaY = 0;
 
+			// Every other call: the caller's scroll loop must end now and
+			// then, as key releases only arrive between frames.
 			if(scrolled_last_time) {
 				scrolled_last_time = false;
 				return false;
@@ -741,7 +793,7 @@ bool ui_CheckForScroll(void)
 			scrolled_last_time = true;
 
 			g_tiledMap->SetScrolling(true);
-			g_tiledMap->ScrollMap(deltaX, deltaY);
+			ui_ScrollSteadily(deltaX, deltaY);
 
 			return true;
 		}
@@ -801,9 +853,7 @@ bool ui_CheckForScroll(void)
 	if (scrolled)
 	{
 		if (deltaX)
-			smoothY = deltaY = 0;
-		else
-			smoothX = 0;
+			deltaY = 0;
 
 		if (isMouseScrolling)
 		{
@@ -812,45 +862,20 @@ bool ui_CheckForScroll(void)
 		}
 		g_tiledMap->SetScrolling(true);
 
-		uint32 accellTickDelta = s_scrollcurtick - s_accelTickStart;
-
-		if ((smoothY == 0) && (smoothX == 0))
-		{
-			s_accelTickStart = s_scrollcurtick;
-
-			accellTickDelta = 0;
-		}
-
-		sint32 accel = (accellTickDelta/k_TICKS_PER_ACCELERATION)+1;
-
-		smoothX = std::min<sint32>(deltaX * accel, hscroll);
-		smoothY = std::min<sint32>(deltaY * accel, vscroll);
-
-		if (smoothX < -hscroll)
-			smoothX = -hscroll;
-		if (smoothY < -vscroll)
-			smoothY = -vscroll;
-
-		if (g_smoothScroll) // This is some unfinished work, but would be nice to get it working
-			g_tiledMap->ScrollMapSmooth(smoothX, smoothY);
-		else {
-			if ((s_scrollcurtick - s_lastscrolltick) > k_TICKS_PER_SCROLL) {
-				s_lastscrolltick = GetTickCount();
-				g_tiledMap->ScrollMap(deltaX, deltaY);
-			}
-		}
+		// Continuous, replacing a whole tile every 50 ticks (and the
+		// unfinished g_smoothScroll / ScrollMapSmooth).
+		ui_ScrollSteadily(deltaX, deltaY);
 	}
 	else
 	{
 		s_scrolltime = k_SMOOTH_START_TIME;
+		ui_StopSteadyScroll();
 
 		if (isMouseScrolling)
 		{
 			g_cursorManager->RestoreCursor();
 			isMouseScrolling = false;
 		}
-
-		smoothX = smoothY = 0;
 	}
 
 	scrolled_last_time = scrolled;
@@ -873,9 +898,14 @@ int ui_Process(void)
 		}
 		while (ui_CheckForScroll());
 
-		g_tiledMap->RetargetTileSurface(NULL);
-		g_tiledMap->Refresh();
-		g_tiledMap->InvalidateMap();
+		// Only after whole tile steps: a smooth scroll within a tile just
+		// moved the background window.
+		if (g_tiledMap->TakeMapScrolled())
+		{
+			g_tiledMap->RetargetTileSurface(NULL);
+			g_tiledMap->Refresh();
+			g_tiledMap->InvalidateMap();
+		}
 
 		lastTicks = curTicks;
 	}

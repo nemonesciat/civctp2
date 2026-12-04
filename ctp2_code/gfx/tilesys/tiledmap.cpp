@@ -201,6 +201,9 @@ TiledMap::TiledMap(MapPoint &size)
     m_smoothOffsetY         (0),
 	m_smoothLastX           (0),
     m_smoothLastY           (0),
+	m_panX                  (0),
+	m_panY                  (0),
+	m_mapScrolled           (false),
 	m_overlayActive         (false),
 	m_overlayRec            (NULL),
 	m_overlayPos            (),
@@ -302,8 +305,9 @@ sint32 TiledMap::Initialize(RECT *viewRect)
 	// backgroundWin_Initialize), in logical pixels. The map's surfaces are
 	// sized from it for the display factor (MapSurfaceWidth); at display
 	// factor 1 and UIScale 1 they are the window's size, as they always were.
-	m_viewLogicalWidth  = (viewRect->right - viewRect->left) - 5 * k_TILE_GRID_WIDTH / 2;
-	m_viewLogicalHeight = (viewRect->bottom - viewRect->top) - 2 * k_TILE_GRID_HEIGHT;
+	// The window also has the smooth scrolling room, k_MAP_PAN_MARGIN_*.
+	m_viewLogicalWidth  = (viewRect->right - viewRect->left) - 5 * k_TILE_GRID_WIDTH / 2 - k_MAP_PAN_MARGIN_WIDTH;
+	m_viewLogicalHeight = (viewRect->bottom - viewRect->top) - 2 * k_TILE_GRID_HEIGHT - k_MAP_PAN_MARGIN_HEIGHT;
 
 	AUI_ERRCODE errcode = AllocateMapSurfaces();
 	if (errcode != AUI_ERRCODE_OK) return errcode;
@@ -408,8 +412,11 @@ sint32 TiledMap::MapSurfaceHeight(sint32 displayFactor) const
 
 AUI_ERRCODE TiledMap::AllocateMapSurfaces()
 {
-	sint32 const w = MapSurfaceWidth(m_displayFactor);
-	sint32 const h = MapSurfaceHeight(m_displayFactor);
+	// Plus the smooth scrolling room (PanView), which is kept out of
+	// MapSurfaceWidth/Height: the view zoom and the city maps size their
+	// views from those as before.
+	sint32 const w = MapSurfaceWidth(m_displayFactor) + k_MAP_PAN_MARGIN_WIDTH;
+	sint32 const h = MapSurfaceHeight(m_displayFactor) + k_MAP_PAN_MARGIN_HEIGHT;
 	AUI_ERRCODE  errcode = AUI_ERRCODE_OK;
 
 	if (!m_mapSurface || m_mapSurface->Width() != w || m_mapSurface->Height() != h)
@@ -457,6 +464,9 @@ AUI_ERRCODE TiledMap::AllocateMapSurfaces()
 // of the screen and a tile less the headroom above it (the original layout,
 // in map pixels), and sets g_backgroundViewport, the visible part of the
 // surface. Replaces the relative window offsets the zoom used to make.
+// A pending smooth scroll offset (PanView) moves the window further left and
+// up, by less than a column and a half row; the viewport includes that room,
+// so that the mix is kept up to date wherever the window is.
 void TiledMap::PlaceBackground()
 {
 	if (!g_background) return;
@@ -465,13 +475,127 @@ void TiledMap::PlaceBackground()
 	sint32 const left      = -tileWidth;
 	sint32 const top       = k_TILE_PIXEL_HEADROOM - tileWidth;
 
-	g_background->Move(MapToLogical(left), MapToLogical(top));
+	g_background->Move(MapToLogical(left) - m_panX, MapToLogical(top) - m_panY);
 
 	SetRect(&g_backgroundViewport,
 	        -left,
 	        -top,
-	        -left + ScreenMapWidth(m_displayFactor),
-	        -top + ScreenMapHeight(m_displayFactor));
+	        -left + ScreenMapWidth(m_displayFactor) + tileWidth,
+	        -top + ScreenMapHeight(m_displayFactor) + GetZoomTilePixelHeight() / 2);
+}
+
+void TiledMap::ResetPan()
+{
+	if (m_panX == 0 && m_panY == 0) return;
+
+	m_panX = 0;
+	m_panY = 0;
+	PlaceBackground();
+}
+
+// Whole steps for PanView: one column or half row at a time for small moves,
+// as ScrollMap repaints the uncovered edge best then; larger jumps (a fast
+// drag) in chunks smaller than the view, so that ScrollPixels always has
+// something to keep.
+void TiledMap::ScrollMapSteps(sint32 columns, sint32 rows)
+{
+	sint32 const maxColumns = std::max<sint32>(1, (m_mapViewRect.right - m_mapViewRect.left) - 1);
+	sint32 const maxRows    = std::max<sint32>(1, (m_mapViewRect.bottom - m_mapViewRect.top) - 1);
+
+	while (columns != 0)
+	{
+		sint32 step = columns;
+		if (abs(columns) <= 3)            step = (columns > 0) ? 1 : -1;
+		else if (step >  maxColumns)      step =  maxColumns;
+		else if (step < -maxColumns)      step = -maxColumns;
+
+		ScrollMap(step, 0);
+		columns -= step;
+	}
+
+	while (rows != 0)
+	{
+		sint32 step = rows;
+		if (abs(rows) <= 3)               step = (rows > 0) ? 1 : -1;
+		else if (step >  maxRows)         step =  maxRows;
+		else if (step < -maxRows)         step = -maxRows;
+
+		ScrollMap(0, step);
+		rows -= step;
+	}
+}
+
+namespace
+{
+	// Splits a pan offset into whole steps and a rest 0 <= rest < size.
+	void SplitPan(sint32 offset, sint32 size, sint32 & steps, sint32 & rest)
+	{
+		steps = offset / size;
+		rest  = offset - steps * size;
+		if (rest < 0)
+		{
+			--steps;
+			rest += size;
+		}
+	}
+
+	// Keeps steps within lowest..highest, the steps ScrollMap allows from
+	// the current view on a map that does not wrap. A rest needs one more
+	// step of room (it shows part of the next column or row), so at a limit
+	// the rest is dropped.
+	void ClampPan(sint32 lowest, sint32 highest, sint32 & steps, sint32 & rest)
+	{
+		if (steps > highest || (steps == highest && rest > 0))
+		{
+			steps = std::max<sint32>(highest, std::min<sint32>(steps, 0));
+			rest  = 0;
+		}
+		if (steps < lowest)
+		{
+			steps = std::min<sint32>(lowest, std::max<sint32>(steps, 0));
+			rest  = 0;
+		}
+	}
+}
+
+bool TiledMap::PanView(sint32 deltaX, sint32 deltaY)
+{
+	if (g_modalWindow || !g_background) return false;
+	if (deltaX == 0 && deltaY == 0) return false;
+
+	// A tile column and a half row, the ScrollMap steps, in logical pixels.
+	// Whole numbers at every display factor and UIScale: map tiles are 48 to
+	// 96 pixels wide and 24 to 48 high, and D / S is 1/2, 1 or 2.
+	sint32 const columnWidth = MapToLogical(GetZoomTilePixelWidth());
+	sint32 const rowHeight   = MapToLogical(GetZoomTilePixelHeight() / 2);
+	if (columnWidth <= 0 || rowHeight <= 0) return false;
+
+	sint32 columns, restX, rows, restY;
+	SplitPan(m_panX + deltaX, columnWidth, columns, restX);
+	SplitPan(m_panY + deltaY, rowHeight,   rows,    restY);
+
+	// The same limits as ScrollMap's.
+	if (!g_theWorld->IsXwrap())
+	{
+		ClampPan(GetMinMapLeft() - m_mapViewRect.left, GetMaxMapRight() - m_mapViewRect.right, columns, restX);
+	}
+	if (!g_theWorld->IsYwrap())
+	{
+		ClampPan(GetMinMapTop() - m_mapViewRect.top, GetMaxMapBottom() - m_mapViewRect.bottom, rows, restY);
+	}
+
+	if (columns == 0 && rows == 0 && restX == m_panX && restY == m_panY)
+	{
+		return false;
+	}
+
+	ScrollMapSteps(columns, rows);
+
+	m_panX = restX;
+	m_panY = restY;
+	PlaceBackground();
+
+	return true;
 }
 
 aui_Surface * TiledMap::GetMixSurface() const
@@ -1833,8 +1957,11 @@ sint32 TiledMap::CalculateMetrics(void)
 {
 	sint32 displayWidth = GetZoomDisplayWidth();
 	sint32 displayHeight = GetZoomDisplayHeight();
-	RECT mapViewRect = { 0, 0, (sint32)((displayWidth-(GetZoomTilePixelWidth()/2))/(GetZoomTilePixelWidth())),
-					(sint32)((displayHeight-GetZoomTileHeadroom())/(GetZoomTilePixelHeight()/2)-1) };
+	// One more column and half row than the screen used to need: a pending
+	// smooth scroll offset (PanView) shows up to that much more on the right
+	// and at the bottom.
+	RECT mapViewRect = { 0, 0, (sint32)((displayWidth-(GetZoomTilePixelWidth()/2))/(GetZoomTilePixelWidth())) + 1,
+					(sint32)((displayHeight-GetZoomTileHeadroom())/(GetZoomTilePixelHeight()/2)-1) + 1 };
 	UpdateAndClipMapViewRect(mapViewRect);
 
 	return 0;
@@ -3688,6 +3815,8 @@ bool TiledMap::ScrollMap(sint32 deltaX, sint32 deltaY)
 		return false;
 	}
 
+	m_mapScrolled = true;
+
 	RetargetTileSurface(GetMixSurface());
 
 	if (!g_theWorld->IsXwrap())
@@ -3808,6 +3937,8 @@ bool TiledMap::SmoothScrollAligned() const
 
 bool TiledMap::ScrollMapSmooth(sint32 pdeltaX, sint32 pdeltaY)
 {
+	m_mapScrolled = true;
+
 	RetargetTileSurface(GetMixSurface());
 
 	sint32 signX  = (!pdeltaX ? 0 : (pdeltaX < 0 ? -1 : 1));
@@ -5479,6 +5610,10 @@ void TiledMap::CalculateZoomViewRectangle(sint32 viewZoomLevel, RECT &rectangle)
 	                       MapSurfaceWidth(zoom.displayFactor),
 	                       MapSurfaceHeight(zoom.displayFactor),
 	                       rectangle);
+
+	// The column and half row CalculateMetrics adds for smooth scrolling.
+	rectangle.right  += 1;
+	rectangle.bottom += 1;
 }
 
 void TiledMap::CalculateViewRectangle(sint32 renderLevel, sint32 width, sint32 height, RECT &rectangle) const
@@ -5494,15 +5629,17 @@ void TiledMap::CalculateViewRectangle(sint32 renderLevel, sint32 width, sint32 h
 sint32 TiledMap::GetZoomDisplayWidth() const
 {
 	// Total width = screen-width + 5/2 * max-tile-width, so zoomed width need to be adjusted 5/2 delta tile-width
+	// The smooth scrolling room is not part of it (CalculateMetrics adds a
+	// column for that).
 	sint32 deltaTileWidth = m_zoomTilePixelWidth[k_ZOOM_LARGEST] - GetZoomTilePixelWidth();
-	return m_displayRect.right - m_displayRect.left - (deltaTileWidth / 2) * 5;
+	return m_displayRect.right - m_displayRect.left - k_MAP_PAN_MARGIN_WIDTH - (deltaTileWidth / 2) * 5;
 }
 
 sint32 TiledMap::GetZoomDisplayHeight() const
 {
 	// Total height = screen-height + 2 * max-tile-height, so zoomed height need to be adjusted 4 delta tile-height
 	sint32 deltaTileHeight = m_zoomTilePixelHeight[k_ZOOM_LARGEST] - GetZoomTilePixelHeight();
-	return m_displayRect.bottom - m_displayRect.top - deltaTileHeight * 4;
+	return m_displayRect.bottom - m_displayRect.top - k_MAP_PAN_MARGIN_HEIGHT - deltaTileHeight * 4;
 }
 
 void TiledMap::ZoomHitMask()
@@ -5537,6 +5674,10 @@ void TiledMap::ZoomUpdate(sint32 viewZoomLevel)
 
 	SetZoomLevel(zoom.renderLevel);
 
+	// A pending smooth scroll offset is in the old level's columns: drop it
+	// (the view is centred again below anyway).
+	m_panX = 0;
+	m_panY = 0;
 	PlaceBackground();
 
 	CalculateMetrics();
