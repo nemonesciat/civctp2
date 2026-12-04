@@ -266,6 +266,9 @@
     <ClCompile Include="c3.cpp">
       <Filter>CTP</Filter>
     </ClCompile>
+    <ClCompile Include="aibench.cpp">
+      <Filter>CTP</Filter>
+    </ClCompile>
     <ClCompile Include="civ3_main.cpp">
       <Filter>CTP</Filter>
     </ClCompile>
@@ -2510,6 +2513,9 @@
       <Filter>CTP</Filter>
     </ClInclude>
     <ClInclude Include="c3types.h">
+      <Filter>CTP</Filter>
+    </ClInclude>
+    <ClInclude Include="aibench.h">
       <Filter>CTP</Filter>
     </ClInclude>
     <ClInclude Include="civ3_main.h">

@@ -35,6 +35,7 @@
 
 #include "c3.h"
 #include "GameEventManager.h"
+#include "aibench.h"              // g_aiBenchAutoplay
 
 #include "c3errors.h"
 #include "c3debug.h"
@@ -940,7 +941,9 @@ void GameEventManager::NotifyResync()
 
 void GameEventManager::EndTurnRequest()
 {
-	if (g_selected_item->GetCurPlayer() == g_selected_item->GetVisiblePlayer())
+	// Executing the remaining army orders is for a human player; in the AI
+	// benchmark the visible player is an AI like all the others.
+	if (g_selected_item->GetCurPlayer() == g_selected_item->GetVisiblePlayer() && !g_aiBenchAutoplay)
 	{
 		if (m_lastTurnProcessed != g_player[g_selected_item->GetCurPlayer()]->m_current_round)
 		{

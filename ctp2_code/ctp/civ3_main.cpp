@@ -95,6 +95,7 @@
 #include "c3ui.h"
 #include "c3window.h"
 #include "c3windows.h"
+#include "aibench.h"
 #include "civapp.h"
 #include "CivPaths.h"                   // g_civPaths
 #include "civscenarios.h"               // g_civScenarios
@@ -1272,6 +1273,19 @@ void ParseCommandLine(PSTR szCmdLine)
 	}
 #endif // _DEBUG
 
+	// AI benchmark mode (see aibench.h)
+	aibench_ParseCommandLine(szCmdLine);
+	if (aibench_IsEnabled())
+	{
+		g_runInBackground = TRUE;
+		g_noAssertDialogs = TRUE;
+		g_useIntroMovie   = FALSE;
+		if (aibench_WantsNewGame())
+		{
+			g_no_shell = TRUE;
+		}
+	}
+
 	if (g_noAssertDialogs)
 	{
 #ifdef WIN32
@@ -1847,6 +1861,12 @@ int WINAPI CivMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLine,
 			main_RestoreGame(g_cmdline_load_filename);
 		}
 	}
+	else if (g_no_shell && aibench_WantsNewGame())
+	{
+		g_civApp->InitializeApp(hInstance, iCmdShow);
+		aibench_PrepareNewGame();
+		g_civApp->StartGame();
+	}
 	else if (g_no_shell)
 	{
 		g_civApp->QuickInit(hInstance, iCmdShow);
@@ -1894,6 +1914,7 @@ int WINAPI CivMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLine,
 	{
 		uint32 frameStartTick = GetTickCount();
 		g_civApp->Process();
+		aibench_Frame();
 
 #if defined(__AUI_USE_SDL__)
 		SDL_Event event;
@@ -1901,7 +1922,8 @@ int WINAPI CivMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLine,
 		{
 			static const int FRAMES_PER_SECOND = 30;
 			static const int TICKS_PER_FRAME = 1000 / FRAMES_PER_SECOND;
-			const int frameTicksLeft = frameStartTick + TICKS_PER_FRAME - GetTickCount();
+			// The AI benchmark does not wait for the next frame
+			const int frameTicksLeft = aibench_IsEnabled() ? 0 : frameStartTick + TICKS_PER_FRAME - GetTickCount();
 
 			if (frameTicksLeft > 0)
 			{

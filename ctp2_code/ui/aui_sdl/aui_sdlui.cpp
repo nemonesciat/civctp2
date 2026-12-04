@@ -43,6 +43,7 @@
 #include "aui_sdlsurface.h"
 #include "aui_sdlmouse.h"
 #include "aui_sdlmoviemanager.h"
+#include "aibench.h"                   // g_windowDisplay, aibench_IsEnabled
 #include "civapp.h"
 #include "profileDB.h"                  // g_theProfileDB
 
@@ -131,7 +132,20 @@ AUI_ERRCODE aui_SDLUI::CreateNativeScreen( BOOL useExclusiveMode )
 	sint32 const realWidth  = m_width * scale;
 	sint32 const realHeight = m_height * scale;
 
-	m_SDLWindow = SDL_CreateWindow("Call To Power 2", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+	// windowdisplay:<n> on the command line puts the window on another display.
+	int windowPos = SDL_WINDOWPOS_CENTERED;
+	if (g_windowDisplay >= 0 && g_windowDisplay < SDL_GetNumVideoDisplays())
+	{
+		windowPos = SDL_WINDOWPOS_CENTERED_DISPLAY(g_windowDisplay);
+	}
+
+	// A benchmark game runs next to other work: do not take the keyboard focus.
+	if (aibench_IsEnabled())
+	{
+		SDL_SetHint(SDL_HINT_WINDOW_NO_ACTIVATION_WHEN_SHOWN, "1");
+	}
+
+	m_SDLWindow = SDL_CreateWindow("Call To Power 2", windowPos, windowPos,
 	                               realWidth, realHeight, sdl_flags);
 
 	if (!m_SDLWindow)
