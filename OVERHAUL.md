@@ -28,7 +28,9 @@ Make the project safe to change.
 - [x] Crash on list box clicks that hit no item (#402).
 - [ ] Freezing on Windows 11 (#432): reported with the DirectX build; check whether the
       SDL build is affected.
-- [ ] Save-game robustness (#253, #429).
+- [x] Save-game robustness: reviewed. #253 is debug-build AI assertions with no player
+      impact; #429 (saving the minimap recentre) needs a new save format, so it moves to
+      Phase 3.
 
 ### Phase 2: Playable on a modern PC
 
@@ -54,6 +56,9 @@ Improve the experience, or build a new one on this foundation. Candidates:
   franchise income (#189), the city work map (#247).
 - **Modding:** new SLIC functions, a mod loader, a new map generator plug-in.
 - **Multiplayer:** testing and fixes (#163, #170).
+- **Save format:** saves currently stay compatible with the original game (format 66).
+  When gameplay changes need new save data, move to a new format and bundle in
+  deferred items such as saving the minimap recentre (#429).
 
 ## Principles
 
