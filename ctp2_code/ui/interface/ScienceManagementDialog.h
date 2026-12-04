@@ -76,6 +76,15 @@ private:
 
 	void UpdateAdvanceList();
 
+	// Fills m_goalList with the advances still needed for the research goal.
+	void UpdateGoalList();
+
+	// Shows either m_advanceList or m_goalList, as m_showGoalPath says.
+	void ShowSelectedList();
+
+	static void GoalButtonActionCallback(aui_Control *control,
+		uint32 action, uint32 data, Cookie cookie);
+
 	ctp2_ListItem *CreateAdvanceItem(const AdvanceRecord *advance);
 
 	BOOL UpdateAdvanceItem(ctp2_ListItem *item,
@@ -126,6 +135,10 @@ private:
 	ctp2_HyperTextBox	*m_scienceDescription;
 
 	ctp2_ListBox		*m_advanceList;
+
+	ctp2_Button			*m_goalButton;
+	ctp2_ListBox		*m_goalList;
+	bool				m_showGoalPath;
 };
 
 extern ScienceManagementDialog *g_scienceManagementDialog;
