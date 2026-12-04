@@ -150,6 +150,10 @@
 #include "SlicStruct.h"
 #include "SpecialEffectRecord.h"
 #include "aibench.h"                // scentest_*
+#include "TradeRoute.h"
+#include "TradeRouteData.h"
+#include "TradePool.h"                // g_theTradePool
+#include "TradeDynArr.h"
 #include "newturncount.h"           // NewTurnCount::GetCurrentRound
 #include "intelligencewindow.h"     // IntelligenceWindow::GetAgreementTargets
 #include "Globals.h"
@@ -8204,5 +8208,142 @@ SFN_ERROR Slic_TestAchievement::Call(SlicArgList *args)
 	}
 
 	m_result.m_int = g_theAchievementTracker->HasAchieved(which) ? 1 : 0;
+	return SFN_ERROR_OK;
+}
+
+// TestMessages(player, "name"): how often the message (SLIC messagebox)
+// "name" was sent to the player since the test started.
+SFN_ERROR Slic_TestMessages::Call(SlicArgList *args)
+{
+	if (args->Count() != 2)
+		return SFN_ERROR_NUM_ARGS;
+
+	sint32 player;
+	if (!args->GetPlayer(0, player))
+		return SFN_ERROR_TYPE_ARGS;
+
+	char * name = NULL;
+	if (!args->GetString(1, name))
+		return SFN_ERROR_TYPE_ARGS;
+
+	m_result.m_int = scentest_MessageCount(name, player);
+	return SFN_ERROR_OK;
+}
+
+// TestTraderUnits(player): the player's number of trader units (caravans).
+SFN_ERROR Slic_TestTraderUnits::Call(SlicArgList *args)
+{
+	if (args->Count() != 1)
+		return SFN_ERROR_NUM_ARGS;
+
+	sint32 player;
+	if (!args->GetPlayer(0, player))
+		return SFN_ERROR_TYPE_ARGS;
+
+	if (!g_player[player])
+		return SFN_ERROR_DEAD_PLAYER;
+
+	m_result.m_int = g_player[player]->GetTradersList()->Num();
+	return SFN_ERROR_OK;
+}
+
+namespace
+{
+	// The index-th trade route that starts in the city, if any.
+	bool GetTestTradeRoute(SlicArgList * args, TradeRoute & route)
+	{
+		Unit city;
+		sint32 index;
+		if (!args->GetCity(0, city) || !args->GetInt(1, index))
+			return false;
+
+		TradeDynamicArray * routes = city.CD()->GetTradeSourceList();
+		if (index < 0 || index >= routes->Num() || !g_theTradePool->IsValid(routes->Access(index)))
+			return false;
+
+		route = routes->Access(index);
+		return true;
+	}
+}
+
+// TestTradeRoute(city, index, what): about the index-th trade route that
+// starts in the city; what 0: its cost (caravans), 1: the player whose army
+// pirates it (-1: none), 2: the tiles of its path. -1 if there is no such
+// route.
+SFN_ERROR Slic_TestTradeRoute::Call(SlicArgList *args)
+{
+	if (args->Count() != 3)
+		return SFN_ERROR_NUM_ARGS;
+
+	sint32 what;
+	if (!args->GetInt(2, what))
+		return SFN_ERROR_TYPE_ARGS;
+
+	m_result.m_int = -1;
+	TradeRoute route;
+	if (!GetTestTradeRoute(args, route))
+		return SFN_ERROR_OK;
+
+	switch (what)
+	{
+	case 0:
+		m_result.m_int = route->GetCost();
+		break;
+	case 1:
+		m_result.m_int = route->IsBeingPirated() ? route->GetPiratingArmy().GetOwner() : -1;
+		break;
+	default:
+		m_result.m_int = route->GetPath()->Num();
+		break;
+	}
+	return SFN_ERROR_OK;
+}
+
+// TestTradeRouteTile(city, index, n, location): sets location to the n-th
+// tile of the path of the index-th trade route that starts in the city (0 is
+// the city); returns 1, or 0 if there is no such tile.
+SFN_ERROR Slic_TestTradeRouteTile::Call(SlicArgList *args)
+{
+	if (args->Count() != 4)
+		return SFN_ERROR_NUM_ARGS;
+
+	sint32 n;
+	if (!args->GetInt(2, n))
+		return SFN_ERROR_TYPE_ARGS;
+
+	if (args->m_argValue[3].m_type != SA_TYPE_INT_VAR)
+		return SFN_ERROR_TYPE_ARGS;
+
+	m_result.m_int = 0;
+	TradeRoute route;
+	if (!GetTestTradeRoute(args, route) || n < 0 || n >= route->GetPath()->Num())
+		return SFN_ERROR_OK;
+
+	MapPoint pos = route->GetPath()->Get(n);
+	if (!args->m_argValue[3].m_symbol->SetPos(pos))
+		return SFN_ERROR_TYPE_ARGS;
+
+	m_result.m_int = 1;
+	return SFN_ERROR_OK;
+}
+
+// TestTradeRouteCancel(city, index): the owner cancels the index-th trade
+// route that starts in the city, as in the trade manager; returns 1, or 0 if
+// there is no such route.
+SFN_ERROR Slic_TestTradeRouteCancel::Call(SlicArgList *args)
+{
+	if (args->Count() != 2)
+		return SFN_ERROR_NUM_ARGS;
+
+	m_result.m_int = 0;
+	TradeRoute route;
+	if (!GetTestTradeRoute(args, route))
+		return SFN_ERROR_OK;
+
+	g_gevManager->AddEvent(GEV_INSERT_Tail, GEV_KillTradeRoute,
+	                       GEA_TradeRoute, route.m_id,
+	                       GEA_Int, CAUSE_KILL_TRADE_ROUTE_SENDER_KILLED,
+	                       GEA_End);
+	m_result.m_int = 1;
 	return SFN_ERROR_OK;
 }

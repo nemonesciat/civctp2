@@ -48,6 +48,11 @@ settings and scenario test saves of the main bench, the given executable as
 Code changes alone can use the main bench with a copy of the executable
 under another name (`--exe`).
 
+Features only mods use need data the game does not have: `--units-flag
+UNIT_X:Flag` (repeatable) gives the bench its own `Units.txt` in which the
+unit type has the flag, e.g. `--units-flag UNIT_WARRIOR:CanCaptureTile` for
+`pillage_capture_tile`. Tests that need it say so and check it.
+
 ## Game options
 
 The game side is part of the AI benchmark mode (`ctp2_code/ctp/aibench.cpp`):
@@ -109,6 +114,11 @@ Test functions:
 | `TestSetAgreement(sender, receiver, PROPOSAL_...[, value])` | make an agreement between two players as an accepted proposal does, e.g. `PROPOSAL_TREATY_TRADE_PACT`; `value`: the agreed pollution level or percent; check agreements with `HasAgreement(player, foreigner, PROPOSAL_...)` |
 | `TestAgreementTargets(player, visiblePlayer)` | write the tooltip of the treaty icons (agreed targets, turns left) as a LOG line; 1 if there is one |
 | `TestAchievement(which, reload)` | 1 if achievement `which` (0 first water city, 1 first space city) was reached; `reload` 1: first replace the achievements by those a loaded game gets |
+| `TestMessages(player, "name")` | how often the message (messagebox) `name` was sent to the player since the test started |
+| `TestTraderUnits(player)` | the player's number of trader units (caravans) |
+| `TestTradeRoute(city, index, what)` | the index-th trade route from the city: what 0 its cost, 1 the player pirating it (-1: none), 2 the tiles of its path; -1 if there is no such route |
+| `TestTradeRouteTile(city, index, n, location)` | sets location to the n-th tile of the route's path (0: the source city); 1 on success |
+| `TestTradeRouteCancel(city, index)` | the owner cancels the route, as in the trade manager; 1 on success |
 
 The result file has one line per log, check and error, with the round:
 

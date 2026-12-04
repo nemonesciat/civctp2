@@ -655,5 +655,10 @@ SLICFUNC(SFR_INT, TestMessageCount)
 SLICFUNC(SFR_VOID, TestSetAgreement)
 SLICFUNC(SFR_INT, TestAgreementTargets)
 SLICFUNC(SFR_INT, TestAchievement)
+SLICFUNC(SFR_INT, TestMessages)
+SLICFUNC(SFR_INT, TestTraderUnits)
+SLICFUNC(SFR_INT, TestTradeRoute)
+SLICFUNC(SFR_INT, TestTradeRouteTile)
+SLICFUNC(SFR_INT, TestTradeRouteCancel)
 
 #endif // __SLICFUNC_H__
