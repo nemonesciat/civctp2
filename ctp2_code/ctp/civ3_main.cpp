@@ -537,7 +537,8 @@ static bool ui_CheckForDragPan()
 	static sint32 s_restX    = 0;   // drag not yet turned into scrolling, map pixels
 	static sint32 s_restY    = 0;
 
-	bool const held = (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON(SDL_BUTTON_MIDDLE)) != 0;
+	bool const held = (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON(SDL_BUTTON_MIDDLE)) != 0
+	                && g_theProfileDB && g_theProfileDB->IsMiddleButtonDragsMap();
 	if (!held || !g_civApp || !g_civApp->IsGameLoaded() || !g_tiledMap || !g_c3ui->TheMouse())
 	{
 		s_dragging = false;
@@ -592,12 +593,15 @@ void ui_HandleMouseWheel(sint16 delta)
 		box->ForceScroll(0, (delta < 0) ? 1 : -1);
 	}
 #if defined(USE_SDL)
-	else if (SDL_GetModState() & KMOD_CTRL)
+	else if ((SDL_GetModState() & KMOD_CTRL)
+	      || (g_theProfileDB && g_theProfileDB->IsWheelZoomAlone()))
 #else
-	else if (GetKeyState(VK_CONTROL) & 0x8000)
+	else if ((GetKeyState(VK_CONTROL) & 0x8000)
+	      || (g_theProfileDB && g_theProfileDB->IsWheelZoomAlone()))
 #endif
 	{
-		// Ctrl+wheel zooms the main map (when available): up zooms in.
+		// Ctrl+wheel zooms the main map (when available): up zooms in. With the
+		// WheelZoomAlone option (Gameplay options) the wheel zooms without Ctrl.
 		// The plain wheel leaves the map alone (it used to scroll it up and
 		// down); the map moves with the arrow keys, the screen edges and the
 		// middle mouse button.

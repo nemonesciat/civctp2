@@ -75,7 +75,9 @@ static aui_Switch			*s_tutorialadvice			= NULL,
 
 							*s_EnemyHealth				= NULL, //emod1
 
-							*s_leftHandedMouse			= NULL;
+							*s_leftHandedMouse			= NULL,
+							*s_wheelZoom				= NULL,
+							*s_middleDrag				= NULL;
 
 static C3Slider				*s_mouseSpeed				= NULL;
 static c3_Static			*s_mouseSpeedN				= NULL;
@@ -97,6 +99,8 @@ enum
 	GP_AUTOSAVE,
 	GP_LEFTHANDEDMOUSE,
 	GP_ENEMYHEALTH,
+	GP_WHEELZOOM,
+	GP_MIDDLEDRAG,
 	GP_TOTAL
 };
 
@@ -115,6 +119,8 @@ static uint32 check[] =
 	GP_AUTOSAVE,
 	GP_LEFTHANDEDMOUSE,
 	GP_ENEMYHEALTH,
+	GP_WHEELZOOM,
+	GP_MIDDLEDRAG,
 	GP_TOTAL
 };
 
@@ -148,6 +154,8 @@ sint32 gameplayoptions_updateData()
 	s_autoCenter->SetState(g_theProfileDB->IsAutoCenter());
 	s_autoTabSelect->SetState( g_theProfileDB->GetAutoSwitchTabs() );
 	s_EnemyHealth->SetState( g_theProfileDB->GetShowEnemyHealth() ); //emod4
+	s_wheelZoom->SetState( g_theProfileDB->IsWheelZoomAlone() );
+	s_middleDrag->SetState( g_theProfileDB->IsMiddleButtonDragsMap() );
 
 	return 1;
 }
@@ -250,6 +258,11 @@ AUI_ERRCODE gameplayoptions_Initialize( void )
 	s_EnemyHealth		= spNew_aui_Switch(&errcode, windowBlock, "EnemyHealthButton",
 								gameplayoptions_checkPress, &check[GP_ENEMYHEALTH]);
 
+	s_wheelZoom			= spNew_aui_Switch(&errcode, windowBlock, "WheelZoomButton",
+								gameplayoptions_checkPress, &check[GP_WHEELZOOM]);
+	s_middleDrag		= spNew_aui_Switch(&errcode, windowBlock, "MiddleDragButton",
+								gameplayoptions_checkPress, &check[GP_MIDDLEDRAG]);
+
 
 
 
@@ -330,6 +343,8 @@ void gameplayoptions_checkPress(aui_Control *control, uint32 action, uint32 data
 	case GP_BATTLEVIEWALWAYS: func = &ProfileDB::SetZoomedCombatAlways; break;
 	case GP_AUTOSAVE: func = &ProfileDB::SetAutoSave; break;
 	case GP_ENEMYHEALTH: func = &ProfileDB::SetEnemyHealth; break; //emod7
+	case GP_WHEELZOOM: func = &ProfileDB::SetWheelZoomAlone; break;
+	case GP_MIDDLEDRAG: func = &ProfileDB::SetMiddleButtonDragsMap; break;
 	case GP_LEFTHANDEDMOUSE:
 		s_leftHandedMouseFlag = !state;
 		func = NULL;

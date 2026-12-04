@@ -55,6 +55,7 @@
 #include "StrDB.h"
 #include "controlpanelwindow.h"
 #include "ctp2_Static.h"
+#include "profileDB.h"                  // g_theProfileDB
 
 extern C3UI         *g_c3ui;
 extern KEYMAP       *theKeyMap;
@@ -254,6 +255,7 @@ namespace
     c3_ListBox  *       s_keyList           = NULL;
     c3_PopupWindow *    s_km_screen         = NULL;
     ctp2_Button *       s_resetButton       = NULL;
+    ctp2_Static *       s_mouseNote         = NULL;
     KM                  s_selected          = KM_BASIC;
     aui_StringTable *   s_strings           = NULL;
     ctp2_Button **      s_switch            = NULL;
@@ -416,6 +418,17 @@ AUI_ERRCODE km_screen_Initialize( void )
 	Assert( AUI_NEWOK(s_resetButton, errcode) );
 	if ( !AUI_NEWOK(s_resetButton, errcode) ) return errcode;
 
+	// The mouse map controls, which are not keys, so the list doesn't show them.
+	sprintf( controlBlock, "%s.%s", windowBlock, "MouseNote" );
+	s_mouseNote = new ctp2_Static( &errcode, aui_UniqueId(), controlBlock );
+	if ( !AUI_NEWOK(s_mouseNote, errcode) )
+	{
+		// A mod's own km_screen.ldl without it: just leave it out.
+		delete s_mouseNote;
+		s_mouseNote = NULL;
+		errcode = AUI_ERRCODE_OK;
+	}
+
 	sprintf( controlBlock, "%s.%s", windowBlock, "KeyList" );
 	s_keyList = new c3_ListBox( &errcode, aui_UniqueId(), controlBlock );
 	Assert( AUI_NEWOK(s_keyList, errcode) );
@@ -452,6 +465,19 @@ sint32 km_screen_displayMyWindow()
 
 	sint32 const    retval  = s_km_screen ? 0 : km_screen_Initialize();
 	km_screen_loadKeyList();
+
+	if (s_mouseNote && g_theStringDB && g_theProfileDB)
+	{
+		// Worded from the current Gameplay options.
+		MBCHAR note[_MAX_PATH];
+		snprintf(note, sizeof(note), "%s%s%s",
+			g_theStringDB->GetNameStr(g_theProfileDB->IsWheelZoomAlone()
+				? "str_ldl_KM_Mouse_Zoom_Alone" : "str_ldl_KM_Mouse_Zoom_Ctrl"),
+			g_theProfileDB->IsMiddleButtonDragsMap()
+				? g_theStringDB->GetNameStr("str_ldl_KM_Mouse_Drag") : "",
+			g_theStringDB->GetNameStr("str_ldl_KM_Mouse_Options"));
+		s_mouseNote->SetText(note);
+	}
 
 	if (g_c3ui)
 	{
@@ -511,6 +537,7 @@ void km_screen_Cleanup()
 	}
 
 	mycleanup( s_resetButton );
+	mycleanup( s_mouseNote );
 	mycleanup( s_keyList );
 	mycleanup( s_strings );
 	mycleanup(s_km_screen);
