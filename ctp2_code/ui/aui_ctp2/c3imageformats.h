@@ -16,6 +16,10 @@ public:
 
 	AUI_ERRCODE LoadRIM(MBCHAR const *filename, aui_Image *image);
 	virtual AUI_ERRCODE Load(MBCHAR const * filename, aui_Image *image);
+
+private:
+	AUI_ERRCODE LoadOriginal(MBCHAR const * filename, aui_Image *image);
+	void        AttachHDVersion(MBCHAR const * filename, aui_Image *image);
 };
 
 

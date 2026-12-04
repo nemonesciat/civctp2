@@ -56,6 +56,7 @@
 #include "rimutils.h"
 #include "targautils.h"
 #include "tiffutils.h"
+#include "CivPaths.h"                 // g_civPaths
 #ifdef __linux__
 #include "cifm.h"
 #else
@@ -64,6 +65,7 @@
 
 extern ProjectFile *    g_ImageMapPF;
 extern sint32           g_is565Format;
+extern sint32           g_uiScale;
 
 AUI_ERRCODE TiffImageFormat::Load(MBCHAR const * filename, aui_Image *image )
 {
@@ -100,7 +102,80 @@ AUI_ERRCODE TiffImageFormat::Load(MBCHAR const * filename, aui_Image *image )
 	return retcode;
 }
 
+// With UIScale 2, interface images get their HD version (art at twice the
+// size, generated on the player's machine with tools/hdui) as a companion
+// surface, used when they are drawn on 2x surfaces. See doc/HIGHRES.md.
 AUI_ERRCODE TargaImageFormat::Load(MBCHAR const * filename, aui_Image *image)
+{
+	AUI_ERRCODE errcode = LoadOriginal(filename, image);
+	if (errcode == AUI_ERRCODE_OK && g_uiScale == 2)
+	{
+		AttachHDVersion(filename, image);
+	}
+	return errcode;
+}
+
+void TargaImageFormat::AttachHDVersion(MBCHAR const * filename, aui_Image *image)
+{
+	aui_Surface * original = image->TheSurface();
+	if (!original || !g_civPaths) return;
+
+	static MBCHAR hdFolder[_MAX_PATH] = "";
+	if (!hdFolder[0])
+	{
+		MBCHAR root[_MAX_PATH];
+		g_civPaths->GetDataRootPath(root);
+		snprintf(hdFolder, sizeof(hdFolder), "%s%shd2x", root, FILE_SEP);
+	}
+
+	char const * lastSep = strrchr(filename, '\\');
+	char const * lastSlash = strrchr(filename, '/');
+	if (lastSlash > lastSep) lastSep = lastSlash;
+	char const * basename = lastSep ? lastSep + 1 : filename;
+
+	MBCHAR path[_MAX_PATH];
+	snprintf(path, sizeof(path), "%s%s%s", hdFolder, FILE_SEP, basename);
+
+#ifdef WIN32
+	if (_access(path, 0) != 0) return;
+#else
+	struct stat st;
+	if (stat(CI_FixName(path), &st) == -1) return;
+#endif
+
+	int width, height, bpp;
+	if (!Get_TGA_Dimension(path, width, height, bpp)) return;
+	if (width != 2 * original->Width() || height != 2 * original->Height() || bpp != 2) return;
+
+	AUI_ERRCODE errcode;
+	aui_Surface * hd = new aui_Surface(&errcode, width, height, 16);
+	if (!AUI_SUCCESS(errcode))
+	{
+		delete hd;
+		return;
+	}
+
+	uint16 * buffer;
+	if (hd->Lock(NULL, (LPVOID *)&buffer, 0) != AUI_ERRCODE_OK)
+	{
+		delete hd;
+		return;
+	}
+	bool const loaded = Load_TGA_File(path, (uint8 *)buffer, (int)hd->Pitch(), width, height, NULL, TRUE);
+	hd->Unlock(buffer);
+
+	if (!loaded)
+	{
+		delete hd;
+		return;
+	}
+
+	hd->SetScale(2);
+	hd->SetChromaKey(original->GetChromaKey());
+	original->SetHiRes(hd);
+}
+
+AUI_ERRCODE TargaImageFormat::LoadOriginal(MBCHAR const * filename, aui_Image *image)
 {
 #ifdef WIN32
 	if (_access(CI_FixName(filename), 0) != 0)

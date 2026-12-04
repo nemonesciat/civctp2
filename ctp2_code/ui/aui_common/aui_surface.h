@@ -84,7 +84,7 @@ public:
 	virtual ~aui_Surface();
 
 protected:
-	aui_Surface() : aui_Base(), m_scale(1) {}
+	aui_Surface() : aui_Base(), m_scale(1), m_hiRes(NULL) {}
 	AUI_ERRCODE InitCommon( sint32 width, sint32 height, sint32 bpp, BOOL isPrimary );
 
 public:
@@ -120,6 +120,14 @@ public:
 	// rectangles are logical. 1 for every surface unless UIScale is set.
 	sint32 Scale( void ) const { return m_scale; }
 	void SetScale( sint32 scale ) { m_scale = scale > 0 ? scale : 1; }
+	// Optional high-resolution copy of this surface's picture (for example the
+	// HD version of an interface image), with a larger Scale() and the same
+	// logical size. The blitter uses it instead of this surface when drawing on
+	// a surface of that scale; code reading pixels directly keeps this one.
+	// Owned by this surface.
+	aui_Surface *HiRes( void ) const { return m_hiRes; }
+	void SetHiRes( aui_Surface *hiRes );
+
 	void ToReal( RECT *rect ) const
 	{
 		if (m_scale != 1)
@@ -178,6 +186,7 @@ protected:
 
 	BOOL	m_isPrimary;
 	sint32	m_scale;
+	aui_Surface *m_hiRes;
 
 	BOOL	m_allocated;
 	uint8	*m_saveBuffer;

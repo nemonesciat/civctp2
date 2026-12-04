@@ -130,6 +130,7 @@ AUI_ERRCODE aui_Surface::InitCommon( sint32 width, sint32 height, sint32 bpp, BO
 	m_chromaKey = 0x00000000,
 	m_isPrimary = isPrimary,
 	m_scale = 1,
+	m_hiRes = NULL,
 	m_buffer = NULL,
 #ifdef __AUI_USE_DIRECTX__
 	m_hdc = NULL,
@@ -170,6 +171,9 @@ AUI_ERRCODE aui_Surface::InitCommon( sint32 width, sint32 height, sint32 bpp, BO
 
 aui_Surface::~aui_Surface()
 {
+	delete m_hiRes;
+	m_hiRes = NULL;
+
 	if ( m_allocated )
 	{
 #ifndef __AUI_USE_SDL__
@@ -533,4 +537,11 @@ AUI_ERRCODE aui_Surface::ManipulateLockList( RECT *rect, LPVOID *buffer, AUI_SUR
 #endif
 
 	return errcode;
+}
+
+void aui_Surface::SetHiRes( aui_Surface *hiRes )
+{
+	if (hiRes == m_hiRes) return;
+	delete m_hiRes;
+	m_hiRes = hiRes;
 }
