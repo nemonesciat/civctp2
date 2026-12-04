@@ -525,6 +525,58 @@ int ui_Initialize(void)
 	return AUI_ERRCODE_OK;
 }
 
+/// Drag the main map with the middle mouse button held: the map follows the
+/// mouse, a tile column (or half a tile row) at a time, like the arrow keys.
+/// \return true if the map moved this frame
+static bool ui_CheckForDragPan()
+{
+#if defined(USE_SDL)
+	static bool   s_dragging = false;
+	static sint32 s_lastX    = 0;
+	static sint32 s_lastY    = 0;
+	static sint32 s_restX    = 0;   // drag not yet turned into scrolling, map pixels
+	static sint32 s_restY    = 0;
+
+	bool const held = (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON(SDL_BUTTON_MIDDLE)) != 0;
+	if (!held || !g_civApp || !g_civApp->IsGameLoaded() || !g_tiledMap || !g_c3ui->TheMouse())
+	{
+		s_dragging = false;
+		return false;
+	}
+
+	sint32 const x = g_c3ui->TheMouse()->X();   // interface pixels
+	sint32 const y = g_c3ui->TheMouse()->Y();
+	if (!s_dragging)
+	{
+		s_dragging = true;
+		s_lastX = x;
+		s_lastY = y;
+		s_restX = s_restY = 0;
+		return false;
+	}
+
+	s_restX += g_tiledMap->LogicalToMap(x - s_lastX);
+	s_restY += g_tiledMap->LogicalToMap(y - s_lastY);
+	s_lastX  = x;
+	s_lastY  = y;
+
+	sint32 const columnWidth = g_tiledMap->GetZoomTilePixelWidth();
+	sint32 const rowHeight   = g_tiledMap->GetZoomTilePixelHeight() / 2;
+	sint32 const columns     = (columnWidth > 0) ? s_restX / columnWidth : 0;
+	sint32 const rows        = (rowHeight   > 0) ? s_restY / rowHeight   : 0;
+	if (columns == 0 && rows == 0) return false;
+
+	s_restX -= columns * columnWidth;
+	s_restY -= rows * rowHeight;
+
+	// Dragging the mouse right pulls the map right: the view moves left.
+	// The caller (ui_CheckForScroll) redraws, as for keyboard scrolling.
+	return g_tiledMap->ScrollMap(-columns, -rows);
+#else
+	return false;
+#endif
+}
+
 /// Handle mouse wheel operation
 /// \param delta Amount and direction of mouse wheel rotation
 void ui_HandleMouseWheel(sint16 delta)
@@ -539,20 +591,22 @@ void ui_HandleMouseWheel(sint16 delta)
 		// Scroll list box
 		box->ForceScroll(0, (delta < 0) ? 1 : -1);
 	}
-	else
+#if defined(USE_SDL)
+	else if (SDL_GetModState() & KMOD_CTRL)
+#else
+	else if (GetKeyState(VK_CONTROL) & 0x8000)
+#endif
 	{
-		// Scroll main map (when available)
-		bool isMapScrolled =
-		    g_civApp->IsGameLoaded() &&
-		    g_tiledMap &&
-		    g_tiledMap->ScrollMap(0, 2 * ((delta < 0) ? 1 : -1));
-
-		if(isMapScrolled)
+		// Ctrl+wheel zooms the main map (when available): up zooms in.
+		// The plain wheel leaves the map alone (it used to scroll it up and
+		// down); the map moves with the arrow keys, the screen edges and the
+		// middle mouse button.
+		if (g_civApp->IsGameLoaded() && g_tiledMap)
 		{
-			g_tiledMap->RetargetTileSurface(NULL);
-			g_tiledMap->Refresh();
-			g_tiledMap->InvalidateMap();
-			g_tiledMap->ValidateMix();
+			if (delta > 0)
+				g_tiledMap->ZoomIn();
+			else
+				g_tiledMap->ZoomOut();
 		}
 	}
 }
@@ -595,6 +649,9 @@ bool compute_scroll_deltas(sint32 time,sint32 &deltaX,sint32 &deltaY)
 bool ui_CheckForScroll(void)
 {
 	if (!g_tiledMap) return false;
+
+	// Dragging with the middle mouse button scrolls like the arrow keys.
+	if (ui_CheckForDragPan()) return true;
 
 	sint32		hscroll = g_tiledMap->GetZoomTilePixelWidth();
 	sint32		vscroll = g_tiledMap->GetZoomTilePixelHeight()/2;
