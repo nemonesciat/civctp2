@@ -9,11 +9,10 @@
 // Player 1 (at war with it) gets a Troop Ship on T and a Marine on a land
 // tile L next to T. The Marine boards the ship and the ship is ordered to
 // unload into W: the city must stay player 2's and the Marine on board. The
-// control: the same with a Crawler instead of the Troop Ship puts the Marine
-// into the city, so the setup can deliver land units into a water city at
-// all. (The control does not check that the city is captured: on this branch
-// a unit unloaded into an empty enemy city, on land too, stays in it without
-// capturing it, a separate problem.)
+// control: the same with a Crawler instead of the Troop Ship: the Marine
+// captures the city, so the setup can deliver land units into a water city
+// at all. The water city has 3 pop and player 2 has a second city, so that
+// the capture neither destroys the city nor ends player 2's game.
 // Both players are human (DetachRobot): nothing else moves. Orders are given
 // in player 1's move phase (StartMovePhase), when they are carried out.
 
@@ -28,6 +27,7 @@ unit_t MARINE;
 unit_t TRANSPORT;       // the transport ORDER is for
 int_t ORDER;            // for player 1's next move phase: 1 board, 2 unload
 int_t FOUND;
+int_t STAGE;            // what the next TestTurn does
 
 // L: a land tile next to T where a Marine can be created; MARINE is set
 int_f PlaceMarine()
@@ -104,10 +104,12 @@ void_f TestSetup()
 {
 	unit_t u;
 	location_t loc;
+	city_t other;
 
 	P = 1;
 	E = 2;
 	ORDER = 0;
+	STAGE = 1;
 	DetachRobot(P);
 	DetachRobot(E);
 	Event:ContactMade(P, E);
@@ -122,6 +124,7 @@ void_f TestSetup()
 		TestCheck(CreateUnit(P, UnitDB(UNIT_TROOP_SHIP), T, 0, SHIP), "setup: a Troop Ship on T");
 		GrantAdvance(E, AdvanceDB(ADVANCE_NANO_ASSEMBLY));
 		Event:CreateCity(E, W, 11, -1);     // CAUSE_NEW_CITY_SCENARIO
+		TestCheck(CreateCity(E, loc, 10, other), "setup: player %d has a second city", E);
 		TRANSPORT = SHIP;
 		ORDER = 1;
 		TestLog("T %d,%d  W %d,%d  L %d,%d", T.x, T.y, W.x, W.y, L.x, L.y);
@@ -133,20 +136,28 @@ void_f TestSetup()
 void_f TestTurn(int_t round)
 {
 	location_t at;
+	city_t c;
 
-	TestLog("round %d: city owner %d, at war %d, Troop Ship cargo %d, Crawler cargo %d",
-	        round, CityOwner(), AtWarWith(P, E), Cargo(SHIP), Cargo(CRAWLER));
+	TestLog("round %d: stage %d, city owner %d, at war %d, Troop Ship cargo %d, Crawler cargo %d",
+	        round, STAGE, CityOwner(), AtWarWith(P, E), Cargo(SHIP), Cargo(CRAWLER));
 
-	if (round == 1) {
+	// Stages, not round numbers: TestTurn can come twice with the same
+	// round (seen after player 1 captured its first city)
+	if (STAGE == 1) {
 		DeclareWar(P, E);
-	}
-	if (round == 2) {
+		if (GetCityByLocation(W, c)) {
+			AddPops(c, 2);
+		}
+		STAGE = 2;
+	} elseif (STAGE == 2) {
 		TestCheck(CityOwner() == E && IsWater(W), "setup: player %d owns a city on the water tile W", E);
+		GetCityByLocation(W, c);
+		TestCheck(c.population >= 3, "setup: the water city has %d pop", c.population);
 		TestCheck(AtWarWith(P, E), "setup: players %d and %d are at war", P, E);
 		TestCheck(Cargo(SHIP) == 1, "setup: the Marine is on the Troop Ship (cargo %d)", Cargo(SHIP));
 		ORDER = 2;
-	}
-	if (round == 3) {
+		STAGE = 3;
+	} elseif (STAGE == 3) {
 		TestCheck(CityOwner() == E,
 		          "a Troop Ship can not unload into the water city: owner %d (player %d attacked)",
 		          CityOwner(), P);
@@ -159,19 +170,21 @@ void_f TestTurn(int_t round)
 			CreateUnit(P, UnitDB(UNIT_MARINE), L, 0, MARINE);
 			TRANSPORT = CRAWLER;
 			ORDER = 1;
+			STAGE = 4;
 		} else {
 			TestFinish();
 		}
-	}
-	if (round == 4) {
+	} elseif (STAGE == 4) {
 		TestCheck(Cargo(CRAWLER) == 1, "setup: the Marine is on the Crawler (cargo %d)", Cargo(CRAWLER));
 		ORDER = 2;
-	}
-	if (round == 5) {
+		STAGE = 5;
+	} elseif (STAGE == 5) {
 		at = MARINE.location;
-		TestCheck(Cargo(CRAWLER) == 0 && MARINE.valid && at.x == W.x && at.y == W.y,
-		          "control: a Crawler unloads the Marine into the water city (Marine at %d,%d, cargo %d)",
-		          at.x, at.y, Cargo(CRAWLER));
+		TestCheck(MARINE.valid && at.x == W.x && at.y == W.y,
+		          "control: the Crawler unloaded the Marine into the water city (Marine at %d,%d)",
+		          at.x, at.y);
+		TestCheck(CityOwner() == P,
+		          "control: the Marine from the Crawler captures the water city: owner %d", CityOwner());
 		TestFinish();
 	}
 }
