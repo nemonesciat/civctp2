@@ -2,6 +2,8 @@
 #include "HappyTracker.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include "civarchive.h"
 #include "gamefile.h"
 #include "StrDB.h"          // g_theStringDB
@@ -178,3 +180,52 @@ void HappyTracker::Dump()
     }
 }
 #endif
+
+// Happiness values are fractions: War Discontent is spread over the cities,
+// the distance to the capital and pollution scale, and so on. Truncated to
+// whole points, an entry of -0.5 was listed as 0 while the total, truncated
+// too, dropped by 1 (#389). The city window therefore shows them rounded to
+// one decimal, the total as well: a listed entry shows its effect, and the
+// total moves by what the list showed when an entry comes or goes.
+bool HappyTracker::IsListed(double amount)
+{
+	return ShownValue(amount) != 0.0;
+}
+
+double HappyTracker::ShownValue(double amount)
+{
+	double const tenths = floor(fabs(amount) * 10.0 + 0.5);
+	return (amount < 0.0 ? -tenths : tenths) / 10.0;
+}
+
+void HappyTracker::FormatShown(double amount, bool withSign, char * text, size_t size)
+{
+	double const    shown   = ShownValue(amount);
+	char const *    sign    = (withSign && shown > 0.0) ? "+" : (withSign ? " " : "");
+
+	if (shown == floor(shown))
+	{
+		snprintf(text, size, "%s%d", sign, static_cast<sint32>(shown));
+	}
+	else
+	{
+		snprintf(text, size, "%s%.1f", sign, shown);
+	}
+}
+
+bool HappyTracker::FindReason(char const * name, HAPPY_REASON & which)
+{
+	StringId id;
+	if (!name || !g_theStringDB->GetStringID(name, id))
+		return false;
+
+	for (int i = 0; i < HAPPY_REASON_MAX; ++i)
+	{
+		if (sm_happinessNames[i] == id)
+		{
+			which = static_cast<HAPPY_REASON>(i);
+			return true;
+		}
+	}
+	return false;
+}

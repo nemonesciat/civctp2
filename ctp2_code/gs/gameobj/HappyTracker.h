@@ -74,6 +74,16 @@ public:
 	void ClearEntries(HAPPY_REASON start, HAPPY_REASON end);
 	void AddTimedChange(HAPPY_REASON which, double delta);
 
+	// How the city window shows happiness: whether a reason is listed, the
+	// value shown for a reason or the total, and its text. Shared with the
+	// scenario test functions, so that tests check what the player sees.
+	static bool     IsListed(double amount);
+	static double   ShownValue(double amount);
+	static void     FormatShown(double amount, bool withSign, char * text, size_t size);
+
+	// The reason with the string id name (e.g. HAPPY_REASON_PEACE_MOVEMENT)
+	static bool     FindReason(char const * name, HAPPY_REASON & which);
+
 #if defined(_DEBUG)
 	void Dump();
 #endif

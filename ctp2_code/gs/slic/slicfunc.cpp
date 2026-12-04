@@ -120,6 +120,7 @@
 #include "RandGen.h"
 
 #include "Happy.h"
+#include "HappyTracker.h"
 #include "SoundRecord.h"
 #include "soundmanager.h"
 #include "TerrainRecord.h"
@@ -148,6 +149,7 @@
 #include "MapFile.h"
 #include "SlicStruct.h"
 #include "SpecialEffectRecord.h"
+#include "aibench.h"                // scentest_*
 #include "Globals.h"
 #include "wonderutil.h"
 #include "ConstRecord.h"
@@ -3598,9 +3600,8 @@ SFN_ERROR Slic_CreateCity::Call(SlicArgList *args)
 	if (args->Count() > 3) {
 		if(args->m_argValue[3].m_type == SA_TYPE_INT_VAR) {
 			SlicSymbolData *sym = args->m_argValue[3].m_symbol;
-			if(sym->GetType() == SLIC_SYM_CITY) {
-				sym->SetCity(city);
-			}
+			// SetCity also fills a city_t variable (a struct symbol)
+			sym->SetCity(city);
 		}
 	}
 	return SFN_ERROR_OK;
@@ -3699,9 +3700,8 @@ SFN_ERROR Slic_CreateCoastalCity::Call(SlicArgList *args)
 	if(args->Count() > 3) {
 		if(args->m_argValue[3].m_type == SA_TYPE_INT_VAR) {
 			SlicSymbolData *sym = args->m_argValue[3].m_symbol;
-			if(sym->GetType() == SLIC_SYM_CITY) {
-				sym->SetCity(city);
-			}
+			// SetCity also fills a city_t variable (a struct symbol)
+			sym->SetCity(city);
 		}
 	}
 	return SFN_ERROR_OK;
@@ -7887,5 +7887,170 @@ SFN_ERROR Slic_GetStoredProduction::Call(SlicArgList *args)
 
 	m_result.m_int = city.GetStoredCityProduction();
 
+	return SFN_ERROR_OK;
+}
+
+//----------------------------------------------------------------------------
+//
+// Scenario test functions (see aibench.h and tools/scentest/README.md)
+//
+//----------------------------------------------------------------------------
+
+namespace
+{
+	// Formats args[first] (a string) with the integer arguments after it:
+	// each %d takes the next one, %% is a percent sign.
+	bool FormatTestText(SlicArgList * args, sint32 first, char * text, size_t size)
+	{
+		char * format = NULL;
+		if (!args->GetString(first, format) || !format)
+			return false;
+
+		size_t      n       = 0;
+		sint32      next    = first + 1;
+		for (char const * c = format; *c && n + 1 < size; ++c)
+		{
+			if (c[0] == '%' && c[1] == 'd')
+			{
+				sint32 value = 0;
+				if (next < static_cast<sint32>(args->Count()))
+				{
+					args->GetInt(next, value);
+				}
+				++next;
+				n += snprintf(text + n, size - n, "%d", value);
+				if (n >= size) n = size - 1;
+				++c;
+			}
+			else if (c[0] == '%' && c[1] == '%')
+			{
+				text[n++] = '%';
+				++c;
+			}
+			else
+			{
+				text[n++] = *c;
+			}
+		}
+		text[n] = '\0';
+		return true;
+	}
+}
+
+// TestLog(text, int...): writes a LOG line to the test result.
+SFN_ERROR Slic_TestLog::Call(SlicArgList *args)
+{
+	if (args->Count() < 1)
+		return SFN_ERROR_NUM_ARGS;
+
+	char text[1024];
+	if (!FormatTestText(args, 0, text, sizeof(text)))
+		return SFN_ERROR_TYPE_ARGS;
+
+	scentest_Log(text);
+	return SFN_ERROR_OK;
+}
+
+// TestCheck(condition, text, int...): writes a PASS or FAIL line to the test
+// result; returns the condition.
+SFN_ERROR Slic_TestCheck::Call(SlicArgList *args)
+{
+	if (args->Count() < 2)
+		return SFN_ERROR_NUM_ARGS;
+
+	sint32 condition;
+	if (!args->GetInt(0, condition))
+		return SFN_ERROR_TYPE_ARGS;
+
+	char text[1024];
+	if (!FormatTestText(args, 1, text, sizeof(text)))
+		return SFN_ERROR_TYPE_ARGS;
+
+	m_result.m_int = scentest_Check(condition != 0, text) ? 1 : 0;
+	return SFN_ERROR_OK;
+}
+
+// TestFinish(): the test is done, the game ends with the test result.
+SFN_ERROR Slic_TestFinish::Call(SlicArgList *args)
+{
+	if (args->Count() != 0)
+		return SFN_ERROR_NUM_ARGS;
+
+	scentest_Finish();
+	return SFN_ERROR_OK;
+}
+
+namespace
+{
+	sint32 Hundredths(double value)
+	{
+		return static_cast<sint32>(floor(value * 100.0 + 0.5));
+	}
+}
+
+// TestCityHappiness(city, shown): the city's happiness in hundredths of a
+// point; shown = 0: the game's value, shown = 1: the value the city window
+// shows.
+SFN_ERROR Slic_TestCityHappiness::Call(SlicArgList *args)
+{
+	if (args->Count() != 2)
+		return SFN_ERROR_NUM_ARGS;
+
+	Unit city;
+	if (!args->GetCity(0, city))
+		return SFN_ERROR_TYPE_BUILTIN;
+
+	sint32 shown;
+	if (!args->GetInt(1, shown))
+		return SFN_ERROR_TYPE_ARGS;
+
+	double const happiness = city.GetCityData()->GetHappiness();
+	m_result.m_int = Hundredths(shown ? HappyTracker::ShownValue(happiness) : happiness);
+	return SFN_ERROR_OK;
+}
+
+// TestCityHappinessReason(city, "HAPPY_REASON_...", mode): one entry of the
+// city's happiness list (the names are in HappyTracker::RefreshStringIds).
+// mode 0: the game's value, 1: the value the city window shows (0 if the
+// entry is not listed), both in hundredths of a point; 2: 1 if the city
+// window lists the entry, else 0.
+SFN_ERROR Slic_TestCityHappinessReason::Call(SlicArgList *args)
+{
+	if (args->Count() != 3)
+		return SFN_ERROR_NUM_ARGS;
+
+	Unit city;
+	if (!args->GetCity(0, city))
+		return SFN_ERROR_TYPE_BUILTIN;
+
+	char * name = NULL;
+	if (!args->GetString(1, name))
+		return SFN_ERROR_TYPE_ARGS;
+
+	sint32 mode;
+	if (!args->GetInt(2, mode))
+		return SFN_ERROR_TYPE_ARGS;
+
+	HAPPY_REASON reason;
+	if (!HappyTracker::FindReason(name, reason))
+		return SFN_ERROR_OUT_OF_RANGE;
+
+	double      amount;
+	StringId    text;
+	city.GetCityData()->GetHappy()->GetHappyTracker()->GetHappiness(reason, amount, text);
+
+	bool const listed = HappyTracker::IsListed(amount);
+	switch (mode)
+	{
+	case 0:
+		m_result.m_int = Hundredths(amount);
+		break;
+	case 1:
+		m_result.m_int = listed ? Hundredths(HappyTracker::ShownValue(amount)) : 0;
+		break;
+	default:
+		m_result.m_int = listed ? 1 : 0;
+		break;
+	}
 	return SFN_ERROR_OK;
 }

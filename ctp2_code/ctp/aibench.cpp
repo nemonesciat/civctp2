@@ -20,6 +20,12 @@
 //   stall ends the current player's turn by force; both are logged.
 // - NewTurnCount::StartNewYear calls aibench_NewYear: one CSV line per player
 //   for the round that just ended, then the exit check.
+// - Scenario tests: once the save is loaded the game's SLIC scripts are
+//   reloaded together with the test script (the same reload the game does
+//   for saves of older versions), the autoplay starts, then the script's
+//   TestSetup() runs; TestTurn(<n>) runs at every new round. A player the
+//   script made human again (DetachRobot) has its turns ended as soon as
+//   nothing is left to do, so its units stay where the test put them.
 //
 //----------------------------------------------------------------------------
 
@@ -50,6 +56,11 @@
 #include "RandGen.h"                // g_rand
 #include "Score.h"
 #include "SelItem.h"                // g_selected_item
+#include "SlicEngine.h"             // g_slicEngine, g_slic_filename
+#include "SlicFunc.h"               // SlicArgList
+#include "SlicObject.h"
+#include "SlicSegment.h"
+#include "SlicSymbol.h"
 #include "Unit.h"
 #include "UnitDynArr.h"
 
@@ -58,6 +69,7 @@ extern CivApp *         g_civApp;
 extern sint32           g_oldRandSeed;
 extern sint32           g_modalWindow;
 extern sint32           g_isScenario;
+extern MBCHAR           g_slic_filename[_MAX_PATH];
 
 bool g_aiBenchAutoplay  = false;
 int  g_windowDisplay    = -1;
@@ -74,6 +86,19 @@ namespace
 	bool            s_watch         = false;
 	char            s_outFile[_MAX_PATH]  = "aibench.csv";
 	char            s_saveFile[_MAX_PATH] = "";
+
+	// Scenario test
+	char            s_testFile[_MAX_PATH] = "";
+	char            s_testOut[_MAX_PATH]  = "scentest.txt";
+	FILE *          s_testResult    = NULL;
+	sint32          s_testPassed    = 0;
+	sint32          s_testFailed    = 0;
+	sint32          s_testErrors    = 0;
+	bool            s_testFinished  = false;    // TestFinish called
+	sint32          s_testRound     = 0;        // rounds played, for the result lines
+	sint32          s_endedPlayer   = -1;       // human turn ended: player and round
+	sint32          s_endedRound    = -1;
+	int             s_exitCode      = 0;
 
 	bool            s_initialised   = false;
 	bool            s_saved         = false;
@@ -208,18 +233,31 @@ namespace
 		s_benchStart  = GetTickCount();
 
 		char logFile[_MAX_PATH + 8];
-		snprintf(logFile, sizeof(logFile), "%s.log", s_outFile);
+		snprintf(logFile, sizeof(logFile), "%s.log", s_testFile[0] ? s_testOut : s_outFile);
 		s_log = fopen(logFile, "w");
 
 		time_t const now = time(NULL);
 		char started[32];
 		strftime(started, sizeof(started), "%Y-%m-%d %H:%M:%S", localtime(&now));
-		Log("aibench: turns=%d seed=%u players=%d mapsize=%d watch=%d out=%s save=%s started %s",
+		Log("aibench: turns=%d seed=%u players=%d mapsize=%d watch=%d out=%s save=%s test=%s started %s",
 		    s_turns, s_seed, s_players, s_mapSize, s_watch ? 1 : 0, s_outFile,
-		    s_saveFile[0] ? s_saveFile : "-", started);
+		    s_saveFile[0] ? s_saveFile : "-", s_testFile[0] ? s_testFile : "-", started);
 		LogDisplays();
 
-		if (s_turns > 0)
+		if (s_testFile[0])
+		{
+			s_testResult = fopen(s_testOut, "w");
+			if (s_testResult)
+			{
+				fprintf(s_testResult, "SCENTEST %s\n", s_testFile);
+				fflush(s_testResult);
+			}
+			else
+			{
+				Log("ERROR: cannot write %s", s_testOut);
+			}
+		}
+		else if (s_turns > 0)
 		{
 			s_csv = fopen(s_outFile, "w");
 			if (s_csv)
@@ -255,6 +293,33 @@ namespace
 			fclose(s_csv);
 			s_csv = NULL;
 		}
+
+		if (s_testFile[0])
+		{
+			char const * result = "PASS";
+			s_exitCode          = 0;
+			if (s_testErrors > 0 || (s_testPassed + s_testFailed) == 0)
+			{
+				result     = "ERROR";
+				s_exitCode = 2;
+			}
+			else if (s_testFailed > 0)
+			{
+				result     = "FAIL";
+				s_exitCode = 1;
+			}
+
+			Log("test result %s: %d passed, %d failed, %d errors", result,
+			    s_testPassed, s_testFailed, s_testErrors);
+			if (s_testResult)
+			{
+				fprintf(s_testResult, "RESULT %s (%d passed, %d failed, %d errors)\n",
+				        result, s_testPassed, s_testFailed, s_testErrors);
+				fclose(s_testResult);
+				s_testResult = NULL;
+			}
+		}
+
 		if (s_log)
 		{
 			fclose(s_log);
@@ -262,6 +327,75 @@ namespace
 		}
 
 		gDone = TRUE;
+	}
+}
+
+namespace
+{
+	void TestLine(char const * kind, char const * text)
+	{
+		Log("%s round %d: %s", kind, s_testRound, text);
+		if (s_testResult)
+		{
+			fprintf(s_testResult, "%-5s round %d: %s\n", kind, s_testRound, text);
+			fflush(s_testResult);
+		}
+	}
+
+	void TestError(char const * text)
+	{
+		++s_testErrors;
+		TestLine("ERROR", text);
+	}
+
+	// Loads the test script on top of the game's scripts. The loaded save
+	// brought its own compiled scripts; they are replaced by a fresh
+	// compile of the game's scripts, as for saves of older versions.
+	bool LoadTestScript()
+	{
+		if (!SlicEngine::Reload(g_slic_filename))
+		{
+			TestError("the game's SLIC scripts did not compile");
+			return false;
+		}
+
+		if (!g_slicEngine->Load(s_testFile, k_NORMAL_FILE))
+		{
+			TestError("the test script did not compile (see the error above)");
+			return false;
+		}
+		g_slicEngine->Link();
+
+		Log("loaded test script %s", s_testFile);
+		return true;
+	}
+
+	// Calls the test script's function name, with one integer argument if
+	// arg >= 0. Returns false if the script has no such function.
+	bool CallTestFunction(char const * name, sint32 arg)
+	{
+		SlicSegment * segment = g_slicEngine ? g_slicEngine->GetSegment(name) : NULL;
+		if (!segment || segment->GetType() != SLIC_OBJECT_FUNCTION)
+			return false;
+
+		SlicArgList * args = new SlicArgList;
+		if (arg >= 0)
+		{
+			SlicSymbolData * sym = new SlicSymbolData(SLIC_SYM_IVAR);
+			sym->SetIntValue(arg);
+			args->AddArg(SA_TYPE_INT_VAR, sym);
+		}
+
+		SlicObject * obj = NULL;
+		segment->Call(args, obj);
+
+		args->ReleaseSymbols();
+		delete args;
+		if (obj)
+		{
+			obj->Release();
+		}
+		return true;
 	}
 }
 
@@ -350,6 +484,18 @@ namespace
 			return;
 		}
 
+		if (g_player[player] && !g_player[player]->IsRobot()
+		    && (s_endedPlayer != player || s_endedRound != round))
+		{
+			// A player a scenario test made human: nothing moves its units,
+			// its turn ends once the turn's events are done.
+			s_endedPlayer = player;
+			s_endedRound  = round;
+			Log("ending turn of human player %d, round %d", player, round);
+			NewTurnCount::StartNextPlayer(false);
+			return;
+		}
+
 		if (s_kickPlayer != player || s_kickRound != round)
 		{
 			// Typically the first turn of a loaded game: the AI of the former
@@ -422,6 +568,20 @@ void aibench_ParseCommandLine(const char * cmdLine)
 	{
 		s_watch = true;
 	}
+
+	if (GetOption(cmdLine, "scentest:", value, sizeof(value)) && value[0])
+	{
+		strcpy(s_testFile, value);
+		s_enabled = true;
+		if (s_turns <= 0)
+		{
+			s_turns = 10;
+		}
+	}
+	if (GetOption(cmdLine, "scentestout:", value, sizeof(value)) && value[0])
+	{
+		strcpy(s_testOut, value);
+	}
 }
 
 bool aibench_IsEnabled()
@@ -469,8 +629,36 @@ void aibench_Frame()
 				Finish("nothing to do");
 				return;
 			}
+
+			if (s_testFile[0] && !LoadTestScript())
+			{
+				Finish("test script not loaded");
+				return;
+			}
+
 			StartAutoplay();
+
+			if (s_testFile[0])
+			{
+				Log("running TestSetup");
+				if (!CallTestFunction("TestSetup", -1))
+				{
+					TestError("the test script has no function TestSetup()");
+				}
+				if (s_testFinished || s_testErrors > 0)
+				{
+					Finish(s_testFinished ? "test finished" : "test error");
+					return;
+				}
+			}
 		}
+	}
+
+	if (s_testFinished)
+	{
+		// TestFinish() was called from an event handler of the script
+		Finish("test finished");
+		return;
 	}
 
 	uint32 const now = GetTickCount();
@@ -480,7 +668,7 @@ void aibench_Frame()
 		// Fast forward: let the game logic run without waiting for the
 		// director's animations or the next frame, but keep the window
 		// responsive.
-		for (int i = 0; i < 10000 && !s_finished && GetTickCount() - now < 250; ++i)
+		for (int i = 0; i < 10000 && !s_finished && !s_testFinished && GetTickCount() - now < 250; ++i)
 		{
 			bool work = false;
 
@@ -535,7 +723,13 @@ void aibench_Frame()
 
 	if (idle)
 	{
-		if (s_aiKicks == 0 && s_forcedEnds == 0 && round == s_startRound
+		if (g_player[player] && !g_player[player]->IsRobot()
+		    && (s_endedPlayer != player || s_endedRound != round))
+		{
+			Kick(0);
+			s_lastProgress = now;
+		}
+		else if (s_aiKicks == 0 && s_forcedEnds == 0 && round == s_startRound
 		    && (!aibench_WantsNewGame() || s_saved))
 		{
 			// A loaded game waits for its former human player right away:
@@ -558,7 +752,15 @@ void aibench_Frame()
 	{
 		s_idleSince = 0;
 
-		if (now - s_lastProgress > k_HARD_STALL_MS)
+		if (g_gevManager->NeedUserInput() && g_player[player] && !g_player[player]->IsRobot())
+		{
+			// A human player of a scenario test: nobody will answer
+			++s_inputUnblocks;
+			Log("events wait for user input (human player %d, round %d) - continuing", player, round);
+			g_gevManager->GotUserInput();
+			s_lastProgress = now;
+		}
+		else if (now - s_lastProgress > k_HARD_STALL_MS)
 		{
 			Log("WARNING no progress for %u ms with work pending (player %d, events %d, director %s) - catching up",
 			    now - s_lastProgress, player, g_gevManager->EventsPending() ? 1 : 0,
@@ -642,8 +844,78 @@ void aibench_NewYear()
 		Log("round %d (%d played), last round %u ms", round, rel, turnMs);
 	}
 
+	if (s_testFile[0])
+	{
+		s_testRound = rel;
+		CallTestFunction("TestTurn", rel);
+		if (s_testFinished)
+		{
+			Finish("test finished");
+			return;
+		}
+		if (rel >= s_turns)
+		{
+			char text[128];
+			snprintf(text, sizeof(text), "the test did not call TestFinish() within %d rounds", s_turns);
+			TestError(text);
+		}
+	}
+
 	if (rel >= s_turns)
 	{
 		Finish("turns played");
 	}
+}
+
+int aibench_ExitCode()
+{
+	return s_exitCode;
+}
+
+bool scentest_IsEnabled()
+{
+	return s_testFile[0] != '\0';
+}
+
+void scentest_Log(char const * text)
+{
+	if (scentest_IsEnabled())
+	{
+		TestLine("LOG", text);
+	}
+}
+
+bool scentest_Check(bool condition, char const * text)
+{
+	if (scentest_IsEnabled())
+	{
+		if (condition)
+		{
+			++s_testPassed;
+		}
+		else
+		{
+			++s_testFailed;
+		}
+		TestLine(condition ? "PASS" : "FAIL", text);
+	}
+	return condition;
+}
+
+void scentest_Finish()
+{
+	if (!scentest_IsEnabled() || s_testFinished) return;
+
+	s_testFinished = true;
+	Log("TestFinish called");
+	// Ends the game at the next frame or round, outside the SLIC call
+	// (TestSetup and TestTurn are checked right after the call).
+}
+
+bool scentest_SlicError(char const * text)
+{
+	if (!scentest_IsEnabled()) return false;
+
+	TestError(text);
+	return true;
 }

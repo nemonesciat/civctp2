@@ -2153,7 +2153,8 @@ int WINAPI CivMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLine,
 	}
 
 #if defined(__AUI_USE_SDL__)
-	return 0;
+	// 0 unless a scenario test failed (see aibench.h)
+	return aibench_ExitCode();
 #else
 	return msg.wParam;
 #endif

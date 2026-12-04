@@ -31,6 +31,22 @@
 //                          play as in a normal game; slower).
 //   windowdisplay:<n>      Open the window on display <n> (0-based SDL index).
 //
+// Scenario tests (see tools/scentest/README.md), with a save given by -l:
+//
+//   scentest:<file.slc>    Load the SLIC file <file.slc> on top of the game's
+//                          scripts, then play with every player an AI (like
+//                          aibench). The script's function TestSetup() runs
+//                          once before the first turn, TestTurn(<n>) at the
+//                          start of every new round (n = rounds played) if
+//                          defined. TestCheck/TestLog/TestFinish (SLIC)
+//                          record the results; TestFinish() ends the game.
+//                          aibench:<turns> limits the rounds (default 10);
+//                          a test that has not finished by then fails.
+//   scentestout:<file>     Result file (default scentest.txt); a side log
+//                          goes to <file>.log. Exit code 0: all checks
+//                          passed, 1: a check failed, 2: error (script did
+//                          not load, a SLIC error, no checks, unfinished).
+//
 //----------------------------------------------------------------------------
 
 #ifndef AIBENCH_H__
@@ -49,5 +65,15 @@ bool aibench_WantsNewGame();
 void aibench_PrepareNewGame();  // after InitializeApp, before StartGame
 void aibench_Frame();           // once per main loop iteration
 void aibench_NewYear();         // a new round starts (all players have moved)
+int  aibench_ExitCode();        // process exit code (scenario test result)
+
+// Scenario tests
+bool scentest_IsEnabled();
+void scentest_Log(char const * text);
+bool scentest_Check(bool condition, char const * text);
+void scentest_Finish();
+// A SLIC parse or run time error; returns true if the test reported it (no
+// dialog needed).
+bool scentest_SlicError(char const * text);
 
 #endif

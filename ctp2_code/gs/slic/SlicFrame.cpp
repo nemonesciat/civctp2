@@ -45,6 +45,7 @@
 
 #include "c3.h"
 #include "c3errors.h"
+#include "aibench.h"            // scentest_SlicError
 #include "SlicSegment.h"
 #include "SlicError.h"
 #include "slicif.h"
@@ -1564,7 +1565,11 @@ void SlicFrame::ReportSFError(SFN_ERROR err, SlicSymbolData *sym)
 			strcat(buf, "Unknown error");
 			break;
 	}
-	if(g_theProfileDB && g_theProfileDB->IsDebugSlic()) {
+	if (scentest_SlicError(buf))
+	{
+		// Reported by the scenario test
+	}
+	else if(g_theProfileDB && g_theProfileDB->IsDebugSlic()) {
 		c3errors_ErrorDialog("Slic", buf);
 	}
 }

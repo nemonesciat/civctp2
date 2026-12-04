@@ -1,0 +1,33 @@
+// Checks the harness itself: TestSetup runs before the first round, TestTurn
+// at every new round with the rounds played, a city and a building created by
+// the script are there, TestLog formats its arguments, and TestFinish ends
+// the game.
+
+int_t SETUP_DONE;
+int_t LAST_ROUND;
+city_t TEST_CITY;
+
+void_f TestSetup()
+{
+	unit_t settler;
+
+	SETUP_DONE = 1;
+	LAST_ROUND = 0;
+	GetUnitByIndex(1, 0, settler);
+	TestCheck(CreateCity(1, settler.location, 0, TEST_CITY), "setup: a city is created for player 1");
+	CreateBuilding(TEST_CITY, BuildingDB(IMPROVE_GRANARY));
+	player[0] = 1;
+	TestLog("player 1 has %d city and %d units, %d%% done", player[0].cities, player[0].units, 100);
+}
+
+void_f TestTurn(int_t round)
+{
+	TestCheck(round == LAST_ROUND + 1, "TestTurn(%d) follows round %d", round, LAST_ROUND);
+	LAST_ROUND = round;
+	if (round == 2) {
+		TestCheck(SETUP_DONE == 1, "TestSetup ran before the rounds");
+		TestCheck(CityIsValid(TEST_CITY), "the test city still exists");
+		TestCheck(CityHasBuilding(TEST_CITY, "IMPROVE_GRANARY"), "the test city has the granary");
+		TestFinish();
+	}
+}
