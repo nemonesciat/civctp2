@@ -18,6 +18,7 @@
 extern CivApp*           g_civApp;
 sint32                   aui_Mouse::m_mouseRefCount = 0;
 SDL_mutex*               aui_SDLMouse::s_cs          = NULL;
+extern sint32            g_uiScale;
 
 int SDLMouseMessageHandler(void* userdata, SDL_Event* event);
 
@@ -274,7 +275,38 @@ void aui_SDLMouse::ActivateCursor(aui_Cursor *cursor)
 		{
 			POINT hotspot;
 			cursor->GetHotspot(hotspot);
-			SDL_Cursor *sdlCursor = SDL_CreateColorCursor(sdlCursorSurface->GetSDLSurface(), hotspot.x, hotspot.y);
+			// With UIScale the cursor is enlarged to match the interface.
+			SDL_Surface *source = sdlCursorSurface->GetSDLSurface();
+			SDL_Surface *scaled = NULL;
+			if (g_uiScale > 1 && source)
+			{
+				scaled = SDL_CreateRGBSurfaceWithFormat(0, source->w * g_uiScale, source->h * g_uiScale,
+					source->format->BitsPerPixel, source->format->format);
+				if (scaled)
+				{
+					Uint32 key = 0;
+					bool const hasKey = SDL_GetColorKey(source, &key) == 0;
+					if (hasKey)
+					{
+						SDL_SetColorKey(scaled, SDL_TRUE, key);
+					}
+					SDL_FillRect(scaled, NULL, key);
+					SDL_BlendMode mode;
+					SDL_GetSurfaceBlendMode(source, &mode);
+					SDL_SetSurfaceBlendMode(source, SDL_BLENDMODE_NONE);
+					SDL_SetColorKey(source, SDL_FALSE, 0);
+					SDL_BlitScaled(source, NULL, scaled, NULL);
+					if (hasKey) SDL_SetColorKey(source, SDL_TRUE, key);
+					SDL_SetSurfaceBlendMode(source, mode);
+					hotspot.x *= g_uiScale;
+					hotspot.y *= g_uiScale;
+				}
+			}
+			SDL_Cursor *sdlCursor = SDL_CreateColorCursor(scaled ? scaled : source, hotspot.x, hotspot.y);
+			if (scaled)
+			{
+				SDL_FreeSurface(scaled);
+			}
 			if (sdlCursor != NULL)
 			{
 				SDL_Cursor *currentSDLCursor = SDL_GetCursor();

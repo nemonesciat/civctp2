@@ -77,25 +77,50 @@ are the largest (`k_ZOOM_LARGEST` paths in `tiledmap.cpp`, `tiledraw.cpp`), so i
 
 ### 3. UI scale factor with HD art
 
-The real fix for high resolution: the game renders at the native resolution, the
-map gets all the pixels, and the interface is drawn at a scale factor (2x at 4K)
-using HD art and natively rendered text.
+The game renders at the screen's real resolution (for example 3840x2160) while all
+interface code keeps working in **logical pixels** (1920x1080 at `UIScale=2`). Only
+the lowest drawing layer knows about the difference, the way operating systems handle
+high-DPI screens.
 
-Proposed design, starting with integer scale factors:
-- **Layouts.** A global `UIScale` applied when LDL positions and sizes are computed
-  (`aui_Region::InitCommonLdl`, `aui_Dimension`), plus a helper for the dozens of
-  hard-coded offsets in `ui/interface/*`.
-- **Art.** When `UIScale` is 2, the image loader looks for the HD version of each
-  image first (see below), and falls back to the original scaled 2x.
-- **Text.** Fonts are rendered at `points x UIScale`, so text is sharp at any scale.
-- **Alignment.** Audit label positions screen by screen while scaling: replace
-  hard-coded text offsets with centring, and centre on the button face rather than the
-  whole image where the bevel is lopsided, so labels sit in the middle of their bevels.
-- **Mouse hit-testing** needs no change, because layout coordinates stay in real
-  screen pixels.
+Why at the surface level rather than in the layouts: the interface code has hundreds
+of hard-coded pixel offsets (`ui/interface/*`), and the mouse, dirty rectangles and
+LDL layouts all share one coordinate system. Scaling layouts would mean finding every
+offset by hand. Scaling surfaces leaves all of that untouched.
 
-Risks: the 16-bit software renderer at native 4K moves about 4x the pixels of 1080p
-(performance needs measuring), and the hard-coded offsets have to be found one by one.
+Design:
+- **`UIScale`** in `userprofile.txt` (1 or 2; default 1, which changes nothing).
+  `ScreenResWidth`/`Height` become the real render size; `g_ScreenWidth`/`Height`
+  and the UI's size are the logical size, real size / `UIScale`.
+- **Surfaces carry a scale** (`aui_Surface::Scale()`, real pixels per logical pixel).
+  Their buffer, `Width()`, `Height()` and `Pitch()` stay in real pixels.
+- **The blitter takes logical rectangles** and converts them with each surface's
+  scale. When source and destination scales differ (a 1x image onto a 2x window, or
+  a 2x HD image onto a 1x surface) it scales the pixels, keeping chroma keys.
+- **The screen** (primary and secondary surfaces, SDL texture) is at the real size.
+  The mouse position from SDL is divided by `UIScale`.
+- **Text**: fonts are rendered at `points x scale` for scaled surfaces, so text is
+  drawn natively at the real resolution, not enlarged.
+- **Art**: the image loader loads the HD version of an image (see below) as a
+  scale-2 surface when one exists, and the original otherwise; the blitter enlarges
+  originals on the fly.
+- **Direct pixel drawing** (about 30 files lock a surface and write pixels: lines and
+  frames in `primitives.cpp`, the radar map, sprites, text fields) is converted one by
+  one: either it learns the scale, or it draws into a 1x surface that is then blitted.
+- **The map** first stays at logical size and is enlarged like everything else;
+  later it can draw at the real size with a 2x zoom level.
+
+Increments, each safe to merge because `UIScale=1` behaves exactly as before:
+1. Plumbing: `UIScale`, surface scale, scale-aware blitter, a real-size screen with
+   1x windows enlarged on the way to it, mouse mapping. Looks like today's sharp
+   scaling; proves the path and measures performance at 4K.
+2. 2x window and control surfaces, scale-aware primitives and fonts: crisp text.
+3. HD art loading.
+4. The remaining direct pixel drawing, screen by screen; label alignment audit
+   (centre on the button face where the bevel is lopsided).
+5. The map at real resolution.
+
+Risks: the 16-bit software renderer at 4K moves 4x the pixels of 1080p (measured in
+increment 1), and some direct pixel code will only show up as glitches in testing.
 
 ### HD art
 

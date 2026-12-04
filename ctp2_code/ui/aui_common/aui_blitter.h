@@ -219,6 +219,16 @@ public:
 		aui_DirtyList *srcDirtyList,
 		uint32 flags );
 
+	// Blt between surfaces of different scales (see aui_Surface::Scale);
+	// coordinates in logical pixels.
+	AUI_ERRCODE ScaledBlt16(
+		aui_Surface *destSurf,
+		sint32 destx,
+		sint32 desty,
+		aui_Surface *srcSurf,
+		RECT *srcRect,
+		uint32 flags );
+
 	AUI_ERRCODE SpanBlt16To16(
 		aui_Surface *destSurf,
 		sint32 destx,

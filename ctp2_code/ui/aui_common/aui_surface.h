@@ -84,7 +84,7 @@ public:
 	virtual ~aui_Surface();
 
 protected:
-	aui_Surface() : aui_Base() {}
+	aui_Surface() : aui_Base(), m_scale(1) {}
 	AUI_ERRCODE InitCommon( sint32 width, sint32 height, sint32 bpp, BOOL isPrimary );
 
 public:
@@ -110,6 +110,20 @@ public:
 	uint32 SetChromaKey( uint8 red, uint8 green, uint8 blue );
 
 	BOOL IsPrimary( void ) const { return m_isPrimary; }
+
+	// Real pixels per logical pixel (UI scale). Width(), Height(), Pitch() and
+	// Buffer() are in real pixels; the blitter takes logical rectangles and
+	// converts them with this scale. 1 for every surface unless UIScale is set.
+	sint32 Scale( void ) const { return m_scale; }
+	void SetScale( sint32 scale ) { m_scale = scale > 0 ? scale : 1; }
+	void ToReal( RECT *rect ) const
+	{
+		if (m_scale != 1)
+		{
+			rect->left *= m_scale; rect->top *= m_scale;
+			rect->right *= m_scale; rect->bottom *= m_scale;
+		}
+	}
 
 
 	virtual AUI_ERRCODE Lock( RECT *rect, LPVOID *buffer, DWORD flags );
@@ -159,6 +173,7 @@ protected:
 	uint32	m_chromaKey;
 
 	BOOL	m_isPrimary;
+	sint32	m_scale;
 
 	BOOL	m_allocated;
 	uint8	*m_saveBuffer;

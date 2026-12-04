@@ -266,6 +266,7 @@ ProfileDB::ProfileDB()
     m_sleepingUnitsBoard                (FALSE),
     m_sharpScaling                      (FALSE),
     m_integerScaling                    (FALSE),
+    m_uiScale                           (1),
     // Add above this line new profile options
     m_vars                              (new PointerList<ProfileVar>),
     m_loadedFromTutorial                (FALSE),
@@ -483,10 +484,14 @@ ProfileDB::ProfileDB()
 	// How the game image is scaled to the window or screen (SDL only)
 	Var("SharpScaling"               , PV_BOOL  , &m_sharpScaling               , NULL);
 	Var("IntegerScaling"             , PV_BOOL  , &m_integerScaling             , NULL);
+	// Real pixels per interface pixel: 2 draws the interface at twice the size,
+	// at the full ScreenResWidth x ScreenResHeight resolution
+	Var("UIScale"                    , PV_NUM   , &m_uiScale                    , NULL);
 #else
 	Var("WindowedMode"               , PV_BOOL  , &m_windowedMode               , NULL, false);
 	Var("SharpScaling"               , PV_BOOL  , &m_sharpScaling               , NULL, false);
 	Var("IntegerScaling"             , PV_BOOL  , &m_integerScaling             , NULL, false);
+	Var("UIScale"                    , PV_NUM   , &m_uiScale                    , NULL, false);
 #endif
 
 	Var("SleepingUnitsBoard"          , PV_BOOL  , &m_sleepingUnitsBoard         , NULL);
