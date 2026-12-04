@@ -433,7 +433,7 @@ void aui_UI::UpdateBackdrop( void )
 	sint32 const screenWidth  = m_secondary->Width();
 	sint32 const screenHeight = m_secondary->Height();
 	bool const   wanted = source && !mapShown
-		&& area * 4 >= screenWidth * screenHeight     // a menu screen, not a popup
+		&& area * 8 >= screenWidth * screenHeight     // a menu screen (800x600 is 23% of 1920x1080)
 		&& (source->Width() < screenWidth || source->Height() < screenHeight);
 
 	if (!wanted)
@@ -451,7 +451,7 @@ void aui_UI::UpdateBackdrop( void )
 	aui_Surface * surface = source->TheSurface();
 	sint32 const  sw = surface->RealWidth();
 	sint32 const  sh = surface->RealHeight();
-	sint32 const  cell  = 16 * surface->Scale();           // real pixels per grid cell
+	sint32 const  cell  = 4 * surface->Scale();            // real pixels per grid cell
 	sint32 const  gw    = std::max<sint32>(sw / cell, 2);
 	sint32 const  gh    = std::max<sint32>(sh / cell, 2);
 	bool const    is555 = surface->PixelFormat() == AUI_SURFACE_PIXELFORMAT_555;
@@ -480,7 +480,7 @@ void aui_UI::UpdateBackdrop( void )
 
 	// Blur the grid (a few box passes) for a soft, out-of-focus look.
 	std::vector<float> tmp(grid.size());
-	for (int pass = 0; pass < 3; ++pass)
+	for (int pass = 0; pass < 5; ++pass)
 	{
 		for (sint32 gy = 0; gy < gh; ++gy)
 		for (sint32 gx = 0; gx < gw; ++gx)
@@ -542,7 +542,12 @@ void aui_UI::UpdateBackdrop( void )
 				float const b = grid[((y0 + 1) * gw + x0) * 3 + k] * (1 - tx) + grid[((y0 + 1) * gw + x0 + 1) * 3 + k] * tx;
 				c[k] = (a * (1 - ty) + b * ty) * dark;
 			}
-			uint16 const r5 = (uint16)c[0], g6 = (uint16)c[1], b5 = (uint16)c[2];
+			// Ordered dithering hides the banding of dark gradients in 16 bits.
+			static const float BAYER[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+			float const  d  = (BAYER[(y & 3) * 4 + (x & 3)] + 0.5f) / 16.0f;
+			uint16 const r5 = (uint16)std::min(31.0f, c[0] + d);
+			uint16 const g6 = (uint16)std::min(63.0f, c[1] + d);
+			uint16 const b5 = (uint16)std::min(31.0f, c[2] + d);
 			row[x] = out555 ? (uint16)((r5 << 10) | ((g6 >> 1) << 5) | b5)
 			                : (uint16)((r5 << 11) | (g6 << 5) | b5);
 		}

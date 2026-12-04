@@ -15,6 +15,8 @@
 
 #include "profileDB.h"
 
+#include <vector>
+
 extern CivApp*           g_civApp;
 sint32                   aui_Mouse::m_mouseRefCount = 0;
 SDL_mutex*               aui_SDLMouse::s_cs          = NULL;
@@ -265,6 +267,77 @@ void aui_SDLMouse::SetAnimIndexes(sint32 firstIndex, sint32 lastIndex)
 	}
 }
 
+// An enlarged cursor keyed on a colour has hard, stair-stepped edges. This
+// returns a 32-bit copy with an alpha channel: key pixels transparent, and
+// the key pixels just outside the outline partly opaque in the colour of
+// their neighbours, so the edge is anti-aliased. NULL if it can't be made.
+static SDL_Surface *SoftenCursorEdges(SDL_Surface *keyed)
+{
+	Uint32 key = 0;
+	if (!keyed || SDL_GetColorKey(keyed, &key) != 0) return NULL;
+
+	Uint8 kr, kg, kb;
+	SDL_GetRGB(key, keyed->format, &kr, &kg, &kb);
+
+	SDL_SetColorKey(keyed, SDL_FALSE, 0);
+	SDL_Surface *rgba = SDL_ConvertSurfaceFormat(keyed, SDL_PIXELFORMAT_ARGB8888, 0);
+	SDL_SetColorKey(keyed, SDL_TRUE, key);
+	if (!rgba) return NULL;
+
+	int const w = rgba->w;
+	int const h = rgba->h;
+	std::vector<Uint32> in(w * h);
+	for (int y = 0; y < h; ++y)
+	{
+		memcpy(&in[y * w], (Uint8 *)rgba->pixels + y * rgba->pitch, w * 4);
+	}
+
+	auto isKey = [&](Uint32 p)
+	{
+		return ((p >> 16) & 0xFF) == kr && ((p >> 8) & 0xFF) == kg && (p & 0xFF) == kb;
+	};
+
+	for (int y = 0; y < h; ++y)
+	{
+		Uint32 *row = (Uint32 *)((Uint8 *)rgba->pixels + y * rgba->pitch);
+		for (int x = 0; x < w; ++x)
+		{
+			Uint32 const p = in[y * w + x];
+			if (!isKey(p))
+			{
+				row[x] = p | 0xFF000000;
+				continue;
+			}
+
+			// Transparent, or a soft fringe next to the outline.
+			int n = 0;
+			Uint32 r = 0, g = 0, b = 0;
+			for (int dy = -1; dy <= 1; ++dy)
+			for (int dx = -1; dx <= 1; ++dx)
+			{
+				int const nx = x + dx, ny = y + dy;
+				if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+				Uint32 const q = in[ny * w + nx];
+				if (isKey(q)) continue;
+				r += (q >> 16) & 0xFF; g += (q >> 8) & 0xFF; b += q & 0xFF;
+				++n;
+			}
+			if (n == 0)
+			{
+				row[x] = 0;
+			}
+			else
+			{
+				Uint32 const alpha = (Uint32)(n * 160 / 9);     // at most ~60% opaque
+				row[x] = (alpha << 24) | ((r / n) << 16) | ((g / n) << 8) | (b / n);
+			}
+		}
+	}
+
+	SDL_SetSurfaceBlendMode(rgba, SDL_BLENDMODE_BLEND);
+	return rgba;
+}
+
 void aui_SDLMouse::ActivateCursor(aui_Cursor *cursor)
 {
 	if (cursor != m_currentCursor)
@@ -330,6 +403,15 @@ void aui_SDLMouse::ActivateCursor(aui_Cursor *cursor)
 					SDL_SetSurfaceBlendMode(source, mode);
 					hotspot.x *= g_uiScale;
 					hotspot.y *= g_uiScale;
+				}
+			}
+			if (scaled)
+			{
+				SDL_Surface *soft = SoftenCursorEdges(scaled);
+				if (soft)
+				{
+					SDL_FreeSurface(scaled);
+					scaled = soft;
 				}
 			}
 			SDL_Cursor *sdlCursor = SDL_CreateColorCursor(scaled ? scaled : source, hotspot.x, hotspot.y);
