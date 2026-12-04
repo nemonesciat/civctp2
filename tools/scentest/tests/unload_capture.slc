@@ -1,0 +1,253 @@
+// A land unit unloaded from a transport into an empty enemy city captures it.
+//
+// Commits 27fa502ca (UnitData::UnloadCargo gives the passenger the unload
+// tile as its position, not the transport's) and d45ced88b
+// (ArmyData::FinishUnloadOrder puts the unloaded units into the unload
+// tile's cell right away) left the unloaded units' follow-up move order
+// pointing at the tile they were already on: a Marine unloaded into an
+// empty enemy city stood in it and the city kept its owner.
+//
+// Setup: a water tile SEA_TILE next to two land tiles, LAND_TILE and
+// CITY_TILE. Player 2 gets an empty city of 3 pop on CITY_TILE (a coastal
+// land city), player 1 (at war with it) a Troop Ship on SEA_TILE and a
+// Marine on LAND_TILE, and an enemy Warrior stands next to LAND_TILE.
+// 1. What the two commits fixed: the Marine boards and the ship unloads it
+//    back onto LAND_TILE, next to the Warrior: the Marine must stand on
+//    LAND_TILE and be in its cell, and the ship's tile hold the ship only;
+//    when it boards again, LAND_TILE must be empty.
+// 2. The ship unloads the Marine into the city: the city must become player
+//    1's. The control: at the same time a Marine walks into another empty
+//    city of player 2 and captures it.
+// Both players are human (DetachRobot): nothing else moves. Orders are given
+// in player 1's move phase (StartMovePhase), when they are carried out.
+// Player 1 has no city of its own until it captures one, so its units need
+// no support. (The cities have 3 pop: capturing a city of 1 pop ended the
+// game with exit code -1 here, a separate problem.)
+
+int_t P;                // the attacker
+int_t E;                // the defender
+location_t SEA_TILE;    // the transport's tile (water)
+location_t LAND_TILE;   // the Marine's tile (land, next to SEA_TILE)
+location_t CITY_TILE;   // the city's tile (land, next to SEA_TILE)
+location_t CITY2_TILE;  // the control city's tile
+unit_t SHIP;
+unit_t MARINE;
+unit_t WALKER;          // the control: walks into the second city
+unit_t WARRIOR;         // the enemy next to LAND_TILE
+int_t ORDER;            // for player 1's next move phase: 1 board, 2 unload onto LAND_TILE, 3 unload into the city and walk
+int_t FOUND;
+
+// LAND_TILE: a land tile next to SEA_TILE where a Marine can be created; MARINE is set
+int_f PlaceMarine()
+{
+	int_t d;
+	location_t n;
+
+	for (d = 0; d < 8; d = d + 1) {
+		GetNeighbor(SEA_TILE, d, n);
+		if (!IsWater(n)) {
+			if (CreateUnit(P, UnitDB(UNIT_MARINE), n, 0, MARINE)) {
+				LAND_TILE = n;
+				return 1;
+			}
+		}
+	}
+	return 0;
+}
+
+// CITY_TILE: another land tile next to SEA_TILE without units or a city
+int_f FindCityTile()
+{
+	int_t d;
+	location_t n;
+	city_t c;
+
+	for (d = 0; d < 8; d = d + 1) {
+		GetNeighbor(SEA_TILE, d, n);
+		if (!IsWater(n) && !(n.x == LAND_TILE.x && n.y == LAND_TILE.y)
+		    && GetUnitsAtLocation(n) == 0 && !GetCityByLocation(n, c)) {
+			CITY_TILE = n;
+			return 1;
+		}
+	}
+	return 0;
+}
+
+// WARRIOR: an enemy unit on a land tile next to LAND_TILE, other than CITY_TILE
+int_f PlaceWarrior()
+{
+	int_t d;
+	location_t n;
+	city_t c;
+
+	for (d = 0; d < 8; d = d + 1) {
+		GetNeighbor(LAND_TILE, d, n);
+		if (!IsWater(n) && !(n.x == CITY_TILE.x && n.y == CITY_TILE.y)
+		    && GetUnitsAtLocation(n) == 0 && !GetCityByLocation(n, c)) {
+			if (CreateUnit(E, UnitDB(UNIT_WARRIOR), n, 0, WARRIOR)) {
+				return 1;
+			}
+		}
+	}
+	return 0;
+}
+
+int_f OwnerAt(location_t loc)
+{
+	city_t c;
+
+	if (GetCityByLocation(loc, c)) {
+		return c.owner;
+	}
+	return -1;
+}
+
+int_f Cargo(unit_t transport)
+{
+	if (transport.valid) {
+		return CargoSize(transport);
+	}
+	return -1;
+}
+
+// 1 if the unit is valid and stands on loc
+int_f UnitAt(unit_t u, location_t loc)
+{
+	location_t at;
+
+	if (!u.valid) {
+		return 0;
+	}
+	at = u.location;
+	return at.x == loc.x && at.y == loc.y;
+}
+
+HandleEvent(StartMovePhase) 'ScenTestUnloadCaptureOrders' post {
+	army_t a;
+	int_t who;
+
+	who = player[0];         // the player whose move phase starts
+	if (who == P && ORDER == 1) {
+		GetArmyFromUnit(MARINE, a);
+		Event:MoveIntoTransport(a, SEA_TILE);
+	}
+	if (who == P && ORDER == 2) {
+		GetArmyFromUnit(SHIP, a);
+		Event:UnloadOrder(a, LAND_TILE);
+	}
+	if (who == P && ORDER == 3) {
+		GetArmyFromUnit(SHIP, a);
+		Event:UnloadOrder(a, CITY_TILE);
+		GetArmyFromUnit(WALKER, a);
+		Event:MovePathOrder(a, CITY2_TILE);
+	}
+	if (who == P) {
+		ORDER = 0;
+	}
+}
+
+void_f TestSetup()
+{
+	unit_t u;
+	location_t loc;
+	city_t c;
+	city_t c2;
+	location_t w;
+	int_t d;
+	location_t n;
+	int_t adjacent;
+
+	P = 1;
+	E = 2;
+	ORDER = 0;
+	DetachRobot(P);
+	DetachRobot(E);
+	Event:ContactMade(P, E);
+	Event:ContactMade(E, P);
+	AddGold(P, 1000);
+	AddGold(E, 1000);
+
+	GetUnitByIndex(P, 0, u);
+	loc = u.location;
+	GetNearestWater(loc, SEA_TILE);
+	FOUND = PlaceMarine() && FindCityTile();
+	TestCheck(FOUND, "setup: a water tile with two land neighbours (%d,%d)", SEA_TILE.x, SEA_TILE.y);
+	if (!FOUND) {
+		TestFinish();
+	}
+	TestCheck(CreateUnit(P, UnitDB(UNIT_TROOP_SHIP), SEA_TILE, 0, SHIP), "setup: a Troop Ship on the water tile");
+	Event:CreateCity(E, CITY_TILE, 11, -1);     // CAUSE_NEW_CITY_SCENARIO
+	if (GetCityByLocation(CITY_TILE, c)) {
+		AddPops(c, 2);
+	}
+	TestCheck(PlaceWarrior(), "setup: an enemy Warrior next to the Marine's tile");
+
+	// the control city, away from SEA_TILE, with a Marine next to it
+	adjacent = 0;
+	if (FOUND && CreateCity(E, loc, 6, c2)) {
+		AddPops(c2, 2);
+		CITY2_TILE = c2.location;
+		if (CreateUnit(P, UnitDB(UNIT_MARINE), CITY2_TILE, 1, WALKER)) {
+			w = WALKER.location;
+			for (d = 0; d < 8; d = d + 1) {
+				GetNeighbor(CITY2_TILE, d, n);
+				if (n.x == w.x && n.y == w.y && !IsWater(n)) {
+					adjacent = 1;
+				}
+			}
+		}
+	}
+	TestCheck(adjacent, "setup: a control city of player %d at %d,%d with a Marine next to it", E, CITY2_TILE.x, CITY2_TILE.y);
+	// a third city, so that player 2 is not out of the game after losing two
+	TestCheck(CreateCity(E, loc, 10, c), "setup: player %d has a third city", E);
+
+	ORDER = 1;
+	TestLog("ship %d,%d  Marine %d,%d", SEA_TILE.x, SEA_TILE.y, LAND_TILE.x, LAND_TILE.y);
+	TestLog("city %d,%d  control city %d,%d", CITY_TILE.x, CITY_TILE.y, CITY2_TILE.x, CITY2_TILE.y);
+}
+
+void_f TestTurn(int_t round)
+{
+	TestLog("round %d: city owner %d, control city owner %d, at war %d, cargo %d, units on the Marine's tile %d",
+	        round, OwnerAt(CITY_TILE), OwnerAt(CITY2_TILE), AtWarWith(P, E), Cargo(SHIP), GetUnitsAtLocation(LAND_TILE));
+
+	if (round == 1) {
+		DeclareWar(P, E);
+	}
+	if (round == 2) {
+		TestCheck(AtWarWith(P, E), "setup: players %d and %d are at war", P, E);
+		TestCheck(Cargo(SHIP) == 1 && GetUnitsAtLocation(LAND_TILE) == 0,
+		          "setup: the Marine is on the Troop Ship (cargo %d)", Cargo(SHIP));
+		TestCheck(WARRIOR.valid, "setup: the enemy Warrior is there");
+		ORDER = 2;
+	}
+	if (round == 3) {
+		TestCheck(UnitAt(MARINE, LAND_TILE) && Cargo(SHIP) == 0,
+		          "a Marine unloaded onto an empty land tile next to an enemy stands on it (cargo %d)",
+		          Cargo(SHIP));
+		TestCheck(GetUnitsAtLocation(LAND_TILE) == 1,
+		          "the unloaded Marine is in the tile's cell (units %d)", GetUnitsAtLocation(LAND_TILE));
+		TestCheck(GetUnitsAtLocation(SEA_TILE) == 1,
+		          "the ship's tile has the ship only (units %d)", GetUnitsAtLocation(SEA_TILE));
+		ORDER = 1;
+	}
+	if (round == 4) {
+		TestCheck(Cargo(SHIP) == 1 && GetUnitsAtLocation(LAND_TILE) == 0,
+		          "the Marine boards again and leaves the tile empty (cargo %d, units %d)",
+		          Cargo(SHIP), GetUnitsAtLocation(LAND_TILE));
+		TestCheck(OwnerAt(CITY_TILE) == E && GetUnitsAtLocation(CITY_TILE) == 0,
+		          "setup: player %d owns the empty city", E);
+		TestCheck(OwnerAt(CITY2_TILE) == E && GetUnitsAtLocation(CITY2_TILE) == 0,
+		          "setup: player %d owns the empty control city", E);
+		ORDER = 3;
+	}
+	if (round == 5) {
+		TestCheck(OwnerAt(CITY2_TILE) == P,
+		          "control: a Marine walking into an empty enemy city captures it (owner %d)", OwnerAt(CITY2_TILE));
+		TestCheck(UnitAt(MARINE, CITY_TILE) && Cargo(SHIP) == 0,
+		          "the Marine is unloaded into the city (cargo %d)", Cargo(SHIP));
+		TestCheck(OwnerAt(CITY_TILE) == P,
+		          "a Marine unloaded into an empty enemy coastal city captures it (owner %d)", OwnerAt(CITY_TILE));
+		TestFinish();
+	}
+}
