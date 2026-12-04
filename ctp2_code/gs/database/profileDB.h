@@ -287,6 +287,9 @@ private:
     sint32 m_mouseSpeed;
 
     sint32 m_leftHandedMouse;
+    sint32 m_wheelZoomModifier;     // key held to zoom with the wheel: 0 none, 1 Ctrl, 2 Alt, 3 Shift; 4 no wheel zoom
+    sint32 m_middleButtonDragsMap;  // holding the middle button drags the map
+    sint32 m_screenEdgeScroll;      // the mouse at a screen edge scrolls the map
 
     sint32 m_cityBuiltMessage;
     sint32 m_useAttackMessages;
@@ -575,6 +578,9 @@ public:
     void SetMouseSpeed(sint32 speed)                    { m_mouseSpeed = speed; }
 
     void SetLeftHandedMouse(BOOL lefty)                 { m_leftHandedMouse = lefty; }
+    void SetWheelZoomModifier(sint32 val)               { m_wheelZoomModifier = val; }
+    void SetMiddleButtonDragsMap(BOOL val)              { m_middleButtonDragsMap = val; }
+    void SetScreenEdgeScroll(BOOL val)                  { m_screenEdgeScroll = val; }
 
     void SetCityBuiltMessage(BOOL on)                   { m_cityBuiltMessage = on; }
 
@@ -792,6 +798,9 @@ public:
     sint32      GetMouseSpeed(void)             { return m_mouseSpeed; }
 
     sint32      GetLeftHandedMouse(void)        { return m_leftHandedMouse; }
+    sint32      GetWheelZoomModifier(void) const { return m_wheelZoomModifier; }
+    BOOL        IsMiddleButtonDragsMap(void) const { return m_middleButtonDragsMap; }
+    BOOL        IsScreenEdgeScroll(void) const  { return m_screenEdgeScroll; }
 
     sint32      GetCityBuiltMessage(void)       { return m_cityBuiltMessage; }
 
