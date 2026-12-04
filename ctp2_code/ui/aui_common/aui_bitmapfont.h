@@ -210,6 +210,19 @@ public:
 	sint32 GetStringWidth( const MBCHAR *string );
 
 
+	// The same face at scale x the point size, for drawing on surfaces with a
+	// UI scale (see aui_Surface::Scale); created on first use.
+	aui_BitmapFont *ScaledFont( sint32 scale );
+
+	AUI_ERRCODE RenderScaledGlyph(
+		aui_Surface *destSurf,
+		RECT *clipRect,
+		POINT *penPos,
+		GlyphInfo *gi,
+		COLORREF color,
+		sint32 underline,
+		sint32 scale );
+
 	AUI_ERRCODE RenderGlyph(
 		aui_Surface *destSurf,
 		RECT *clipRect,
@@ -276,6 +289,9 @@ protected:
 	TT_Instance			m_ttInstance;
 	TT_Instance_Metrics	m_ttInstanceMetrics;
 	TT_CharMap			m_ttCharMap;
+
+	enum { k_MAX_SCALED_FONTS = 5 };
+	aui_BitmapFont *	m_scaledFonts[ k_MAX_SCALED_FONTS ];
 };
 
 #endif

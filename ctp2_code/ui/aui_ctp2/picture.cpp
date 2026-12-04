@@ -8,6 +8,7 @@
 #include "pixelutils.h"
 
 #include "picture.h"
+#include "scaleddraw.h"
 
 extern C3UI		*g_c3ui;
 
@@ -144,6 +145,8 @@ AUI_ERRCODE Picture::Draw( aui_Surface *pDestSurf, RECT *pDestRect )
 	if (pDestRect->left>pDestRect->right) return AUI_ERRCODE_INVALIDPARAM;
 	Assert(pDestRect->top<=pDestRect->bottom);
 	if (pDestRect->top>pDestRect->bottom) return AUI_ERRCODE_INVALIDPARAM;
+	if (pDestSurf == NULL) return AUI_ERRCODE_INVALIDPARAM;
+	ScaledDraw scaledDraw(pDestSurf, *pDestRect);   // UI scale: draws at 1x, see scaleddraw.h
 
 	sint32 x = pDestRect->left;
 	sint32 y = pDestRect->top;

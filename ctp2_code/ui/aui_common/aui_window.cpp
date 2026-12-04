@@ -41,6 +41,8 @@
 #include "aui_uniqueid.h"
 #include "c3ui.h"           // C3UI
 
+extern sint32 g_uiScale;   // civ3_main.cpp: real pixels per interface pixel
+
 extern C3UI *   g_c3ui;
 
 uint32 aui_Window::m_windowClassId = aui_UniqueId();
@@ -125,7 +127,12 @@ AUI_ERRCODE aui_Window::CreateSurface( void )
 	Assert( m_surface == NULL );
 	if ( !m_surface )
 	{
-		m_surface = aui_Factory::new_Surface(errcode, m_width, m_height);
+		// With UIScale, interface windows get surfaces in real pixels so text and
+		// art can be drawn at full resolution. The map's background window stays
+		// at 1x for now and is enlarged on the way to the screen.
+		sint32 const scale = (m_type == AUI_WINDOW_TYPE_BACKGROUND || g_uiScale < 2) ? 1 : g_uiScale;
+		m_surface = aui_Factory::new_Surface(errcode, m_width * scale, m_height * scale);
+		if (m_surface) m_surface->SetScale(scale);
 
 		Assert( AUI_NEWOK(m_surface,errcode) );
 		if ( !AUI_NEWOK(m_surface,errcode) ) return errcode;
@@ -666,9 +673,10 @@ void aui_Window::SetStencilFromImage(const MBCHAR *imageFileName)
 
 	aui_Surface tempSurface(
 		&errcode,
-		m_surface->Width(),
-		m_surface->Height(),
+		m_surface->RealWidth(),
+		m_surface->RealHeight(),
 		16 );
+	tempSurface.SetScale(m_surface->Scale());
 
 	RECT imageRect = {
 		0, 0,

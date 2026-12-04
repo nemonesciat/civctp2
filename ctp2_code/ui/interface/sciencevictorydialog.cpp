@@ -445,7 +445,7 @@ AUI_ERRCODE ScienceVictoryDialog::StatusBarActionCallback(ctp2_Static *control,
 		static_cast<double>(colorRect.right - colorRect.left) *
 		percentComplete);
 
-	return(g_c3ui->TheBlitter()->ColorBlt16(surface, &colorRect,
+	return(g_c3ui->TheBlitter()->PixelColorBlt(surface, &colorRect,
 		g_colorSet->GetColor(COLOR_GREEN), 0));
 }
 

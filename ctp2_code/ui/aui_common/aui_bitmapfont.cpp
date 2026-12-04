@@ -142,7 +142,7 @@ AUI_ERRCODE aui_BitmapFont::InitCommon( const MBCHAR *descriptor )
 #endif
 
 	memset( m_glyphs, 0, sizeof( m_glyphs ) );
-
+	memset( m_scaledFonts, 0, sizeof( m_scaledFonts ) );
 	m_curOffset = 0;
 	m_maxHeight = 0;
 	m_baseLine = 0;
@@ -291,6 +291,12 @@ AUI_ERRCODE aui_BitmapFont::Load( void )
 
 AUI_ERRCODE aui_BitmapFont::Unload( void )
 {
+	for (size_t i = 0; i < k_MAX_SCALED_FONTS; ++i)
+	{
+		delete m_scaledFonts[i];
+		m_scaledFonts[i] = NULL;
+	}
+
 	for ( size_t i = m_surfaceList->L(); i; i-- )
 		delete m_surfaceList->RemoveHead();
 
@@ -1246,6 +1252,9 @@ AUI_ERRCODE aui_BitmapFont::RenderGlyph(
 	COLORREF color,
 	sint32 underline)
 {
+	if ( destSurf->Scale() > 1 )
+		return RenderScaledGlyph( destSurf, clipRect, penPos, gi, color, underline, destSurf->Scale() );
+
 	RECT srcRect = gi->bbox;
 	RECT destRect = srcRect;
 	OffsetRect(
@@ -1301,6 +1310,94 @@ AUI_ERRCODE aui_BitmapFont::RenderGlyph(
 
 
 
+
+aui_BitmapFont *aui_BitmapFont::ScaledFont( sint32 scale )
+{
+	if ( scale < 2 || scale >= k_MAX_SCALED_FONTS ) return NULL;
+
+	if ( !m_scaledFonts[ scale ] )
+	{
+		MBCHAR descriptor[ k_AUI_BITMAPFONT_MAXDESCLEN + 1 ];
+		AttributesToDescriptor( descriptor, m_ttffile, m_pointSize * scale, m_bold, m_italic );
+
+		AUI_ERRCODE errcode;
+		aui_BitmapFont *font = new aui_BitmapFont( &errcode, descriptor );
+		if ( !AUI_SUCCESS(errcode) || !AUI_SUCCESS(font->Load()) )
+		{
+			delete font;
+			return NULL;
+		}
+		m_scaledFonts[ scale ] = font;
+	}
+
+	return m_scaledFonts[ scale ];
+}
+
+// Draws a glyph on a surface with a UI scale: the layout (pen position,
+// advance, underline) stays that of this font in logical pixels, while the
+// glyph itself comes from the font at scale x the point size, so text is
+// drawn natively at the real resolution.
+AUI_ERRCODE aui_BitmapFont::RenderScaledGlyph(
+	aui_Surface *destSurf,
+	RECT *clipRect,
+	POINT *penPos,
+	GlyphInfo *gi,
+	COLORREF color,
+	sint32 underline,
+	sint32 scale )
+{
+	if ( underline )
+	{
+		RECT underlineRect;
+		underlineRect.left   = penPos->x;
+		underlineRect.right  = underlineRect.left + gi->advance;
+		underlineRect.top    = penPos->y + underline;
+		underlineRect.bottom = underlineRect.top + underline;
+
+		if ( Rectangle_Clip( &underlineRect, clipRect ) )
+		{
+			g_ui->TheBlitter()->ColorBlt( destSurf, &underlineRect, color, 0 );
+		}
+	}
+
+	ptrdiff_t const index = gi - m_glyphs;
+	aui_BitmapFont *big   = ScaledFont( scale );
+	GlyphInfo *bgi        = ( big && index >= 0 && index < 256 )
+	                        ? big->GetGlyphInfo( (MBCHAR)index ) : NULL;
+	if ( !bgi || !bgi->surface ) return AUI_ERRCODE_OK;
+
+	RECT srcRect  = bgi->bbox;
+	RECT destRect = srcRect;
+	OffsetRect(
+		&destRect,
+		penPos->x * scale + bgi->bearingX - destRect.left,
+		penPos->y * scale + bgi->bearingY - destRect.top );
+
+	RECT realClip = *clipRect;
+	destSurf->ToReal( &realClip );
+
+	sint32  leftClip    = std::min<sint32>(0, destRect.left - realClip.left);
+	sint32  topClip     = std::min<sint32>(0, destRect.top - realClip.top);
+	sint32  rightClip   = std::max<sint32>(0, destRect.right - realClip.right);
+	sint32  bottomClip  = std::max<sint32>(0, destRect.bottom - realClip.bottom);
+
+	destRect.left   -= leftClip;
+	destRect.top    -= topClip;
+	destRect.right  -= rightClip;
+	destRect.bottom -= bottomClip;
+
+	if ( destRect.left >= destRect.right || destRect.top >= destRect.bottom )
+		return AUI_ERRCODE_OK;
+
+	srcRect.left   -= leftClip;
+	srcRect.top    -= topClip;
+	srcRect.right  -= rightClip;
+	srcRect.bottom -= bottomClip;
+
+	if ( 16 != destSurf->BitsPerPixel() ) return AUI_ERRCODE_INVALIDPARAM;
+
+	return RenderGlyph16( destSurf, &destRect, bgi->surface, &srcRect, color );
+}
 
 AUI_ERRCODE aui_BitmapFont::RenderGlyph16(
 	aui_Surface *destSurf,

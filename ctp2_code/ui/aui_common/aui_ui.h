@@ -204,10 +204,10 @@ public:
 	};
 
 	// Sizes of the screen surfaces in interface (logical) pixels.
-	sint32 PrimaryHeight()  { return m_primary->Height() / m_primary->Scale(); };
-	sint32 PrimaryWidth()   { return m_primary->Width() / m_primary->Scale(); };
-	sint32 SecondaryHeight(){ return m_secondary->Height() / m_secondary->Scale(); };
-	sint32 SecondaryWidth() { return m_secondary->Width() / m_secondary->Scale(); };
+	sint32 PrimaryHeight()  { return m_primary->Height(); };
+	sint32 PrimaryWidth()   { return m_primary->Width(); };
+	sint32 SecondaryHeight(){ return m_secondary->Height(); };
+	sint32 SecondaryWidth() { return m_secondary->Width(); };
 	bool HasPrimary()       { return m_primary   != NULL; };
 	bool HasSecondary()     { return m_secondary != NULL; };
 

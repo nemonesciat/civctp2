@@ -41,6 +41,7 @@
 #include "GoodActor.h"
 #include "ResourceRecord.h"
 #include "profileDB.h"
+#include "scaleddraw.h"   // UI scale
 
 extern sint32 g_isFastCpu; // Actually permernently set to 1
 
@@ -144,6 +145,11 @@ bool TileControl::DrawTile(aui_Surface * surface, sint32 x, sint32 y)
 
 	sint16    riverPiece = tileInfo->GetRiverPiece();
 	Pixel16 * river = (riverPiece != -1) ? g_tiledMap->GetTileSet()->GetRiverData(riverPiece) : NULL;
+
+	// UI scale: the map drawing code draws at 1x (see scaleddraw.h). The area
+	// is generous: a tile with headroom, its improvements and a goods icon.
+	RECT tileArea = { x - 16, y - 64, x + 112, y + 112 };
+	ScaledDraw scaledDraw(surface, tileArea);
 
 	g_tiledMap->LockThisSurface(surface);
 

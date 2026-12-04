@@ -219,6 +219,14 @@ public:
 		aui_DirtyList *srcDirtyList,
 		uint32 flags );
 
+	// ColorBlt16 with a logical rectangle: fills with a 16-bit pixel colour
+	// (rather than ColorBlt's COLORREF) on surfaces of any scale.
+	AUI_ERRCODE PixelColorBlt(
+		aui_Surface *destSurf,
+		RECT *destRect,
+		uint32 color,
+		uint32 flags );
+
 	// Blt between surfaces of different scales (see aui_Surface::Scale);
 	// coordinates in logical pixels.
 	AUI_ERRCODE ScaledBlt16(

@@ -654,7 +654,7 @@ AUI_ERRCODE DiplomacyDetails::DrawPlayerColor(ctp2_Static *control,
 	drawRect.bottom -= 2;
 	drawRect.left += 2;
 
-	return g_c3ui->TheBlitter()->ColorBlt16(surface, &drawRect, g_colorSet->GetPlayerColor(player), 0);
+	return g_c3ui->TheBlitter()->PixelColorBlt(surface, &drawRect, g_colorSet->GetPlayerColor(player), 0);
 }
 
 AUI_ERRCODE DiplomacyDetails::DrawPlayerFlag(ctp2_Static *control,
@@ -670,14 +670,14 @@ AUI_ERRCODE DiplomacyDetails::DrawPlayerFlag(ctp2_Static *control,
 	rect.top += 2;
 	rect.right -= 2;
 	rect.bottom -= 2;
-	g_c3ui->TheBlitter()->ColorBlt16(surface, &rect, 0, 0);
+	g_c3ui->TheBlitter()->PixelColorBlt(surface, &rect, 0, 0);
 
 	rect.left += 2;
 	rect.top += 8;
 	rect.right -= 2;
 	rect.bottom -= 8;
 
-	return g_c3ui->TheBlitter()->ColorBlt16(surface, &rect, g_colorSet->GetPlayerColor(player), 0);
+	return g_c3ui->TheBlitter()->PixelColorBlt(surface, &rect, g_colorSet->GetPlayerColor(player), 0);
 }
 
 void DiplomacyDetails::SelectItem(aui_Control *control, uint32 action, uint32 data, Cookie cookie)

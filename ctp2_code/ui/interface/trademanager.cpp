@@ -1065,14 +1065,14 @@ AUI_ERRCODE TradeManager::DrawNationColumn(ctp2_Static *control,
 	rect.top += 2;
 	rect.right -= 2;
 	rect.bottom -= 2;
-	g_c3ui->TheBlitter()->ColorBlt16(surface, &rect, 0, 0);
+	g_c3ui->TheBlitter()->PixelColorBlt(surface, &rect, 0, 0);
 
 	rect.left += 8;
 	rect.top += 2;
 	rect.right -= 8;
 	rect.bottom -= 2;
 
-	return g_c3ui->TheBlitter()->ColorBlt16(surface, &rect, g_colorSet->GetPlayerColor(player), 0);
+	return g_c3ui->TheBlitter()->PixelColorBlt(surface, &rect, g_colorSet->GetPlayerColor(player), 0);
 }
 
 AUI_ERRCODE TradeManager::DrawPiracyColumn(ctp2_Static *control,
@@ -1093,7 +1093,7 @@ AUI_ERRCODE TradeManager::DrawPiracyColumn(ctp2_Static *control,
 	if(route->IsBeingPirated()) {
 		color = g_colorSet->GetPlayerColor(route->GetPiratingArmy().GetOwner());
 	}
-	return g_c3ui->TheBlitter()->ColorBlt16(surface, &rect, color, 0);
+	return g_c3ui->TheBlitter()->PixelColorBlt(surface, &rect, color, 0);
 }
 
 void TradeManager::ListSelect(aui_Control *control, uint32 action, uint32 data, Cookie cookie)
