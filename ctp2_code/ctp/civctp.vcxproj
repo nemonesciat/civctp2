@@ -1220,18 +1220,19 @@
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>c3.h</PrecompiledHeaderFile>
       <SuppressStartupBanner>true</SuppressStartupBanner>
-      <DebugInformationFormat>
-      </DebugInformationFormat>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
     </ClCompile>
     <ResourceCompile>
       <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <Culture>0x0409</Culture>
     </ResourceCompile>
     <Link>
-      <AdditionalDependencies>..\libs\anet\anet\$(Platform)\Release\anet2.lib;..\libs\tiff-4.7.0\$(Platform)\Release\tiff.lib;..\libs\freetype-1.3.1\lib\arch\win32\$(Platform)\Release\freetype.lib;..\libs\zlib-1.3.1\contrib\vstudio\vc\$(Platform)\Release\zlibwapi.lib;..\msvc\lib\$(Platform)\libavcodec.lib;..\msvc\lib\$(Platform)\libavdevice.lib;..\msvc\lib\$(Platform)\libavfilter.lib;..\msvc\lib\$(Platform)\libavformat.lib;..\msvc\lib\$(Platform)\libavutil.lib;..\msvc\lib\$(Platform)\libswresample.lib;..\msvc\lib\$(Platform)\libswscale.lib;..\libs\SDL2-2.30.12\lib\$(Platform)\SDL2.lib;..\libs\SDL2-2.30.12\lib\$(Platform)\SDL2main.lib;..\libs\SDL2_mixer-2.8.1\lib\$(Platform)\SDL2_mixer.lib;..\libs\SDL2_image-2.8.8\lib\$(Platform)\SDL2_image.lib;wsock32.lib;imagehlp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>..\libs\anet\anet\$(Platform)\Release\anet2.lib;..\libs\tiff-4.7.0\$(Platform)\Release\tiff.lib;..\libs\freetype-1.3.1\lib\arch\win32\$(Platform)\Release\freetype.lib;..\libs\zlib-1.3.1\contrib\vstudio\vc\$(Platform)\Release\zlibwapi.lib;..\msvc\lib\$(Platform)\libavcodec.lib;..\msvc\lib\$(Platform)\libavdevice.lib;..\msvc\lib\$(Platform)\libavfilter.lib;..\msvc\lib\$(Platform)\libavformat.lib;..\msvc\lib\$(Platform)\libavutil.lib;..\msvc\lib\$(Platform)\libswresample.lib;..\msvc\lib\$(Platform)\libswscale.lib;..\libs\SDL2-2.30.12\lib\$(Platform)\SDL2.lib;..\libs\SDL2-2.30.12\lib\$(Platform)\SDL2main.lib;..\libs\SDL2_mixer-2.8.1\lib\$(Platform)\SDL2_mixer.lib;..\libs\SDL2_image-2.8.8\lib\$(Platform)\SDL2_image.lib;wsock32.lib;imagehlp.lib;dbghelp.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <SuppressStartupBanner>true</SuppressStartupBanner>
       <IgnoreSpecificDefaultLibraries>libcd.lib;libc.lib;libcmtd.lib;libcmt.lib;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
-      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <OptimizeReferences>true</OptimizeReferences>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <AssemblyDebug>
       </AssemblyDebug>
       <GenerateMapFile>true</GenerateMapFile>
