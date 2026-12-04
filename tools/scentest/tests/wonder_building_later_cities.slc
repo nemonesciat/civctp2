@@ -1,0 +1,57 @@
+// civctp2 #211: "Wonders that create a building in all cities only do this
+// for existing cities". The wonders with ActualBuildingEverywhere in
+// Wonder.txt (Internet, Hagia Sophia, National Shield, Central Matter
+// Decompiler) build their building in the cities their owner has when the
+// wonder is completed (Player::AddWonder); cities founded or conquered later
+// do not get it. The issue accepts this and asks for precise Great Library
+// texts; this test records the behaviour the texts describe.
+//
+// Setup: player 1 completes the Internet in its city A. One round later it
+// founds city B and conquers city C of player 2 (CaptureCity event; player
+// 2 keeps another city).
+
+int_t P;
+int_t E;
+city_t CITY_A;
+city_t CITY_B;
+city_t CITY_C;
+city_t OTHER;
+location_t LOC;
+
+void_f TestSetup()
+{
+	unit_t u;
+
+	P = 1;
+	E = 2;
+	GetUnitByIndex(P, 0, u);
+	LOC = u.location;
+	TestCheck(CreateCity(P, LOC, 0, CITY_A), "setup: city A for player %d", P);
+	AddGold(P, 100000);
+	Event:CreateWonder(CITY_A, WonderDB(WONDER_INTERNET));
+}
+
+void_f TestTurn(int_t round)
+{
+	if (round == 1) {
+		TestCheck(PlayerHasWonder(P, WonderDB(WONDER_INTERNET)), "setup: player %d owns the Internet", P);
+		TestCheck(CityHasBuilding(CITY_A, "IMPROVE_COMPUTER_CENTER"),
+		          "city A (there when the Internet was completed) has a Computer Center");
+		TestCheck(CreateCity(P, LOC, 6, CITY_B), "setup: city B founded after the Internet");
+		// Player 2 keeps another city, so that it does not die with city C
+		player[0] = E;
+		if (player[0].cities == 0) {
+			CreateCity(E, LOC, 14, OTHER);
+		}
+		TestCheck(CreateCity(E, LOC, 10, CITY_C), "setup: city C of player %d", E);
+		Event:CaptureCity(CITY_C, P, 0);
+	}
+	if (round == 2) {
+		TestCheck(CITY_C.owner == P, "setup: player %d conquered city C (owner %d)", P, CITY_C.owner);
+		TestCheck(!CityHasBuilding(CITY_B, "IMPROVE_COMPUTER_CENTER"),
+		          "a city founded after the Internet gets no Computer Center (as the Great Library says)");
+		TestCheck(!CityHasBuilding(CITY_C, "IMPROVE_COMPUTER_CENTER"),
+		          "a city conquered after the Internet gets no Computer Center (as the Great Library says)");
+		TestFinish();
+	}
+}
