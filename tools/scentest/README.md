@@ -105,6 +105,7 @@ Test functions:
 | `TestFinish()` | the test is done: the game ends with the result |
 | `TestCityHappiness(city, shown)` | the city's happiness in hundredths: `shown` 0 the game's value, 1 what the city window shows |
 | `TestCityHappinessReason(city, "HAPPY_REASON_...", mode)` | one entry of the city's happiness list, by its string id (see `HappyTracker::RefreshStringIds`): mode 0 the game's value, 1 the value the city window shows (0 if not listed), in hundredths; 2: 1 if listed |
+| `TestAchievement(which, reload)` | 1 if achievement `which` (0 first water city, 1 first space city) was reached; `reload` 1: first replace the achievements by those a loaded game gets |
 
 The result file has one line per log, check and error, with the round:
 

@@ -651,5 +651,6 @@ SLICFUNC(SFR_INT, TestCheck)
 SLICFUNC(SFR_VOID, TestFinish)
 SLICFUNC(SFR_INT, TestCityHappiness)
 SLICFUNC(SFR_INT, TestCityHappinessReason)
+SLICFUNC(SFR_INT, TestAchievement)
 
 #endif // __SLICFUNC_H__

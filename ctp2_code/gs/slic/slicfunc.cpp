@@ -121,6 +121,7 @@
 
 #include "Happy.h"
 #include "HappyTracker.h"
+#include "AchievementTracker.h"
 #include "SoundRecord.h"
 #include "soundmanager.h"
 #include "TerrainRecord.h"
@@ -8052,5 +8053,35 @@ SFN_ERROR Slic_TestCityHappinessReason::Call(SlicArgList *args)
 		m_result.m_int = listed ? 1 : 0;
 		break;
 	}
+	return SFN_ERROR_OK;
+}
+
+// TestAchievement(which, reload): 1 if the achievement (ACHIEVE_UNDERSEA_CITY
+// 0, ACHIEVE_SPACE_CITY 1) has been reached, else 0. reload 1: first replace
+// the achievements by those of a loaded game, created as gameinit_Initialize
+// does for a saved game (they are not saved since save version 55).
+SFN_ERROR Slic_TestAchievement::Call(SlicArgList *args)
+{
+	if (args->Count() != 2)
+		return SFN_ERROR_NUM_ARGS;
+
+	sint32 which;
+	if (!args->GetInt(0, which))
+		return SFN_ERROR_TYPE_ARGS;
+
+	sint32 reload;
+	if (!args->GetInt(1, reload))
+		return SFN_ERROR_TYPE_ARGS;
+
+	if (which < 0 || which > ACHIEVE_SPACE_CITY)
+		return SFN_ERROR_OUT_OF_RANGE;
+
+	if (reload)
+	{
+		delete g_theAchievementTracker;
+		g_theAchievementTracker = new AchievementTracker();
+	}
+
+	m_result.m_int = g_theAchievementTracker->HasAchieved(which) ? 1 : 0;
 	return SFN_ERROR_OK;
 }
