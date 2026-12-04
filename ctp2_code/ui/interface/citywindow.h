@@ -157,6 +157,7 @@ private:
 	void UpdateBuildTabButtons();
 	void UpdateCostsGives();
 	void UpdateResourceMap();
+	void UpdateWorkedTilesTips();
 	void UpdateAdviceText();
 	void UpdateUnitButtons();
 	void UpdateActivateButtons();
