@@ -18,7 +18,7 @@
 //
 //     ScaledDraw scaledDraw(surf, areaTheCodeDrawsIn);
 //
-// surf then points at the stand-in, which is locked, until the end of the
+// surf then points at the stand-in (locked only if asked, see below) until the end of the
 // scope. With a scale of 1 nothing happens.
 //
 //----------------------------------------------------------------------------
@@ -40,7 +40,11 @@ class ScaledDraw
 public:
 	// surf: replaced by the stand-in while this object lives.
 	// footprint: logical area the primitive draws in; generous is fine.
-	ScaledDraw(aui_Surface *& surf, RECT footprint)
+	// lockStandIn: lock the stand-in for its whole life, for code that expects
+	// its caller to have locked the surface (the primitives_Clipped* functions).
+	// Leave it false for code that locks the surface itself: a second lock of
+	// a plain aui_Surface waits forever.
+	ScaledDraw(aui_Surface *& surf, RECT footprint, bool lockStandIn = false)
 	:	m_real(NULL), m_standIn(NULL), m_standInBuffer(NULL)
 	{
 		if (!surf || surf->Scale() <= 1 || surf->BytesPerPixel() != 2) return;
@@ -78,8 +82,10 @@ public:
 			m_real    = NULL;
 			return;
 		}
-		// Kept locked, like a surface a caller locked before drawing.
-		m_standIn->Lock(NULL, &m_standInBuffer, 0);
+		if (lockStandIn)
+		{
+			m_standIn->Lock(NULL, &m_standInBuffer, 0);
+		}
 		surf = m_standIn;
 	}
 

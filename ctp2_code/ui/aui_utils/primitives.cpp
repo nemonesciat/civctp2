@@ -2931,7 +2931,7 @@ static void Unscaled_BaseClippedDrawLine16(aui_Surface & surf, sint32 x1, sint32
 void primitives_BaseClippedDrawLine16(aui_Surface & surf, sint32 x1, sint32 y1, sint32 x2, sint32 y2, Pixel16 color, LINE_FLAGS lineFlags, uint32 fullPattern, uint32 patternLength)
 {
 	aui_Surface * target = &surf;
-	ScaledDraw scaledDraw(target, LineBox(x1, y1, x2, y2));
+	ScaledDraw scaledDraw(target, LineBox(x1, y1, x2, y2), true);
 	Unscaled_BaseClippedDrawLine16(*target, x1, y1, x2, y2, color, lineFlags, fullPattern, patternLength);
 }
 
@@ -2954,7 +2954,7 @@ static void Unscaled_ClippedPaintRect16(aui_Surface & surf, const RECT & rect, P
 void primitives_ClippedPaintRect16(aui_Surface & surf, const RECT & rect, Pixel16 color, uint8 alpha)
 {
 	aui_Surface * target = &surf;
-	ScaledDraw scaledDraw(target, Inflated(rect, 2));
+	ScaledDraw scaledDraw(target, Inflated(rect, 2), true);
 	Unscaled_ClippedPaintRect16(*target, rect, color, alpha);
 }
 
@@ -2994,7 +2994,7 @@ static void Unscaled_ClippedFrameRect16(aui_Surface & surf, const RECT & rect, P
 void primitives_ClippedFrameRect16(aui_Surface & surf, const RECT & rect, Pixel16 color, uint8 alpha)
 {
 	aui_Surface * target = &surf;
-	ScaledDraw scaledDraw(target, Inflated(rect, 2));
+	ScaledDraw scaledDraw(target, Inflated(rect, 2), true);
 	Unscaled_ClippedFrameRect16(*target, rect, color, alpha);
 }
 
@@ -3020,7 +3020,7 @@ static void Unscaled_ClippedShadowRect16(aui_Surface & surf, const RECT & rect)
 void primitives_ClippedShadowRect16(aui_Surface & surf, const RECT & rect)
 {
 	aui_Surface * target = &surf;
-	ScaledDraw scaledDraw(target, Inflated(rect, 2));
+	ScaledDraw scaledDraw(target, Inflated(rect, 2), true);
 	Unscaled_ClippedShadowRect16(*target, rect);
 }
 
@@ -3164,7 +3164,7 @@ static void Unscaled_ClippedTriangle16(aui_Surface & surf, const RECT & rect, TR
 void primitives_ClippedTriangle16(aui_Surface & surf, const RECT & rect, TRIANGLE_ID triangleId, Pixel16 color, uint8 alpha, bool antiAliased)
 {
 	aui_Surface * target = &surf;
-	ScaledDraw scaledDraw(target, Inflated(rect, 2));
+	ScaledDraw scaledDraw(target, Inflated(rect, 2), true);
 	Unscaled_ClippedTriangle16(*target, rect, triangleId, color, alpha, antiAliased);
 }
 
