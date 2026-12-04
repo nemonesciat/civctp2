@@ -233,7 +233,9 @@ TiledMap::TiledMap(MapPoint &size)
 	m_chatRect              (RECT_INVISIBLE),
 	m_postTexts             (),
 	m_recordPostTexts       (false),
-	m_lastLabelRects        ()
+	m_lastLabelRects        (),
+	m_boxSelecting          (false),
+	m_boxStart              ()
 {
     std::fill(m_fortifyString, m_fortifyString + 4, 0);
     std::copy(s_zoomTilePixelWidth, s_zoomTilePixelWidth + k_MAX_ZOOM_LEVELS,
@@ -2842,6 +2844,63 @@ void TiledMap::PaintArmyActors(MapPoint &pos)
 BOOL g_show_ai_dbg = 0;
 #endif
 
+namespace
+{
+	// The number of other armies of the army's owner on its tile, for the
+	// army name label: only the top army of a stack is drawn.
+	sint32 CountOtherArmiesOnTile(const Army & army)
+	{
+		if (!army.IsValid()) return 0;
+
+		MapPoint pos;
+		army.GetPos(pos);
+		Cell * cell = g_theWorld->GetCell(pos);
+		CellUnitList * units = cell ? cell->UnitArmy() : NULL;
+		if (!units) return 0;
+
+		PLAYER_INDEX const owner = army.GetOwner();
+		uint32  armyIds[k_MAX_ARMY_SIZE * 2];
+		sint32  numArmies = 0;
+		for (sint32 i = 0; i < units->Num(); ++i)
+		{
+			Unit u = units->Access(i);
+			if (!u.IsValid() || u.GetOwner() != owner) continue;
+
+			uint32 const id = u.GetArmy().m_id;
+			if (id == 0 || id == army.m_id) continue;
+
+			bool known = false;
+			for (sint32 j = 0; j < numArmies && !known; ++j)
+			{
+				known = (armyIds[j] == id);
+			}
+			if (!known && numArmies < k_MAX_ARMY_SIZE * 2)
+			{
+				armyIds[numArmies++] = id;
+			}
+		}
+		return numArmies;
+	}
+
+	// A localised format is used only when it holds exactly one %d (and
+	// perhaps %%), so a mistranslated string cannot break the formatting.
+	bool IsSingleIntFormat(MBCHAR const * format)
+	{
+		if (!format) return false;
+
+		sint32 count = 0;
+		for (MBCHAR const * c = format; *c; ++c)
+		{
+			if (*c != '%') continue;
+			++c;
+			if (*c == '%') continue;
+			if (*c != 'd') return false;
+			++count;
+		}
+		return count == 1;
+	}
+}
+
 void TiledMap::PaintUnitActor(UnitActor *actor, bool fog)
 {
 	Assert(actor != NULL);
@@ -2902,6 +2961,23 @@ void TiledMap::PaintUnitActor(UnitActor *actor, bool fog)
 				Army		a = u.GetArmy();
 
 				const MBCHAR		*s = a.GetData()->GetName();
+
+				// Only the top army of a stack is drawn: say how many more
+				// of the owner's armies share its tile, "Army #5 (+1)".
+				MBCHAR		stackName[256];
+				sint32 const others = CountOtherArmiesOnTile(a);
+				if (s && others > 0)
+				{
+					MBCHAR const * suffix = g_theStringDB->GetNameStr("ARMY_NAME_STACK_SUFFIX");
+					if (!IsSingleIntFormat(suffix))
+					{
+						suffix = " (+%d)";
+					}
+					MBCHAR         count[64];
+					snprintf(count, sizeof(count), suffix, others);
+					snprintf(stackName, sizeof(stackName), "%s%s", s, count);
+					s = stackName;
+				}
 
 				sint32		tx = (sint32)(actor->GetX()+GetZoomTilePixelWidth()/2),
 							ty = (sint32)(actor->GetY()+GetZoomTileHeadroom());
@@ -5371,6 +5447,157 @@ bool TiledMap::GetMouseTilePos(MapPoint &pt) const
 {
 	POINT   pos;
 	return GetMousePos(pos) && MousePointToTilePos(pos, pt);
+}
+
+// A box this small (logical pixels each way) is a Shift click.
+static const sint32 k_BOX_SELECT_CLICK_SIZE = 4;
+
+bool TiledMap::CanBoxSelect() const
+{
+	if (!g_selected_item || !g_theWorld) return false;
+	if (g_isCheatModeOn || ScenarioEditor::HandleClicks()) return false;
+	if (g_tileImprovementMode || g_isTransportOn || g_tradeSelectedState) return false;
+
+	return g_selected_item->CanBoxSelect();
+}
+
+void TiledMap::BeginBoxSelect(POINT logicalPoint)
+{
+	m_boxSelecting = true;
+	m_boxStart     = logicalPoint;
+}
+
+void TiledMap::CancelBoxSelect()
+{
+	m_boxSelecting = false;
+}
+
+void TiledMap::EndBoxSelectAtMouse()
+{
+	if (!m_boxSelecting) return;
+
+	if (g_c3ui && g_c3ui->TheMouse() && g_background)
+	{
+		POINT point;
+		point.x = g_c3ui->TheMouse()->X() - g_background->X();
+		point.y = g_c3ui->TheMouse()->Y() - g_background->Y();
+		EndBoxSelect(point);
+	}
+	else
+	{
+		CancelBoxSelect();
+	}
+}
+
+void TiledMap::EndBoxSelect(POINT logicalPoint)
+{
+	if (!m_boxSelecting) return;
+	m_boxSelecting = false;
+
+	if (!CanBoxSelect()) return;
+
+	PLAYER_INDEX const player = g_selected_item->GetVisiblePlayer();
+	Player * const     owner  = g_player[player];
+	if (!owner || !owner->m_all_armies) return;
+
+	DynamicArray<Army> found;
+
+	bool const isClick =
+	       std::abs(logicalPoint.x - m_boxStart.x) <= k_BOX_SELECT_CLICK_SIZE
+	    && std::abs(logicalPoint.y - m_boxStart.y) <= k_BOX_SELECT_CLICK_SIZE;
+
+	if (isClick)
+	{
+		// Every army of the player on the clicked tile.
+		POINT point = { LogicalToMap(logicalPoint.x), LogicalToMap(logicalPoint.y) };
+		MapPoint tile;
+		if (MousePointToTilePos(point, tile))
+		{
+			CellUnitList * units = g_theWorld->GetCell(tile)->UnitArmy();
+			for (sint32 i = 0; units && i < units->Num(); ++i)
+			{
+				Unit u = units->Access(i);
+				if (u.IsValid() && u.GetOwner() == player && u.GetArmy().IsValid()
+				&& !found.IsPresent(u.GetArmy()))
+				{
+					found.Insert(u.GetArmy());
+				}
+			}
+		}
+	}
+	else
+	{
+		// The box in map pixels, the frame tile positions are in (see
+		// MousePointToTilePos and maputils_MapXY2PixelXY).
+		RECT box;
+		box.left   = LogicalToMap(std::min(m_boxStart.x, logicalPoint.x));
+		box.right  = LogicalToMap(std::max(m_boxStart.x, logicalPoint.x));
+		box.top    = LogicalToMap(std::min(m_boxStart.y, logicalPoint.y));
+		box.bottom = LogicalToMap(std::max(m_boxStart.y, logicalPoint.y));
+
+		sint32 const halfWidth  = GetZoomTilePixelWidth() / 2;
+		sint32 const halfHeight = GetZoomTilePixelHeight() / 2;
+		sint32 const headroom   = GetZoomTileHeadroom();
+
+		for (sint32 i = 0; i < owner->m_all_armies->Num(); ++i)
+		{
+			Army army = owner->m_all_armies->Access(i);
+			if (!army.IsValid() || army.Num() < 1) continue;
+			if (army.HasLeftMap()) continue;
+			if (army[0].IsBeingTransported()) continue;
+
+			MapPoint pos;
+			army.GetPos(pos);
+			if (!TileIsVisible(pos.x, pos.y)) continue;
+
+			sint32 x, y;
+			maputils_MapXY2PixelXY(pos.x, pos.y, &x, &y);
+			sint32 const centreX = x + halfWidth;
+			sint32 const centreY = y + headroom + halfHeight;
+
+			if (centreX >= box.left && centreX <= box.right
+			&&  centreY >= box.top  && centreY <= box.bottom
+			){
+				found.Insert(army);
+			}
+		}
+	}
+
+	g_selected_item->SelectArmies(found);
+}
+
+void TiledMap::DrawSelectionBox(aui_Surface *surface)
+{
+	if (!m_boxSelecting || !surface) return;
+
+	if (!g_c3ui || !g_c3ui->TheMouse() || !g_background) return;
+
+	sint32 const mouseX = g_c3ui->TheMouse()->X() - g_background->X();
+	sint32 const mouseY = g_c3ui->TheMouse()->Y() - g_background->Y();
+
+	// In map pixels, inside the surface.
+	sint32 left   = LogicalToMap(std::min<sint32>(m_boxStart.x, mouseX));
+	sint32 right  = LogicalToMap(std::max<sint32>(m_boxStart.x, mouseX));
+	sint32 top    = LogicalToMap(std::min<sint32>(m_boxStart.y, mouseY));
+	sint32 bottom = LogicalToMap(std::max<sint32>(m_boxStart.y, mouseY));
+
+	left   = std::max<sint32>(left, 0);
+	top    = std::max<sint32>(top, 0);
+	right  = std::min<sint32>(right,  surface->Width()  - 1);
+	bottom = std::min<sint32>(bottom, surface->Height() - 1);
+	if (right <= left || bottom <= top) return;
+
+	Pixel16 const color = g_colorSet->GetColor(COLOR_WHITE);
+	primitives_ClippedLine16(*surface, left,  top,    right, top,    color);
+	primitives_ClippedLine16(*surface, left,  bottom, right, bottom, color);
+	primitives_ClippedLine16(*surface, left,  top,    left,  bottom, color);
+	primitives_ClippedLine16(*surface, right, top,    right, bottom, color);
+
+	// Only the edges are dirty: the next frame restores them from the map.
+	AddDirtyToMix(left,  top,    right - left + 1, 1);
+	AddDirtyToMix(left,  bottom, right - left + 1, 1);
+	AddDirtyToMix(left,  top,    1, bottom - top + 1);
+	AddDirtyToMix(right, top,    1, bottom - top + 1);
 }
 
 TileInfo *TiledMap::GetTileInfo(const MapPoint &pos)

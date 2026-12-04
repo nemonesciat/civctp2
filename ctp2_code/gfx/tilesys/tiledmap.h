@@ -465,6 +465,20 @@ public:
 	bool		GetMousePos(POINT &pos) const;
 	bool		GetMouseTilePos(MapPoint &pt) const;
 
+	// Box selection of armies: Shift + left drag on the map (Background).
+	// The points are the mouse in logical pixels relative to the background
+	// window, as in Click. The box is drawn into the mix while dragging
+	// (DrawSelectionBox); at the end the visible player's armies whose tile
+	// centre lies in it go to SelectedItem::SelectArmies. A box no larger
+	// than a few pixels (a Shift click) takes the armies on that tile.
+	bool		CanBoxSelect() const;
+	void		BeginBoxSelect(POINT logicalPoint);
+	void		EndBoxSelect(POINT logicalPoint);
+	void		EndBoxSelectAtMouse();
+	void		CancelBoxSelect();
+	bool		IsBoxSelecting() const { return m_boxSelecting; }
+	void		DrawSelectionBox(aui_Surface *surface);
+
 	void		DrawTransitionTile(aui_Surface *surface, const MapPoint &pos, sint32 x, sint32 y);
 	void		DrawTransitionTileScaled(aui_Surface *surface, const MapPoint &pos, sint32 x, sint32 y, sint32 destWidth, sint32 destHeight);
 
@@ -741,6 +755,11 @@ protected:
 	std::vector<PostText> m_postTexts;        // DrawSomeText of the last frame
 	bool                  m_recordPostTexts;  // collecting them (RepaintSprites)
 	std::vector<RECT>     m_lastLabelRects;   // drawn on the window, map pixels
+
+	// Box selection in progress (BeginBoxSelect): its start in logical
+	// pixels relative to the background window.
+	bool                  m_boxSelecting;
+	POINT                 m_boxStart;
 
 private:
 	void DrawUnfinishedPath(aui_Surface & surface, const Army & army);
