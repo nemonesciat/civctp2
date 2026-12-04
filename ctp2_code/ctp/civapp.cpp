@@ -2364,10 +2364,16 @@ sint32 CivApp::ProcessUI(const uint32 target_milliseconds, uint32 &used_millisec
 					ProcessNet(target_milliseconds, used_milliseconds);
 				} while (ui_CheckForScroll());
 
-				g_tiledMap->RetargetTileSurface(NULL);
-				g_tiledMap->Refresh();
-				g_tiledMap->InvalidateMap();
-				g_tiledMap->ValidateMix();
+				// The map surface only needs redrawing after whole tile
+				// steps (ScrollMap draws into the mix); a smooth scroll
+				// within a tile just moved the background window.
+				if (g_tiledMap->TakeMapScrolled())
+				{
+					g_tiledMap->RetargetTileSurface(NULL);
+					g_tiledMap->Refresh();
+					g_tiledMap->InvalidateMap();
+					g_tiledMap->ValidateMix();
+				}
 			}
 			else
 			{

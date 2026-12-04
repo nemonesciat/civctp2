@@ -179,6 +179,24 @@ twice as large (and blocky) on the enlarged levels and half as large on the full
 detail levels at UIScale 2; the mouse resolves to map pixels (2 logical pixels when
 D is 2 at UIScale 1).
 
+**Smooth scrolling** (`TiledMap::PanView`). The map still scrolls by whole tile
+columns and half rows (`ScrollMap`), but what is less than a step is kept as a pan
+offset in logical pixels (`m_panX/Y`, 0 to under a column / half row, so whole numbers
+at every D and UIScale) and shown by moving the background window that much further
+left and up (`PlaceBackground`); when the offset passes a column or half row,
+`ScrollMap` takes one step and the window moves back by the same amount, so the
+image never jumps. The window and map surfaces have extra room for this
+(`k_MAP_PAN_MARGIN_*`, right and below), the view rectangle one more column and half
+row, and `g_backgroundViewport` covers the window wherever it is. Because the mouse
+is converted relative to the window (`GetMousePos`, `Click`, `Drop`), hovering and
+clicking stay right with an offset pending, and the offset simply stays when
+scrolling stops; zooming and centring the map (`RadarMap::CenterMap`) reset it.
+Windows placed next to a tile subtract it (`GetPanX/Y`). The middle-button drag
+moves the view pixel for pixel; arrow keys and screen edges move at 20 columns (or
+half rows) a second, as the old steps did, ramping up from 30 % over 0.4 s. Moving
+within a tile only moves the window: the full map redraw after scrolling
+(`TakeMapScrolled`) happens only when a whole step was taken.
+
 ### HD art
 
 Activision's art can't be redistributed, so HD art is **generated on each player's

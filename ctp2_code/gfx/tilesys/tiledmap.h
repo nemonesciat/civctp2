@@ -84,6 +84,16 @@ struct  TILEHITMASK;
 // a render zoom level plus a map display factor, see TiledMap::MapToLogical.
 #define k_MAX_VIEW_ZOOM_LEVELS      16
 
+// Room for smooth scrolling (TiledMap::PanView): the background window and
+// the map's surfaces are this much larger than they used to be, to the right
+// and below, so that the window can be moved up to one tile column left and
+// one half row up and still cover the screen. In logical pixels for the
+// window and map pixels for the surfaces (equal at UIScale 1 and display
+// factor 1, where the window's surface is the mix). A column is at most 192
+// logical pixels (96 map pixels at D/S = 2), a half row at most 48.
+#define k_MAP_PAN_MARGIN_WIDTH      192
+#define k_MAP_PAN_MARGIN_HEIGHT     72
+
 extern TiledMap *   g_tiledMap;
 
 //----------------------------------------------------------------------------
@@ -290,6 +300,25 @@ public:
 	void			SetScrolling(bool scroll){ m_isScrolling=scroll;};
 	void			ScrollPixels(sint32 deltaX, sint32 deltaY, aui_Surface *surf);
 	bool			ScrollMap(sint32 deltaX, sint32 deltaY);
+	// Smooth scrolling: moves the view by logical pixels (positive: the
+	// view moves right or down, the map left or up). What is less than a
+	// tile column or half row is shown by moving the background window
+	// (m_panX/Y); each whole column or half row is a ScrollMap step.
+	// Returns whether anything moved.
+	bool			PanView(sint32 deltaX, sint32 deltaY);
+	// Back to no pending offset (zoom, centring). Moves the window only:
+	// the caller redraws the map.
+	void			ResetPan();
+	sint32			GetPanX() const { return m_panX; }
+	sint32			GetPanY() const { return m_panY; }
+	// Whether ScrollMap ran since the last call: the map surface then needs
+	// the Refresh that ends scrolling; a pan within a tile does not.
+	bool			TakeMapScrolled()
+					{
+						bool const scrolled = m_mapScrolled;
+						m_mapScrolled = false;
+						return scrolled;
+					}
 	bool			ScrollMapSmooth(sint32 deltaX, sint32 deltaY);
 	bool			SmoothScrollAligned() const;
 	void			GetSmoothScrollOffsets(sint32 &xoff,sint32 &yoff) const
@@ -562,6 +591,7 @@ protected:
 	sint32   ScreenMapHeight(sint32 displayFactor) const;
 	AUI_ERRCODE AllocateMapSurfaces();
 	void     PlaceBackground();
+	void     ScrollMapSteps(sint32 columns, sint32 rows);
 	COLORREF GetCityNameColorRef(bool fog, bool isRioting, bool drawQueueEmpty);
 	RECT     DrawCityName(aui_Surface & surf, const MBCHAR * const name, const POINT & position, COLORREF colorRef,
 				uint8 alpha);
@@ -640,6 +670,10 @@ protected:
 	double			m_scale;
 	sint32			m_smoothOffsetX,m_smoothOffsetY;
 	sint32			m_smoothLastX,m_smoothLastY;
+	// Pending smooth scroll offset in logical pixels, see PanView:
+	// 0 <= m_panX < one tile column, 0 <= m_panY < one half row.
+	sint32			m_panX, m_panY;
+	bool			m_mapScrolled;
 
 	bool						m_overlayActive;
 	TerrainImprovementRecord	*m_overlayRec;

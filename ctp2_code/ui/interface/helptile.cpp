@@ -350,8 +350,9 @@ void helptile_setPosition(const MapPoint & pos)
 {
 	sint32 x,y;
 	maputils_MapXY2PixelXY(pos.x, pos.y, &x, &y);
-	x = g_tiledMap->MapToLogical(x);
-	y = g_tiledMap->MapToLogical(y);
+	// Less a pending smooth scroll offset, which moves the map left and up.
+	x = g_tiledMap->MapToLogical(x) - g_tiledMap->GetPanX();
+	y = g_tiledMap->MapToLogical(y) - g_tiledMap->GetPanY();
 	g_helpTileWindow->Move(x,y);
 }
 
