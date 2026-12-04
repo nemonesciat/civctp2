@@ -166,6 +166,7 @@
 
 #if !defined(__GNUC__) // TODO: replacement needed (wine doesnt have these headers...)
 #include "directvideo.h"
+#include <dbghelp.h>               // MiniDumpWriteDump, StackWalk64 (crash report)
 #endif
 
 #ifdef LINUX
@@ -1623,6 +1624,139 @@ void main_InitializeLogs(void)
 #endif
 }
 
+#if defined(_MSC_VER) && defined(_M_X64)
+// Last-chance crash report for crashes the __except in WinMain cannot see:
+// other threads, and exceptions raised inside window procedures that Windows
+// calls from USER32 (structured exceptions do not unwind across that call).
+// Writes crash.dmp (a minidump for a debugger) and crash-stack.txt (the call
+// stack of the crashing thread, with function names and lines when ctp2.pdb
+// lies next to the executable) to the current folder, then lets Windows
+// handle the crash as before.
+static LONG WINAPI main_LastChanceCrashReport(EXCEPTION_POINTERS * info)
+{
+	static volatile LONG s_entered = 0;
+	if (InterlockedExchange(&s_entered, 1))
+	{
+		return EXCEPTION_CONTINUE_SEARCH;
+	}
+
+	HANDLE const process = GetCurrentProcess();
+
+	HANDLE dump = CreateFileA("crash.dmp", GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
+	                          FILE_ATTRIBUTE_NORMAL, NULL);
+	if (dump != INVALID_HANDLE_VALUE)
+	{
+		MINIDUMP_EXCEPTION_INFORMATION exceptionInfo;
+		exceptionInfo.ThreadId          = GetCurrentThreadId();
+		exceptionInfo.ExceptionPointers = info;
+		exceptionInfo.ClientPointers    = FALSE;
+		MiniDumpWriteDump(process, GetCurrentProcessId(), dump,
+		                  static_cast<MINIDUMP_TYPE>(MiniDumpWithDataSegs
+		                                           | MiniDumpWithIndirectlyReferencedMemory
+		                                           | MiniDumpWithThreadInfo
+		                                           | MiniDumpWithUnloadedModules),
+		                  &exceptionInfo, NULL, NULL);
+		CloseHandle(dump);
+	}
+
+	HANDLE text = CreateFileA("crash-stack.txt", GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
+	                          FILE_ATTRIBUTE_NORMAL, NULL);
+	if (text == INVALID_HANDLE_VALUE)
+	{
+		return EXCEPTION_CONTINUE_SEARCH;
+	}
+
+	char  line[1024];
+	DWORD written;
+#define CRASH_WRITE(...) \
+	do { int n = _snprintf_s(line, sizeof(line), _TRUNCATE, __VA_ARGS__); \
+	     if (n < 0) n = static_cast<int>(strlen(line)); \
+	     WriteFile(text, line, static_cast<DWORD>(n), &written, NULL); } while (0)
+
+	EXCEPTION_RECORD const * record = info->ExceptionRecord;
+	CRASH_WRITE("Exception 0x%08lX at 0x%p, thread %lu\r\n", record->ExceptionCode,
+	            record->ExceptionAddress, GetCurrentThreadId());
+	if (record->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && record->NumberParameters >= 2)
+	{
+		CRASH_WRITE("%s address 0x%p\r\n",
+		            record->ExceptionInformation[0] == 0 ? "Reading" :
+		            record->ExceptionInformation[0] == 1 ? "Writing" : "Executing",
+		            reinterpret_cast<void *>(record->ExceptionInformation[1]));
+	}
+
+	SymSetOptions(SYMOPT_LOAD_LINES | SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS);
+	SymInitialize(process, NULL, TRUE);
+
+	CONTEXT      context = *info->ContextRecord;
+	STACKFRAME64 frame;
+	memset(&frame, 0, sizeof(frame));
+	frame.AddrPC.Offset    = context.Rip;
+	frame.AddrPC.Mode      = AddrModeFlat;
+	frame.AddrFrame.Offset = context.Rbp;
+	frame.AddrFrame.Mode   = AddrModeFlat;
+	frame.AddrStack.Offset = context.Rsp;
+	frame.AddrStack.Mode   = AddrModeFlat;
+
+	union
+	{
+		SYMBOL_INFO symbol;
+		char        buffer[sizeof(SYMBOL_INFO) + 256];
+	} symbolData;
+
+	for (int i = 0; i < 64; ++i)
+	{
+		if (!StackWalk64(IMAGE_FILE_MACHINE_AMD64, process, GetCurrentThread(), &frame, &context,
+		                 NULL, SymFunctionTableAccess64, SymGetModuleBase64, NULL)
+		    || frame.AddrPC.Offset == 0)
+		{
+			break;
+		}
+
+		DWORD64 const address = frame.AddrPC.Offset;
+
+		char         moduleName[MAX_PATH] = "?";
+		HMODULE      module = NULL;
+		if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS
+		                       | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+		                       reinterpret_cast<LPCSTR>(address), &module))
+		{
+			char path[MAX_PATH];
+			if (GetModuleFileNameA(module, path, MAX_PATH))
+			{
+				char const * slash = strrchr(path, '\');
+				strncpy_s(moduleName, slash ? slash + 1 : path, _TRUNCATE);
+			}
+		}
+
+		memset(&symbolData, 0, sizeof(symbolData));
+		symbolData.symbol.SizeOfStruct = sizeof(SYMBOL_INFO);
+		symbolData.symbol.MaxNameLen   = 255;
+		DWORD64 displacement = 0;
+		char const * name = SymFromAddr(process, address, &displacement, &symbolData.symbol)
+		                    ? symbolData.symbol.Name : "?";
+
+		IMAGEHLP_LINE64 source;
+		memset(&source, 0, sizeof(source));
+		source.SizeOfStruct = sizeof(source);
+		DWORD lineDisplacement = 0;
+		if (SymGetLineFromAddr64(process, address, &lineDisplacement, &source))
+		{
+			char const * slash = strrchr(source.FileName, '\');
+			CRASH_WRITE("%2d %s!%s+0x%llx  %s:%lu\r\n", i, moduleName, name, displacement,
+			            slash ? slash + 1 : source.FileName, source.LineNumber);
+		}
+		else
+		{
+			CRASH_WRITE("%2d %s!%s+0x%llx  (0x%llx)\r\n", i, moduleName, name, displacement, address);
+		}
+	}
+#undef CRASH_WRITE
+
+	CloseHandle(text);
+	return EXCEPTION_CONTINUE_SEARCH;
+}
+#endif // _MSC_VER && _M_X64
+
 #if defined(__GNUC__)
 
 int main(int argc, char **argv)
@@ -1657,6 +1791,10 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLine,
 		FreeLibrary(handle);
 	}
 #endif // WIN32 || _WINDOWS
+
+#if defined(_M_X64)
+	SetUnhandledExceptionFilter(main_LastChanceCrashReport);
+#endif
 
 	atexit(AtExitProc);
 
