@@ -39,17 +39,22 @@ Interface, audio and graphics.
 - [x] **Audio:** play the ripped music tracks (GOG/Steam) on Windows (#458, #34). The
       SDL build already played them; fixed the track numbering and made chosen tracks
       play immediately.
-- [ ] **Interface:** high resolutions, UI scaling and widescreen; see the
+- [x] **Interface:** high resolutions, UI scaling and widescreen; see the
       [plan](doc/HIGHRES.md).
   - [x] Sharp and integer scaling options (`SharpScaling`, `IntegerScaling`), also on the
         Graphics options screen.
-  - [ ] Widescreen layout fixes.
+  - [x] Widescreen: the layout already adapts; the 800x600 menu screens get a backdrop
+        from the game's globe artwork instead of black.
   - [x] UI scale factor (`UIScale`) with HD art and natively rendered text.
-  - [ ] Remaining UI scale gaps, centred labels, the map at full resolution.
+  - [x] Interface size switch in Graphics options; HD mouse cursors; map labels that keep
+        their size and stay crisp at every zoom level.
+  - [ ] Left over: wonder movie placement with `UIScale` (unchecked), label centring on
+        lopsided button art, a top-bar menu once seen staying on screen.
 - [x] **Interface:** known UI bugs: the wages slider (#27, already fixed upstream), the
       diplomacy outcome window (#245), piracy message (#221), pact targets (#231).
       Still to check in play: #245, #221 and #231 (no test game had them yet).
-- [ ] **Graphics:** sprite glitches (#394, #454).
+- [x] **Graphics:** sprite glitches: the Nuke's move animation (#394), corrupt rows in a stock
+      sprite skipped (#454).
 - [x] **Map:** closer zoom levels, and the map drawn at full resolution with `UIScale`
       (sharper when zoomed out); smooth panning; Ctrl+wheel zoom, middle-button drag and
       their options in Gameplay options.
@@ -190,6 +195,9 @@ For Linux, see the upstream [README](README.md#building-on-linux).
 | UI bugs | `fix/ui-bugs` | The AI waits while the diplomacy window shows the outcome of its talks with you (#245); an immediate message when you pirate your own import (#221); pact targets and turns left in the treaty tooltip (#231). |
 | Map zoom | `feature/map-zoom` | Closer zoom levels (tiles up to 192 pixels); with `UIScale=2` the map draws at full resolution, keeping full detail when zoomed out. |
 | Map controls | `feature/wheel-zoom`, `feature/smooth-pan`, `feature/mouse-options` | Smooth scrolling and dragging with the middle button; wheel zoom with a chosen key (or off); screen-edge scrolling can be turned off. |
+| Sprite fixes | `fix/sprites` | The Nuke animates and turns while moving (#394); corrupt rows in a stock sprite are skipped (#454). |
+| Interface polish | `feature/ui-polish` | Interface size switch, HD mouse cursors, a globe-artwork backdrop behind the menu screens. |
+| Map labels | `feature/map-text` | City names and other map labels keep their interface size and stay crisp at every zoom level. |
 
 ## Credits and licence
 
