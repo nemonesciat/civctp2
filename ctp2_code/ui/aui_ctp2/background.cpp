@@ -33,6 +33,7 @@
 #include "aui.h"
 
 #include "background.h"
+#include "aui_Factory.h"
 
 #include "tiledmap.h"
 #include "dynarr.h"
@@ -73,6 +74,25 @@ struct SavedMouseEvent {
 PointerList<SavedMouseEvent> s_savedEvents;
 
 sint32				doubleClickTimeout = 100;
+
+extern sint32 g_uiScale;   // civ3_main.cpp: real pixels per interface pixel
+
+AUI_ERRCODE Background::CreateSurface(void)
+{
+	AUI_ERRCODE errcode = AUI_ERRCODE_OK;
+
+	Assert(m_surface == NULL);
+	if (!m_surface)
+	{
+		sint32 const scale = (g_uiScale > 1) ? g_uiScale : 1;
+		m_surface = aui_Factory::new_Surface(errcode, m_width * scale, m_height * scale);
+		Assert(AUI_NEWOK(m_surface, errcode));
+		if (!AUI_NEWOK(m_surface, errcode)) return errcode;
+		m_surface->SetScale(scale);
+	}
+
+	return errcode;
+}
 
 AUI_ERRCODE Background::DrawThis( aui_Surface *surface, sint32 x, sint32 y )
 {

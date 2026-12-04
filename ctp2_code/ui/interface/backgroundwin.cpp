@@ -139,14 +139,18 @@ sint32 g_debugOwner = k_DEBUG_OWNER_NONE;
 AUI_ERRCODE background_draw_handler(LPVOID bg)
 {
 	Background  *   back    = reinterpret_cast<Background *>(bg);
-	aui_Surface	*   surface = (back)    ? back->TheSurface() : NULL;
 	aui_Mouse *     mouse   = (g_c3ui)  ? g_c3ui->TheMouse() : NULL;
 
-    if (!mouse || !g_tiledMap)
+    if (!back || !mouse || !g_tiledMap)
     {
         // Busy initialising: postpone drawing until ready.
         return AUI_ERRCODE_INVALIDPARAM;
     }
+
+	// The map is mixed in map pixels, which can differ from the window's
+	// (see TiledMap::PresentMix): everything below draws into the mix.
+	aui_Surface	*   surface = g_tiledMap->GetMixSurface();
+	if (!surface) return AUI_ERRCODE_INVALIDPARAM;
 
 	if (g_modalWindow > 0)
     {
@@ -207,7 +211,7 @@ AUI_ERRCODE background_draw_handler(LPVOID bg)
 	}
 #endif // _PLAYTEST
 
-	g_tiledMap->CopyMixDirtyRects(back->GetDirtyList());
+	g_tiledMap->PresentMix(back);
 	g_tiledMap->ClearMixDirtyRects();
 
 	return AUI_ERRCODE_OK;

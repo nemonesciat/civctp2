@@ -106,8 +106,9 @@ Design:
 - **Direct pixel drawing** (about 30 files lock a surface and write pixels: lines and
   frames in `primitives.cpp`, the radar map, sprites, text fields) is converted one by
   one: either it learns the scale, or it draws into a 1x surface that is then blitted.
-- **The map** first stays at logical size and is enlarged like everything else;
-  later it can draw at the real size with a 2x zoom level.
+- **The map** draws in its own map pixels and is enlarged into a real-size
+  background window by a display factor; zoomed out at `UIScale=2` it draws at the
+  real resolution. See "The map at real resolution" below.
 
 Increments, each safe to merge because `UIScale=1` behaves exactly as before:
 1. **Done** (`feature/ui-scale`). Plumbing: `UIScale`, surface scale, scale-aware
@@ -123,7 +124,7 @@ Increments, each safe to merge because `UIScale=1` behaves exactly as before:
    uses on 2x surfaces. Code that reads image pixels directly keeps the original.
 4. The remaining direct pixel drawing, screen by screen; label alignment audit
    (centre on the button face where the bevel is lopsided).
-5. The map at real resolution.
+5. The map at real resolution (`feature/map-zoom`).
 
 Risks: some direct pixel code will only show up as glitches in testing. Known gaps:
 the text on the startup splash screen; movies inside windows (wonder movies) may be
@@ -132,6 +133,51 @@ placed wrongly; the cursor is the original art, enlarged.
 **Trying it:** set the resolution to the screen's (for example `ScreenResWidth=3840`,
 `ScreenResHeight=2160`) and `UIScale=2` in `userprofile.txt`, and install the HD art
 (below). The interface then has the same layout as 1920x1080, drawn at 4K.
+
+### The map at real resolution
+
+The map's drawing code (`gfx/tilesys`, `gfx/spritesys`) can only shrink the art:
+it draws tiles 48 to 96 pixels wide (scale 0.5 to 1.0, the *render zoom levels*,
+`k_ZOOM_SMALLEST`..`k_ZOOM_LARGEST`), with separate unscaled fast paths at 1.0.
+Rather than teach some 60 drawing functions to enlarge, the map gets a **display
+factor** D (1, 2 or 4):
+
+- The map draws into its own surfaces in **map pixels**, at a render zoom level,
+  exactly as before. On the way into the background window the mix is enlarged by
+  D (`TiledMap::PresentMix`, whole-pixel copies of the dirty rectangles only), so a
+  map pixel covers D real pixels. With UIScale S, map pixels = logical pixels x S / D.
+- A **view zoom level** (what the zoom buttons, keys and mouse wheel step through)
+  is a render level plus D, chosen as the smallest D whose map tile the art can be
+  drawn at. Tile widths in logical pixels:
+
+  | Tile width (logical) | UIScale 1 | UIScale 2 |
+  |---|---|---|
+  | 24 .. 44 | - | real 48 .. 88, D = 1 (full detail) |
+  | 48 | D = 1 | real 96, D = 1 (full detail) |
+  | 56 .. 96 (96 is the default) | D = 1 | D = 2, as before |
+  | 144, 192 | 72 / 96 map pixels, D = 2 | D = 4 |
+
+- At UIScale 1 and D = 1 the background window's surface is the mix, as it always
+  was; otherwise the map mixes into a surface of its own (`GetMixSurface`).
+- Everything inside the map (tile positions, sprites, dirty rectangles,
+  `g_backgroundViewport`) stays in map pixels. Conversions happen at the edges:
+  `PresentMix` (mix to window), `PlaceBackground` (the window's position, one tile
+  left of and above the screen, now set absolutely for each view zoom instead of
+  being nudged relative to the previous level), the mouse (`GetMousePos`, `Click`,
+  `Drop`) and `MapToLogical` for interface windows placed next to a tile (help
+  tile, special attack, tile improvement tracker).
+- The map surfaces are the screen in map pixels plus the old margins, which are
+  there for the largest map tile (96 map pixels at every D); they are reallocated
+  when D changes.
+- The city and resource maps still set the render level to 1.0 (or 0.5) for a
+  moment and draw into their own surfaces; `SetZoomLevel` no longer moves the
+  background window, and `RecalculateViewRect` keeps giving them the view as at
+  D = S.
+
+Limits: text, lines and icons drawn into the map scale with it, so map text is
+twice as large (and blocky) on the enlarged levels and half as large on the full
+detail levels at UIScale 2; the mouse resolves to map pixels (2 logical pixels when
+D is 2 at UIScale 1).
 
 ### HD art
 
