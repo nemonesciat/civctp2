@@ -5,22 +5,21 @@
 //
 // Units in a transport have no army of their own: an order goes to the
 // ship's army, and ArmyData::Franchise etc. look for a unit with the
-// ability in that army only, so a ship cannot franchise for its cargo. A
-// unit unloaded next to a city keeps its first move of the turn
-// (k_UDF_FIRST_MOVE), so it can still franchise in that turn
-// (UnitData::CanPerformSpecialAction), with no movement points left.
+// ability in that army only, so a ship cannot franchise for its cargo.
+// Unloading is a move (GEV_MoveUnits, ArmyData::FinishUnloadOrder): the
+// unloaded unit has used its first move of the turn and has no movement
+// points left, so it can franchise from the next turn on
+// (UnitData::CanPerformSpecialAction).
 //
 // Setup: player 2 has two carracks, each with a corporate branch aboard, next
 // to two coastal cities of player 1 (human, so it gets the victim messages
 // 193BranchCompleteVictim / 195BranchFailedVictim of every attempt).
 // Round 1, player 2 human: a franchise order to ship 1 (all a human can
-// select) does nothing; ship 1 unloads its branch next to city 1, which then
-// franchises in the same turn. Round 2 on, player 2 is an AI and plays ship 2.
-// The checks: no franchise attempt by a ship or from a sea tile, the human
-// can do what the AI does (unload and franchise in one turn). The AI first
-// gives the franchise order to the ship (an illegal order: the "can't"
-// effect on the city), then unloads the branch next to the city, which
-// franchises at once (the $ effect).
+// select) does nothing; ship 1 unloads its branch next to city 1, whose
+// franchise order in the same turn does nothing either. Round 2: the branch
+// franchises. Round 3 on, player 2 is an AI and plays ship 2. The checks:
+// no franchise attempt by a ship, from a sea tile or in the turn of the
+// unload, for the human and the AI alike.
 
 int_t H;                // the victim
 int_t ATT;              // the franchising player
@@ -37,7 +36,13 @@ int_t ORDERS;           // franchise orders
 int_t SHIP_ORDERS;      // ... to a ship's army
 int_t FROM_SEA;         // ... to an army on a sea tile
 int_t ATTEMPTS_FROM_SHIP;   // victim messages after the order to the ship
-int_t ATTEMPTS_HUMAN;   // victim messages after the human's unload and franchise
+int_t ATTEMPTS_UNLOADED;    // ... before the human's franchise in the next turn
+int_t ATTEMPTS_HUMAN;   // ... after it
+int_t CUR_ROUND;            // the round being played
+int_t AI_UNLOADS;       // unloads by the AI
+int_t AI_SAME_TURN;     // AI franchise attempts in a turn it unloaded
+int_t AI_UNLOAD_ROUND;
+int_t AI_UNLOAD_ATTEMPTS;   // attempts when the AI unloaded
 
 int_f Attempts()
 {
@@ -73,6 +78,13 @@ HandleEvent(BeginTurn) 'TestHumanFranchise' post {
 		GetArmyFromUnit(SHIP1, a);
 		Event:FranchiseOrder(a, CITY1_LOC);
 	}
+	if (p == ATT && STEP == 5) {
+		STEP = 6;
+		ATTEMPTS_UNLOADED = Attempts();
+		GetArmyFromUnit(BRANCH1, a);
+		TestLog("round %d: the branch franchises (%d movement points left)", CUR_ROUND, UnitMovementLeft(BRANCH1));
+		Event:FranchiseOrder(a, CITY1_LOC);
+	}
 }
 
 // After the order to the ship: unload, and franchise once unloaded
@@ -89,11 +101,22 @@ HandleEvent(FranchiseOrder) 'TestHumanUnload' post {
 HandleEvent(FinishUnload) 'TestHumanFranchiseAfterUnload' post {
 	army_t a;
 
+	int_t p;
+
 	if (STEP == 3) {
 		STEP = 4;
 		ATTEMPTS_FROM_SHIP = Attempts();
 		a = army[1];
+		TestLog("round %d: unloaded, the branch franchises (%d movement points left)", CUR_ROUND, UnitMovementLeft(BRANCH1));
 		Event:FranchiseOrder(a, CITY1_LOC);
+	}
+	a = army[0];
+	p = a.owner;
+	if (STEP == 7 && p == ATT) {
+		AI_UNLOADS = AI_UNLOADS + 1;
+		AI_UNLOAD_ROUND = CUR_ROUND;
+		AI_UNLOAD_ATTEMPTS = Attempts();
+		TestLog("round %d: the AI unloads", CUR_ROUND);
 	}
 }
 
@@ -147,6 +170,9 @@ void_f TestSetup()
 	ORDERS = 0;
 	SHIP_ORDERS = 0;
 	FROM_SEA = 0;
+	AI_UNLOADS = 0;
+	AI_SAME_TURN = 0;
+	AI_UNLOAD_ROUND = -1;
 	DetachRobot(H);
 	DetachRobot(ATT);
 	AddGold(ATT, 5000);
@@ -168,6 +194,11 @@ void_f TestSetup()
 
 void_f TestTurn(int_t round)
 {
+	// the AI's turn of the last round, after an unload
+	if (AI_UNLOAD_ROUND == round - 1) {
+		AI_SAME_TURN = AI_SAME_TURN + Attempts() - AI_UNLOAD_ATTEMPTS;
+	}
+	CUR_ROUND = round;
 	TestLog("round %d: cargo %d and %d, franchise orders %d (to a ship %d, on sea %d), attempts %d",
 	        round, CargoSize(SHIP1), CargoSize(SHIP2), ORDERS, SHIP_ORDERS, FROM_SEA, Attempts());
 
@@ -177,17 +208,26 @@ void_f TestTurn(int_t round)
 	}
 
 	if (round == 2) {
-		ATTEMPTS_HUMAN = Attempts();
 		TestCheck(STEP == 4, "setup: the human gave its orders");
+		TestCheck(CargoSize(SHIP1) == 0, "setup: the human's branch was unloaded");
 		TestCheck(ATTEMPTS_FROM_SHIP == 0, "a franchise order to a ship with a branch aboard does nothing");
-		TestCheck(ATTEMPTS_HUMAN == 1, "a human branch franchises in the turn it is unloaded (%d attempt)", ATTEMPTS_HUMAN);
+		TestCheck(Attempts() == 0, "a human branch does not franchise in the turn it is unloaded (%d attempts)", Attempts());
+		STEP = 5;
+	}
+
+	if (round == 3) {
+		ATTEMPTS_HUMAN = Attempts();
+		TestCheck(STEP == 6 && ATTEMPTS_UNLOADED == 0, "setup: the human ordered the franchise in the next turn");
+		TestCheck(ATTEMPTS_HUMAN == 1, "a human branch franchises in the turn after the unload (%d attempt)", ATTEMPTS_HUMAN);
+		STEP = 7;
 		AttachRobot(ATT);
 	}
 
-	if (round == 4) {
-		TestLog("the AI made %d franchise attempts", Attempts() - ATTEMPTS_HUMAN);
+	if (round == 7) {
+		TestLog("the AI unloaded %d times and made %d franchise attempts", AI_UNLOADS, Attempts() - ATTEMPTS_HUMAN);
 		TestCheck(FROM_SEA == SHIP_ORDERS, "no franchise order to a unit on a sea tile but to ships (%d to ships, %d on sea)", SHIP_ORDERS, FROM_SEA);
-		TestCheck(Attempts() - ATTEMPTS_HUMAN <= ORDERS - SHIP_ORDERS - 1,
+		TestCheck(AI_SAME_TURN == 0, "no AI franchise attempt in a turn it unloaded (%d)", AI_SAME_TURN);
+		TestCheck(Attempts() - ATTEMPTS_HUMAN <= ORDERS - SHIP_ORDERS - 2,
 		          "every AI franchise attempt came from an order to a landed branch");
 		TestFinish();
 	}
