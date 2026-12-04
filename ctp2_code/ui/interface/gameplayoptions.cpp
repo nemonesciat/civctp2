@@ -39,6 +39,8 @@
 #include "c3window.h"
 #include "c3_popupwindow.h"
 #include "c3_button.h"
+#include "ctp2_button.h"
+#include "StrDB.h"                      // g_theStringDB
 #include "c3_listitem.h"
 #include "c3_dropdown.h"
 #include "c3_static.h"
@@ -76,16 +78,18 @@ static aui_Switch			*s_tutorialadvice			= NULL,
 							*s_EnemyHealth				= NULL, //emod1
 
 							*s_leftHandedMouse			= NULL,
-							*s_wheelZoom				= NULL,
 							*s_middleDrag				= NULL,
 							*s_edgeScroll				= NULL;
 
 static C3Slider				*s_mouseSpeed				= NULL;
+// Cycles through the key held to zoom with the wheel: none, Ctrl, Alt, Shift.
+static ctp2_Button			*s_wheelZoom				= NULL;
 static c3_Static			*s_mouseSpeedN				= NULL;
 
 static BOOL					s_leftHandedMouseFlag = FALSE;
 
 static void gameplayoptions_wheelZoomPress(aui_Control *control, uint32 action, uint32 data, Cookie cookie);
+static void gameplayoptions_showWheelZoom();
 
 enum
 {
@@ -159,7 +163,7 @@ sint32 gameplayoptions_updateData()
 	s_autoCenter->SetState(g_theProfileDB->IsAutoCenter());
 	s_autoTabSelect->SetState( g_theProfileDB->GetAutoSwitchTabs() );
 	s_EnemyHealth->SetState( g_theProfileDB->GetShowEnemyHealth() ); //emod4
-	s_wheelZoom->SetState( g_theProfileDB->GetWheelZoomModifier() );
+	gameplayoptions_showWheelZoom();
 	s_middleDrag->SetState( g_theProfileDB->IsMiddleButtonDragsMap() );
 	s_edgeScroll->SetState( g_theProfileDB->IsScreenEdgeScroll() );
 
@@ -264,9 +268,9 @@ AUI_ERRCODE gameplayoptions_Initialize( void )
 	s_EnemyHealth		= spNew_aui_Switch(&errcode, windowBlock, "EnemyHealthButton",
 								gameplayoptions_checkPress, &check[GP_ENEMYHEALTH]);
 
-	// Four states, cycled by clicking: wheel alone, Ctrl, Alt, Shift.
-	s_wheelZoom			= spNew_aui_Switch(&errcode, windowBlock, "WheelZoomButton",
-								gameplayoptions_wheelZoomPress, &check[GP_WHEELZOOM]);
+	// A button whose label is the current choice; each click picks the next.
+	s_wheelZoom			= spNew_ctp2_Button(&errcode, windowBlock, "WheelZoomButton",
+								gameplayoptions_wheelZoomPress);
 	s_middleDrag		= spNew_aui_Switch(&errcode, windowBlock, "MiddleDragButton",
 								gameplayoptions_checkPress, &check[GP_MIDDLEDRAG]);
 	s_edgeScroll		= spNew_aui_Switch(&errcode, windowBlock, "EdgeScrollButton",
@@ -325,12 +329,27 @@ AUI_ERRCODE gameplayoptions_Cleanup()
 #undef mycleanup
 }
 
-// The wheel zoom switch has a state per key (see WheelZoomModifier); it
-// reports its new state when clicked.
+// The wheel zoom button shows the key held to zoom with the wheel
+// (WheelZoomModifier: 0 none, 1 Ctrl, 2 Alt, 3 Shift).
+static void gameplayoptions_showWheelZoom()
+{
+	static MBCHAR const * const LABEL[4] =
+	{
+		"str_ldl_Wheel_Zoom_Alone", "str_ldl_Wheel_Zoom_Ctrl",
+		"str_ldl_Wheel_Zoom_Alt",   "str_ldl_Wheel_Zoom_Shift"
+	};
+	if (!s_wheelZoom || !g_theProfileDB || !g_theStringDB) return;
+	sint32 const modifier = g_theProfileDB->GetWheelZoomModifier();
+	s_wheelZoom->SetText(g_theStringDB->GetNameStr(LABEL[(modifier >= 0 && modifier < 4) ? modifier : 1]));
+}
+
+// Each click picks the next key.
 static void gameplayoptions_wheelZoomPress(aui_Control *control, uint32 action, uint32 data, Cookie cookie )
 {
-	if (action != (uint32)AUI_SWITCH_ACTION_ON && action != (uint32)AUI_SWITCH_ACTION_OFF) return;
-	g_theProfileDB->SetWheelZoomModifier((sint32)data);
+	if (action != (uint32)AUI_BUTTON_ACTION_EXECUTE) return;
+	sint32 const modifier = g_theProfileDB->GetWheelZoomModifier();
+	g_theProfileDB->SetWheelZoomModifier((modifier >= 0 && modifier < 3) ? modifier + 1 : 0);
+	gameplayoptions_showWheelZoom();
 }
 
 void gameplayoptions_checkPress(aui_Control *control, uint32 action, uint32 data, Cookie cookie )
