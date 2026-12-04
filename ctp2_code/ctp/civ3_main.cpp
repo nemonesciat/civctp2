@@ -579,7 +579,8 @@ static bool ui_CheckForDragPan()
 }
 
 /// Is the key chosen in Gameplay options for zooming with the mouse wheel held
-/// (WheelZoomModifier: 0 none, so the wheel alone zooms; 1 Ctrl; 2 Alt; 3 Shift)?
+/// (WheelZoomModifier: 0 none, so the wheel alone zooms; 1 Ctrl; 2 Alt; 3 Shift;
+/// 4 the wheel never zooms)?
 static bool ui_IsWheelZoomModifierHeld()
 {
 	sint32 const modifier = g_theProfileDB ? g_theProfileDB->GetWheelZoomModifier() : 1;
@@ -588,6 +589,7 @@ static bool ui_IsWheelZoomModifierHeld()
 	switch (modifier)
 	{
 	case 0:  return true;
+	case 4:  return false;
 	case 2:  return (keys & KMOD_ALT) != 0;
 	case 3:  return (keys & KMOD_SHIFT) != 0;
 	default: return (keys & KMOD_CTRL) != 0;
@@ -596,6 +598,7 @@ static bool ui_IsWheelZoomModifierHeld()
 	switch (modifier)
 	{
 	case 0:  return true;
+	case 4:  return false;
 	case 2:  return (GetKeyState(VK_MENU) & 0x8000) != 0;
 	case 3:  return (GetKeyState(VK_SHIFT) & 0x8000) != 0;
 	default: return (GetKeyState(VK_CONTROL) & 0x8000) != 0;

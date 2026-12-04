@@ -403,7 +403,8 @@ ProfileDB::ProfileDB()
 	Var("UnitSpeed"                  , PV_NUM   , &m_unitSpeed                  , NULL, false);
 	Var("MouseSpeed"                 , PV_NUM   , &m_mouseSpeed                 , NULL, false);
 	Var("LeftHandedMouse"            , PV_BOOL  , &m_leftHandedMouse            , NULL);
-	// Key held to zoom the map with the mouse wheel: 0 none, 1 Ctrl, 2 Alt, 3 Shift
+	// Key held to zoom the map with the mouse wheel: 0 none, 1 Ctrl, 2 Alt, 3 Shift;
+	// 4 turns wheel zoom off
 	Var("WheelZoomModifier"          , PV_NUM   , &m_wheelZoomModifier          , NULL);
 	Var("MiddleButtonDragsMap"       , PV_BOOL  , &m_middleButtonDragsMap       , NULL);
 	Var("ScreenEdgeScroll"           , PV_BOOL  , &m_screenEdgeScroll           , NULL);

@@ -469,15 +469,16 @@ sint32 km_screen_displayMyWindow()
 	if (s_mouseNote && g_theStringDB && g_theProfileDB)
 	{
 		// Worded from the current Gameplay options.
-		static MBCHAR const * const ZOOM_NOTE[4] =
+		static MBCHAR const * const ZOOM_NOTE[5] =
 		{
 			"str_ldl_KM_Mouse_Zoom_Alone", "str_ldl_KM_Mouse_Zoom_Ctrl",
-			"str_ldl_KM_Mouse_Zoom_Alt",   "str_ldl_KM_Mouse_Zoom_Shift"
+			"str_ldl_KM_Mouse_Zoom_Alt",   "str_ldl_KM_Mouse_Zoom_Shift",
+			"str_ldl_KM_Mouse_Zoom_Off"
 		};
 		MBCHAR note[_MAX_PATH];
 		snprintf(note, sizeof(note), "%s%s%s",
 			g_theStringDB->GetNameStr(ZOOM_NOTE[std::min<sint32>(std::max<sint32>(
-				g_theProfileDB->GetWheelZoomModifier(), 0), 3)]),
+				g_theProfileDB->GetWheelZoomModifier(), 0), 4)]),
 			g_theProfileDB->IsMiddleButtonDragsMap()
 				? g_theStringDB->GetNameStr("str_ldl_KM_Mouse_Drag") : "",
 			g_theStringDB->GetNameStr("str_ldl_KM_Mouse_Options"));

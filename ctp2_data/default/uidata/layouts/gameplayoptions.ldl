@@ -123,18 +123,21 @@ GamePlayOptionsWindow {
 	WheelZoomButton:GAMEPLAY_CHECKBOX {
 		int	ypix	230
 		int	xpix	30
-		int	numstates	4
-		# A background image for each state, so the label is redrawn on a clean
-		# button (states 2 and 3 have the same look as 1, "on")
+		int	numstates	5
+		# A background image for each state: off (unlit), then four keys (lit),
+		# so the label is always drawn on a clean button
 		string	image2	"upbt11u1.tga"
 		string	image3	"upbt11u1.tga"
+		string	image4	"upbt11u1.tga"
 		string	disabledimage2	"upbt11x1.tga"
 		string	disabledimage3	"upbt11x1.tga"
+		string	disabledimage4	"upbt11x1.tga"
 		stringtable {
-			string	string0	"str_ldl_Wheel_Zoom_Alone"
-			string	string1	"str_ldl_Wheel_Zoom_Ctrl"
-			string	string2	"str_ldl_Wheel_Zoom_Alt"
-			string	string3	"str_ldl_Wheel_Zoom_Shift"
+			string	string0	"str_ldl_Wheel_Zoom_Off"
+			string	string1	"str_ldl_Wheel_Zoom_Alone"
+			string	string2	"str_ldl_Wheel_Zoom_Ctrl"
+			string	string3	"str_ldl_Wheel_Zoom_Alt"
+			string	string4	"str_ldl_Wheel_Zoom_Shift"
 		}
 	}
 	

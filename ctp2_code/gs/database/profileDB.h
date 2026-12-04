@@ -287,7 +287,7 @@ private:
     sint32 m_mouseSpeed;
 
     sint32 m_leftHandedMouse;
-    sint32 m_wheelZoomModifier;     // key held to zoom with the wheel: 0 none, 1 Ctrl, 2 Alt, 3 Shift
+    sint32 m_wheelZoomModifier;     // key held to zoom with the wheel: 0 none, 1 Ctrl, 2 Alt, 3 Shift; 4 no wheel zoom
     sint32 m_middleButtonDragsMap;  // holding the middle button drags the map
     sint32 m_screenEdgeScroll;      // the mouse at a screen edge scrolls the map
 

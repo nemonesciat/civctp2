@@ -159,7 +159,9 @@ sint32 gameplayoptions_updateData()
 	s_autoCenter->SetState(g_theProfileDB->IsAutoCenter());
 	s_autoTabSelect->SetState( g_theProfileDB->GetAutoSwitchTabs() );
 	s_EnemyHealth->SetState( g_theProfileDB->GetShowEnemyHealth() ); //emod4
-	s_wheelZoom->SetState( g_theProfileDB->GetWheelZoomModifier() );
+	// Switch states: 0 off, then wheel alone, Ctrl, Alt, Shift; the profile
+	// stores 4 for off and 0..3 for the keys (WheelZoomModifier).
+	s_wheelZoom->SetState( (g_theProfileDB->GetWheelZoomModifier() + 1) % 5 );
 	s_middleDrag->SetState( g_theProfileDB->IsMiddleButtonDragsMap() );
 	s_edgeScroll->SetState( g_theProfileDB->IsScreenEdgeScroll() );
 
@@ -264,7 +266,7 @@ AUI_ERRCODE gameplayoptions_Initialize( void )
 	s_EnemyHealth		= spNew_aui_Switch(&errcode, windowBlock, "EnemyHealthButton",
 								gameplayoptions_checkPress, &check[GP_ENEMYHEALTH]);
 
-	// Four states, cycled by clicking: wheel alone, Ctrl, Alt, Shift.
+	// Five states, cycled by clicking: off, wheel alone, Ctrl, Alt, Shift.
 	s_wheelZoom			= spNew_aui_Switch(&errcode, windowBlock, "WheelZoomButton",
 								gameplayoptions_wheelZoomPress, &check[GP_WHEELZOOM]);
 	s_middleDrag		= spNew_aui_Switch(&errcode, windowBlock, "MiddleDragButton",
@@ -330,7 +332,7 @@ AUI_ERRCODE gameplayoptions_Cleanup()
 static void gameplayoptions_wheelZoomPress(aui_Control *control, uint32 action, uint32 data, Cookie cookie )
 {
 	if (action != (uint32)AUI_SWITCH_ACTION_ON && action != (uint32)AUI_SWITCH_ACTION_OFF) return;
-	g_theProfileDB->SetWheelZoomModifier((sint32)data);
+	g_theProfileDB->SetWheelZoomModifier(((sint32)data + 4) % 5);
 }
 
 void gameplayoptions_checkPress(aui_Control *control, uint32 action, uint32 data, Cookie cookie )
