@@ -1000,6 +1000,7 @@ void SlicEngine::AddBuiltinFunctions()
 	m_functionHash->Add(new Slic_TestMessageCount);
 	m_functionHash->Add(new Slic_TestSetAgreement);
 	m_functionHash->Add(new Slic_TestAgreementTargets);
+	m_functionHash->Add(new Slic_TestAchievement);
 
 }
 

@@ -1,0 +1,35 @@
+// civctp2 #212: "The achievement of building the first water city is not
+// saved". The first city on a water tile is announced to everybody
+// (messages 016SeaCityBuilder and 017SeaCityOthers) and recorded in the
+// AchievementTracker, which has not been saved since save version 55: after
+// loading a game the next water city is announced as the first one again.
+//
+// Setup: player 1 founds a city on a water tile. The check: the achievement
+// is reached, and it still is with the achievements a loaded game gets
+// (TestAchievement(..., 1) replaces them as loading a saved game does).
+
+int_t P;
+location_t W;
+
+void_f TestSetup()
+{
+	unit_t u;
+	location_t loc;
+
+	P = 1;
+	GetUnitByIndex(P, 0, u);
+	loc = u.location;
+	GetNearestWater(loc, W);
+	TestCheck(TestAchievement(0, 0) == 0, "setup: no water city at the start");
+	Event:CreateCity(P, W, 11, -1);         // CAUSE_NEW_CITY_SCENARIO
+}
+
+void_f TestTurn(int_t round)
+{
+	city_t c;
+
+	TestCheck(GetCityByLocation(W, c) && IsWater(W), "setup: player %d has a city on a water tile", P);
+	TestCheck(TestAchievement(0, 0) == 1, "control: the first water city is recorded in the game");
+	TestCheck(TestAchievement(0, 1) == 1, "the first water city is still recorded after loading the game");
+	TestFinish();
+}

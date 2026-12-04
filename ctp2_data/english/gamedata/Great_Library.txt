@@ -10404,11 +10404,11 @@ Costs:
 
 [WONDER_CENTRAL_MATTER_DECOMPILER_STATISTICS]
 Gives:
-Free <L:DATABASE_BUILDINGS,IMPROVE_MATTER_DECOMPILER>Matter Decompiler<e> in each city.
+Free <L:DATABASE_BUILDINGS,IMPROVE_MATTER_DECOMPILER>Matter Decompiler<e> in each city you own when the Wonder is completed (not in cities founded or conquered later).
 [END]
 
 [WONDER_CENTRAL_MATTER_DECOMPILER_GAMEPLAY]
-With the Central Matter Decompiler, the host civilization possesses a potent weapon against <L:DATABASE_CONCEPTS,CONCEPT_POLLUTION>Pollution<e> in the game.  The net effect of this gargantuan nanotechnological wonder is akin to having a <L:DATABASE_BUILDINGS,IMPROVE_MATTER_DECOMPILER>Matter Decompiler<e> <L:DATABASE_CONCEPTS,CONCEPT_IMPROVEMENTS>Improvement<e> in every city.
+With the Central Matter Decompiler, the host civilization possesses a potent weapon against <L:DATABASE_CONCEPTS,CONCEPT_POLLUTION>Pollution<e> in the game.  The net effect of this gargantuan nanotechnological wonder is a <L:DATABASE_BUILDINGS,IMPROVE_MATTER_DECOMPILER>Matter Decompiler<e> <L:DATABASE_CONCEPTS,CONCEPT_IMPROVEMENTS>Improvement<e> in every city the host civilization owns when the Wonder is completed. Cities founded or conquered later do not get one.
 [END]
 
 [WONDER_CENTRAL_MATTER_DECOMPILER_HISTORICAL]
@@ -10797,11 +10797,11 @@ Costs:
 
 [WONDER_HAGIA_SOPHIA_STATISTICS]
 Gives: 
-One free <L:DATABASE_BUILDINGS,IMPROVE_SHRINE>Shrine<e> in every city
+One free <L:DATABASE_BUILDINGS,IMPROVE_SHRINE>Shrine<e> in every city you own when the Wonder is completed (not in cities founded or conquered later)
 [END]
 
 [WONDER_HAGIA_SOPHIA_GAMEPLAY]
-The Hagia Sophia is a monument to all religious faiths, and has the effect of giving every city in the host empire a temple in which citizens may worship their deities.
+The Hagia Sophia is a monument to all religious faiths, and has the effect of giving every city the host empire owns when the Wonder is completed a <L:DATABASE_BUILDINGS,IMPROVE_SHRINE>Shrine<e> in which citizens may worship their deities. Cities founded or conquered later do not get one.
 [END]
 
 [WONDER_HAGIA_SOPHIA_HISTORICAL]
@@ -10843,11 +10843,11 @@ Costs:
 
 [WONDER_INTERNET_STATISTICS]
 Gives:
-One free <L:DATABASE_BUILDINGS,IMPROVE_COMPUTER_CENTER>Computer Center<e> building in each city
+One free <L:DATABASE_BUILDINGS,IMPROVE_COMPUTER_CENTER>Computer Center<e> building in each city you own when the Wonder is completed (not in cities founded or conquered later)
 [END]
 
 [WONDER_INTERNET_GAMEPLAY]
-The Internet represents the single greatest collection of information and services in human history.  People are able to research, communicate, collaborate, and transact business at high speeds, across national borders, with unprecedented freedom.  The empire with the Internet <L:DATABASE_CONCEPTS,CONCEPT_WONDERS>Wonder<e> gets a <L:DATABASE_BUILDINGS,IMPROVE_COMPUTER_CENTER>Computer Center<e> <L:DATABASE_CONCEPTS,CONCEPT_IMPROVEMENTS>Improvement<e> in every one of its <L:DATABASE_CONCEPTS,CONCEPT_CITY>Cities<e>.
+The Internet represents the single greatest collection of information and services in human history.  People are able to research, communicate, collaborate, and transact business at high speeds, across national borders, with unprecedented freedom.  The empire with the Internet <L:DATABASE_CONCEPTS,CONCEPT_WONDERS>Wonder<e> gets a <L:DATABASE_BUILDINGS,IMPROVE_COMPUTER_CENTER>Computer Center<e> <L:DATABASE_CONCEPTS,CONCEPT_IMPROVEMENTS>Improvement<e> in every one of the <L:DATABASE_CONCEPTS,CONCEPT_CITY>Cities<e> it owns when the Wonder is completed. Cities founded or conquered later do not get one.
 [END]
 
 [WONDER_INTERNET_HISTORICAL]
@@ -10912,11 +10912,11 @@ Costs:
 
 [WONDER_NATIONAL_SHIELD_STATISTICS]
 Gives:
-Creates a free <L:DATABASE_BUILDINGS,IMPROVE_FORCEFIELD>Forcefield<e> in each city in the host empire
+Creates a free <L:DATABASE_BUILDINGS,IMPROVE_FORCEFIELD>Forcefield<e> in each city the host empire owns when the Wonder is completed (not in cities founded or conquered later)
 [END]
 
 [WONDER_NATIONAL_SHIELD_GAMEPLAY]
-The national shield creates a <L:DATABASE_BUILDINGS,IMPROVE_FORCEFIELD>Forcefield<e> in every city, increasing city <L:DATABASE_CONCEPTS,CONCEPT_DEFENSE>Defenses<e> considerably.
+The national shield creates a <L:DATABASE_BUILDINGS,IMPROVE_FORCEFIELD>Forcefield<e> in every city the host empire owns when the Wonder is completed, increasing city <L:DATABASE_CONCEPTS,CONCEPT_DEFENSE>Defenses<e> considerably. Cities founded or conquered later do not get one.
 [END]
 
 [WONDER_NATIONAL_SHIELD_HISTORICAL]
