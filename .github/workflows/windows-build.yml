@@ -28,7 +28,20 @@ jobs:
       CDKDIR: ${{ github.workspace }}\bin
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+
+      - name: Install the VS 2017 (v141) build tools
+        # Most CTP2 projects use the v141 toolset, which the runner image lacks.
+        shell: pwsh
+        run: |
+          $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+          $vs = & "$installer\vswhere.exe" -latest -products * -property installationPath
+          $p = Start-Process "$installer\vs_installer.exe" -Wait -PassThru -ArgumentList @(
+            'modify', '--installPath', "`"$vs`"",
+            '--add', 'Microsoft.VisualStudio.Component.VC.v141.x86.x64',
+            '--quiet', '--norestart', '--nocache')
+          if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { throw "VS installer failed with exit code $($p.ExitCode)" }
+          Get-ChildItem "$vs\VC\Tools\MSVC" | Select-Object -ExpandProperty Name
 
       - name: Install NASM into Visual Studio
         shell: pwsh
