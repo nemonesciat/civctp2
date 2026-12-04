@@ -72,6 +72,10 @@ public:
 
 	aui_MovieManager* CreateMovieManager( void );
 
+	// Applies the SharpScaling and IntegerScaling options to the screen
+	// at once, without recreating it.
+	void ApplyScalingOptions(void);
+
 	virtual AUI_ERRCODE SDLDrawScreen( void );
 
 protected:

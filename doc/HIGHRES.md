@@ -51,11 +51,20 @@ On a 3840x2160 screen, **1920x1080 with `SharpScaling=Yes`** gives an exact 2x s
 every game pixel becomes a sharp 2x2 block that fills the screen, 16:9, with no blur
 and no borders. At 2560x1440, 1280x720 does the same. Default behaviour is unchanged.
 
+Both are also switches on the Graphics options screen (**Sharp Scaling** and
+**Whole-Number Scaling Only**), and take effect at once.
+
 Still to do in this step:
-- Options in the graphics screen, not just `userprofile.txt`.
 - A "desktop resolution / N" choice, so players don't have to work out the size.
 
 ### 2. Widescreen layout fixes
+
+Checked in game at 1920x1080 (2026-12-04): windows centre correctly and the top bar,
+minimap and control panel anchor to the screen edges. What still looks 4:3 is the size
+of the interface (original pixel size) and the 800x600 menu screens on black, which
+step 3 addresses. A top-bar drop-down menu was seen staying on screen after closing;
+not yet reproduced. A closer map zoom touches many places that assume 96-pixel tiles
+are the largest (`k_ZOOM_LARGEST` paths in `tiledmap.cpp`, `tiledraw.cpp`), so it waits.
 
 - Let the control panel span the screen width, or centre it; today it's fixed at
   800 pixels at the bottom right (`controlpanelwindow.cpp`, `controlpanel.cpp`).
