@@ -110,17 +110,28 @@ Design:
   later it can draw at the real size with a 2x zoom level.
 
 Increments, each safe to merge because `UIScale=1` behaves exactly as before:
-1. Plumbing: `UIScale`, surface scale, scale-aware blitter, a real-size screen with
-   1x windows enlarged on the way to it, mouse mapping. Looks like today's sharp
-   scaling; proves the path and measures performance at 4K.
-2. 2x window and control surfaces, scale-aware primitives and fonts: crisp text.
-3. HD art loading.
+1. **Done** (`feature/ui-scale`). Plumbing: `UIScale`, surface scale, scale-aware
+   blitter, a real-size screen with 1x windows enlarged on the way to it, mouse
+   mapping, an enlarged cursor. No slowdown noticed at 4K.
+2. **Done** (`feature/ui-scale-text`). Interface windows at real resolution; text
+   drawn natively from a font at twice the point size, placed by the original layout.
+   Lines, frames, bevels, icons and other direct pixel drawing go through
+   `ScaledDraw` (`ui/aui_utils/scaleddraw.h`): they draw at 1x on a reduced copy and
+   only the pixels they change are written back, enlarged.
+3. **Done** (`feature/ui-scale-hd-art`). HD art: each image gets its HD version from
+   `ctp2_data/hd2x/` as a companion surface (`aui_Surface::HiRes`), which the blitter
+   uses on 2x surfaces. Code that reads image pixels directly keeps the original.
 4. The remaining direct pixel drawing, screen by screen; label alignment audit
    (centre on the button face where the bevel is lopsided).
 5. The map at real resolution.
 
-Risks: the 16-bit software renderer at 4K moves 4x the pixels of 1080p (measured in
-increment 1), and some direct pixel code will only show up as glitches in testing.
+Risks: some direct pixel code will only show up as glitches in testing. Known gaps:
+the text on the startup splash screen; movies inside windows (wonder movies) may be
+placed wrongly; the cursor is the original art, enlarged.
+
+**Trying it:** set the resolution to the screen's (for example `ScreenResWidth=3840`,
+`ScreenResHeight=2160`) and `UIScale=2` in `userprofile.txt`, and install the HD art
+(below). The interface then has the same layout as 1920x1080, drawn at 4K.
 
 ### HD art
 
@@ -135,6 +146,7 @@ machine from their own copy of the game**, with the tools in [`tools/hdui/`](../
 | `mock_window.py` | A mock window built from the real art, today vs HD, with labels centred in their buttons. |
 | `remaster.py` | Redraws the standard button frame (`b1_*_nodule`) from a model of the original, crisp at any size, in its normal, highlighted and pressed states. |
 | `preview_page.py` | An HTML preview page of all of the above. |
+| `install.py` | Writes the HD art to `ctp2_data/hd2x/` as 16-bit Targa files, where the game loads it with `UIScale=2`. Git-ignored. |
 
 Output goes to `local/hd-ui/`, which is git-ignored. Full run: 2,297 images (36.5
 megapixels) take a few minutes.
@@ -142,6 +154,7 @@ megapixels) take a few minutes.
 ```powershell
 py -3.13 -I tools/hdui/extract.py ctp2_data local/hd-ui/original
 py -3.13 -I tools/hdui/upscale.py local/hd-ui/original local/hd-ui/hd2x --tga
+py -3.13 -I tools/hdui/install.py local/hd-ui/hd2x ctp2_data
 py -3.13 -I tools/hdui/mock_window.py local/hd-ui/original local/hd-ui/hd2x ctp2_data/default/uidata/fonts local/hd-ui/preview
 py -3.13 -I tools/hdui/preview_page.py ctp2_data/default/uidata/layouts local/hd-ui
 ```
