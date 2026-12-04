@@ -1,0 +1,72 @@
+# Builds CTP2 on Windows with Visual Studio 2022 for every push and pull request,
+# so changes that break the Windows build are caught straight away.
+# Setup mirrors "Building on Windows" in OVERHAUL.md.
+
+name: Windows build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.configuration }} x64
+    runs-on: windows-2022
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: [Final-SDL]
+
+    env:
+      # Parser tools (flex, byacc) used by the custom build steps.
+      CDKDIR: ${{ github.workspace }}\bin
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install the VS 2017 (v141) build tools
+        # Most CTP2 projects use the v141 toolset, which the runner image lacks.
+        shell: pwsh
+        run: |
+          $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+          $vs = & "$installer\vswhere.exe" -latest -products * -property installationPath
+          $p = Start-Process "$installer\vs_installer.exe" -Wait -PassThru -ArgumentList @(
+            'modify', '--installPath', "`"$vs`"",
+            '--add', 'Microsoft.VisualStudio.Component.VC.v141.x86.x64',
+            '--quiet', '--norestart', '--nocache')
+          if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { throw "VS installer failed with exit code $($p.ExitCode)" }
+          Get-ChildItem "$vs\VC\Tools\MSVC" | Select-Object -ExpandProperty Name
+
+      - name: Install NASM into Visual Studio
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          Write-Host "Visual Studio: $vs"
+          Expand-Archive NASM\nasm-2.16.03-win64.zip -DestinationPath $env:RUNNER_TEMP\nasm
+          Copy-Item "$env:RUNNER_TEMP\nasm\nasm-2.16.03\nasm.exe" "$vs\VC\"
+          foreach ($bc in Get-ChildItem "$vs\MSBuild\Microsoft\VC\*\BuildCustomizations" -Directory) {
+            Copy-Item NASM\nasm.props, NASM\nasm.targets, NASM\nasm.xml $bc.FullName
+          }
+          & "$vs\VC\nasm.exe" -v
+
+      - name: Create tmp folder on the build drive
+        shell: pwsh
+        run: New-Item -ItemType Directory -Force "$((Get-Location).Drive.Root)tmp" | Out-Null
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Build
+        run: msbuild ctp2_code\ctp\civctp.sln /m /nologo /v:minimal /p:Configuration=${{ matrix.configuration }} /p:Platform=x64
+
+      - name: Check the game executable exists
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem ctp2_code\ctp\x64\ctp2*.exe
+          if (-not $exe) { throw "No ctp2 executable was produced" }
+          $exe | Format-Table Name, Length
