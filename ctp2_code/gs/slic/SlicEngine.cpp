@@ -65,6 +65,7 @@
 
 #include "c3.h"
 #include "SlicEngine.h"
+#include "aibench.h"                // scentest_SlicError
 
 #include <iterator>
 #include <list>
@@ -991,6 +992,9 @@ void SlicEngine::AddBuiltinFunctions()
 	m_functionHash->Add(new Slic_CreateWonder);
 	m_functionHash->Add(new Slic_UnitMovementLeft);
 	m_functionHash->Add(new Slic_GetStoredProduction);
+	m_functionHash->Add(new Slic_TestLog);
+	m_functionHash->Add(new Slic_TestCheck);
+	m_functionHash->Add(new Slic_TestFinish);
 
 }
 
@@ -1037,7 +1041,7 @@ bool SlicEngine::Load(std::basic_string<MBCHAR> const & a_File, sint32 filenum)
 	        slicif_run_parser(const_cast<MBCHAR *>(a_File.c_str()), symStart)
 	    );
 
-	if (!isParsedOk)
+	if (!isParsedOk && !scentest_SlicError(slic_parser_error_text))
 	{
 		c3errors_ErrorDialog(a_File.c_str(), "%s", slic_parser_error_text);
 	}

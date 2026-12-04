@@ -148,6 +148,7 @@
 #include "MapFile.h"
 #include "SlicStruct.h"
 #include "SpecialEffectRecord.h"
+#include "aibench.h"                // scentest_*
 #include "Globals.h"
 #include "wonderutil.h"
 #include "ConstRecord.h"
@@ -3598,9 +3599,8 @@ SFN_ERROR Slic_CreateCity::Call(SlicArgList *args)
 	if (args->Count() > 3) {
 		if(args->m_argValue[3].m_type == SA_TYPE_INT_VAR) {
 			SlicSymbolData *sym = args->m_argValue[3].m_symbol;
-			if(sym->GetType() == SLIC_SYM_CITY) {
-				sym->SetCity(city);
-			}
+			// SetCity also fills a city_t variable (a struct symbol)
+			sym->SetCity(city);
 		}
 	}
 	return SFN_ERROR_OK;
@@ -3699,9 +3699,8 @@ SFN_ERROR Slic_CreateCoastalCity::Call(SlicArgList *args)
 	if(args->Count() > 3) {
 		if(args->m_argValue[3].m_type == SA_TYPE_INT_VAR) {
 			SlicSymbolData *sym = args->m_argValue[3].m_symbol;
-			if(sym->GetType() == SLIC_SYM_CITY) {
-				sym->SetCity(city);
-			}
+			// SetCity also fills a city_t variable (a struct symbol)
+			sym->SetCity(city);
 		}
 	}
 	return SFN_ERROR_OK;
@@ -7887,5 +7886,95 @@ SFN_ERROR Slic_GetStoredProduction::Call(SlicArgList *args)
 
 	m_result.m_int = city.GetStoredCityProduction();
 
+	return SFN_ERROR_OK;
+}
+
+//----------------------------------------------------------------------------
+//
+// Scenario test functions (see aibench.h and tools/scentest/README.md)
+//
+//----------------------------------------------------------------------------
+
+namespace
+{
+	// Formats args[first] (a string) with the integer arguments after it:
+	// each %d takes the next one, %% is a percent sign.
+	bool FormatTestText(SlicArgList * args, sint32 first, char * text, size_t size)
+	{
+		char * format = NULL;
+		if (!args->GetString(first, format) || !format)
+			return false;
+
+		size_t      n       = 0;
+		sint32      next    = first + 1;
+		for (char const * c = format; *c && n + 1 < size; ++c)
+		{
+			if (c[0] == '%' && c[1] == 'd')
+			{
+				sint32 value = 0;
+				if (next < static_cast<sint32>(args->Count()))
+				{
+					args->GetInt(next, value);
+				}
+				++next;
+				n += snprintf(text + n, size - n, "%d", value);
+				if (n >= size) n = size - 1;
+				++c;
+			}
+			else if (c[0] == '%' && c[1] == '%')
+			{
+				text[n++] = '%';
+				++c;
+			}
+			else
+			{
+				text[n++] = *c;
+			}
+		}
+		text[n] = '\0';
+		return true;
+	}
+}
+
+// TestLog(text, int...): writes a LOG line to the test result.
+SFN_ERROR Slic_TestLog::Call(SlicArgList *args)
+{
+	if (args->Count() < 1)
+		return SFN_ERROR_NUM_ARGS;
+
+	char text[1024];
+	if (!FormatTestText(args, 0, text, sizeof(text)))
+		return SFN_ERROR_TYPE_ARGS;
+
+	scentest_Log(text);
+	return SFN_ERROR_OK;
+}
+
+// TestCheck(condition, text, int...): writes a PASS or FAIL line to the test
+// result; returns the condition.
+SFN_ERROR Slic_TestCheck::Call(SlicArgList *args)
+{
+	if (args->Count() < 2)
+		return SFN_ERROR_NUM_ARGS;
+
+	sint32 condition;
+	if (!args->GetInt(0, condition))
+		return SFN_ERROR_TYPE_ARGS;
+
+	char text[1024];
+	if (!FormatTestText(args, 1, text, sizeof(text)))
+		return SFN_ERROR_TYPE_ARGS;
+
+	m_result.m_int = scentest_Check(condition != 0, text) ? 1 : 0;
+	return SFN_ERROR_OK;
+}
+
+// TestFinish(): the test is done, the game ends with the test result.
+SFN_ERROR Slic_TestFinish::Call(SlicArgList *args)
+{
+	if (args->Count() != 0)
+		return SFN_ERROR_NUM_ARGS;
+
+	scentest_Finish();
 	return SFN_ERROR_OK;
 }

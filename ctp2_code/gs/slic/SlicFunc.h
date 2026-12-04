@@ -645,5 +645,9 @@ SLICFUNC(SFR_INT, CreateBuilding)
 SLICFUNC(SFR_INT, CreateWonder)
 SLICFUNC(SFR_INT, UnitMovementLeft)
 SLICFUNC(SFR_INT, GetStoredProduction)
+//Scenario test functions (see tools/scentest/README.md)
+SLICFUNC(SFR_VOID, TestLog)
+SLICFUNC(SFR_INT, TestCheck)
+SLICFUNC(SFR_VOID, TestFinish)
 
 #endif // __SLICFUNC_H__
