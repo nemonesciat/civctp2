@@ -29,6 +29,9 @@
 //                          saving unless aibench:<turns> is given as well.
 //   aibenchwatch           Do not fast-forward the director (unit animations
 //                          play as in a normal game; slower).
+//   aibenchcapture:<0|1>   Switch the "city capture options" game rule (raze,
+//                          liberate or occupy a captured city) off or on when
+//                          the autoplay starts; otherwise the save's setting.
 //   windowdisplay:<n>      Open the window on display <n> (0-based SDL index).
 //
 //----------------------------------------------------------------------------
@@ -49,5 +52,11 @@ bool aibench_WantsNewGame();
 void aibench_PrepareNewGame();  // after InitializeApp, before StartGame
 void aibench_Frame();           // once per main loop iteration
 void aibench_NewYear();         // a new round starts (all players have moved)
+
+// Counters for the CSV, called from the game; they do nothing unless the
+// autoplay runs and never change the game.
+void aibench_UnitHealed(sint32 owner, double hp);  // a unit regained hp at the end of a turn
+void aibench_UnitOutOfFuel(sint32 owner);          // a unit crashed for lack of fuel
+void aibench_CityRazed(sint32 player);             // an AI razed a city it had just captured
 
 #endif

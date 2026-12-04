@@ -102,6 +102,7 @@
 #include "SlicObject.h"
 #include "profileDB.h"
 #include "GameSettings.h"
+#include "aibench.h"                    // aibench_UnitOutOfFuel
 
 extern Pollution *  g_thePollution;
 
@@ -166,6 +167,7 @@ void Unit::RemoveAllReferences(const CAUSE_REMOVE_ARMY cause, PLAYER_INDEX kille
 			}
 			break;
 		case CAUSE_REMOVE_ARMY_OUTOFFUEL:
+			aibench_UnitOutOfFuel(GetOwner());
 			g_slicEngine->RunOutOfFuelTriggers(*this);
 			break;
 		case CAUSE_REMOVE_ARMY_NO_MAT_SUPPORT:

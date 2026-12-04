@@ -50,6 +50,8 @@ def main():
     ap.add_argument('--watch', action='store_true', help='play animations (slow)')
     ap.add_argument('--no-reseed', action='store_true',
                     help='do not reseed: every repeat replays the save exactly (games are deterministic)')
+    ap.add_argument('--opt', action='append', default=[],
+                    help='extra game option, e.g. --opt aibenchcapture:1 (repeatable)')
     ap.add_argument('--force', action='store_true', help='overwrite an existing result set')
     args = ap.parse_args()
 
@@ -77,7 +79,7 @@ def main():
     exe = os.path.join(bench, 'ctp2.exe')
     manifest = {
         'label': args.label, 'turns': args.turns, 'repeats': args.repeats,
-        'reseed': not args.no_reseed,
+        'reseed': not args.no_reseed, 'options': args.opt,
         'started': datetime.datetime.now().isoformat(timespec='seconds'),
         'exe_mtime': datetime.datetime.fromtimestamp(os.path.getmtime(exe)).isoformat(timespec='seconds'),
         'exe_size': os.path.getsize(exe), 'git': git_info(), 'starts': starts, 'games': [],
@@ -106,6 +108,7 @@ def main():
                 opts.append('aibenchseed:%d' % r)
             if args.watch:
                 opts.append('aibenchwatch')
+            opts += args.opt
             proc = common.start_game(bench, opts, load=s)
             running.append((proc, time.time(), s, name, r, csv))
             print('  started %s repeat %d' % (name, r), flush=True)

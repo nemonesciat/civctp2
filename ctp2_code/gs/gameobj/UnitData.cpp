@@ -167,6 +167,7 @@
 #include "Wormhole.h"
 #include "GovernmentRecord.h"
 #include "GameSettings.h"
+#include "aibench.h"                    // aibench_UnitHealed
 
 #ifdef _DEBUG
 #include "aui.h"
@@ -3144,6 +3145,8 @@ void UnitData::EndTurn()
 
 			m_hp = std::min(m_hp, maxHp);
 		}
+
+		aibench_UnitHealed(m_owner, m_hp - origHP);
 	}
 
 	if(rec->GetNoFuelThenCrash()) {

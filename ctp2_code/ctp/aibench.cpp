@@ -43,6 +43,7 @@
 #include "GameEventHook.h"
 #include "GameEventArgList.h"
 #include "GameFile.h"
+#include "GameSettings.h"          // g_theGameSettings
 #include "Gold.h"
 #include "newturncount.h"
 #include "player.h"                 // g_player
@@ -50,7 +51,9 @@
 #include "RandGen.h"                // g_rand
 #include "Score.h"
 #include "SelItem.h"                // g_selected_item
+#include "AICause.h"                // CAUSE_REMOVE_ARMY_OUTOFFUEL
 #include "Unit.h"
+#include "UnitData.h"
 #include "UnitDynArr.h"
 
 extern BOOL             gDone;
@@ -72,6 +75,7 @@ namespace
 	sint32          s_players       = 0;        // new game players, 0: profile
 	sint32          s_mapSize       = -1;       // new game map size, -1: profile
 	bool            s_watch         = false;
+	sint32          s_capture       = -1;       // city capture options rule, -1: save's
 	char            s_outFile[_MAX_PATH]  = "aibench.csv";
 	char            s_saveFile[_MAX_PATH] = "";
 
@@ -96,6 +100,10 @@ namespace
 	sint32          s_inputUnblocks = 0;
 
 	sint32          s_unitsLost[k_MAX_PLAYERS];
+	double          s_hpHealed[k_MAX_PLAYERS];  // hit points regained at turn ends
+	sint32          s_fuelLost[k_MAX_PLAYERS];  // units crashed for lack of fuel
+	sint32          s_captured[k_MAX_PLAYERS];  // cities captured
+	sint32          s_razed[k_MAX_PLAYERS];     // captured cities razed
 	bool            s_present[k_MAX_PLAYERS];
 
 	uint32 const    k_IDLE_KICK_MS     = 2000;
@@ -224,8 +232,10 @@ namespace
 			s_csv = fopen(s_outFile, "w");
 			if (s_csv)
 			{
+				// New columns go at the end, so older scripts and result sets still fit.
 				fprintf(s_csv, "turn,rel_turn,player,civ,alive,score,cities,population,advances,"
-				               "gold,military,units,units_lost,knowledge,land,turn_ms\n");
+				               "gold,military,units,units_lost,knowledge,land,turn_ms,"
+				               "wounded,hp_healed,fuel_lost,captured,razed\n");
 				fflush(s_csv);
 			}
 			else
@@ -235,6 +245,13 @@ namespace
 		}
 
 		memset(s_unitsLost, 0, sizeof(s_unitsLost));
+		memset(s_fuelLost,  0, sizeof(s_fuelLost));
+		memset(s_captured,  0, sizeof(s_captured));
+		memset(s_razed,     0, sizeof(s_razed));
+		for (sint32 i = 0; i < k_MAX_PLAYERS; ++i)
+		{
+			s_hpHealed[i] = 0.0;
+		}
 		for (sint32 i = 0; i < k_MAX_PLAYERS; ++i)
 		{
 			s_present[i] = (g_player[i] != NULL);
@@ -288,8 +305,39 @@ STDEHANDLER(AiBench_KillUnitEvent)
 	return GEV_HD_Continue;
 }
 
+// Counts captured cities per new owner.
+STDEHANDLER(AiBench_CaptureCityEvent)
+{
+	Unit    city;
+	sint32  newOwner;
+
+	if (args->GetCity(0, city) && args->GetPlayer(0, newOwner)
+	    && newOwner >= 0 && newOwner < k_MAX_PLAYERS)
+	{
+		++s_captured[newOwner];
+	}
+
+	return GEV_HD_Continue;
+}
+
 namespace
 {
+	// Units of a player with less than half of their hit points, the
+	// threshold the AI uses (ArmyData::IsWounded).
+	sint32 CountWounded(Player * player)
+	{
+		sint32 wounded = 0;
+		for (sint32 i = 0; i < player->m_all_units->Num(); ++i)
+		{
+			Unit const & u = player->m_all_units->Access(i);
+			if (u.IsValid() && u.GetHP() < 0.5 * u.AccessData()->CalculateTotalHP())
+			{
+				++wounded;
+			}
+		}
+		return wounded;
+	}
+
 	void StartAutoplay()
 	{
 		g_aiBenchAutoplay = true;
@@ -312,6 +360,13 @@ namespace
 		}
 
 		g_gevManager->AddCallback(GEV_KillUnit, GEV_PRI_Pre, &s_AiBench_KillUnitEvent);
+		g_gevManager->AddCallback(GEV_CaptureCity, GEV_PRI_Pre, &s_AiBench_CaptureCityEvent);
+
+		if (s_capture >= 0 && g_theGameSettings)
+		{
+			g_theGameSettings->SetCityCaptureOptions(s_capture != 0);
+			Log("city capture options %s", s_capture ? "on" : "off");
+		}
 
 		s_startRound   = CurrentRound();
 		s_roundStart   = GetTickCount();
@@ -417,6 +472,10 @@ void aibench_ParseCommandLine(const char * cmdLine)
 	{
 		strcpy(s_saveFile, value);
 		s_enabled = true;
+	}
+	if (GetOption(cmdLine, "aibenchcapture:", value, sizeof(value)))
+	{
+		s_capture = (atoi(value) != 0) ? 1 : 0;
 	}
 	if (strstr(cmdLine, "aibenchwatch"))
 	{
@@ -613,7 +672,7 @@ void aibench_NewYear()
 					if (player->m_advances->HasAdvance(a)) ++advances;
 				}
 
-				fprintf(s_csv, "%d,%d,%d,%s,1,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u\n",
+				fprintf(s_csv, "%d,%d,%d,%s,1,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%d,%.0f,%d,%d,%d\n",
 				        round, rel, i, name,
 				        player->m_score->GetTotalScore(),
 				        player->m_all_cities->Num(),
@@ -625,13 +684,19 @@ void aibench_NewYear()
 				        s_unitsLost[i],
 				        player->GetKnowledgeStrength(),
 				        player->GetLandArea(),
-				        turnMs);
+				        turnMs,
+				        CountWounded(player),
+				        s_hpHealed[i],
+				        s_fuelLost[i],
+				        s_captured[i],
+				        s_razed[i]);
 			}
 			else
 			{
 				sint32 const score = (player && player->m_score) ? player->m_score->GetTotalScore() : 0;
-				fprintf(s_csv, "%d,%d,%d,%s,0,%d,0,0,0,0,0,0,%d,0,0,%u\n",
-				        round, rel, i, name, score, s_unitsLost[i], turnMs);
+				fprintf(s_csv, "%d,%d,%d,%s,0,%d,0,0,0,0,0,0,%d,0,0,%u,0,%.0f,%d,%d,%d\n",
+				        round, rel, i, name, score, s_unitsLost[i], turnMs,
+				        s_hpHealed[i], s_fuelLost[i], s_captured[i], s_razed[i]);
 			}
 		}
 		fflush(s_csv);
@@ -645,5 +710,29 @@ void aibench_NewYear()
 	if (rel >= s_turns)
 	{
 		Finish("turns played");
+	}
+}
+
+void aibench_UnitHealed(sint32 owner, double hp)
+{
+	if (g_aiBenchAutoplay && owner >= 0 && owner < k_MAX_PLAYERS && hp > 0.0)
+	{
+		s_hpHealed[owner] += hp;
+	}
+}
+
+void aibench_UnitOutOfFuel(sint32 owner)
+{
+	if (g_aiBenchAutoplay && owner >= 0 && owner < k_MAX_PLAYERS)
+	{
+		++s_fuelLost[owner];
+	}
+}
+
+void aibench_CityRazed(sint32 player)
+{
+	if (g_aiBenchAutoplay && player >= 0 && player < k_MAX_PLAYERS)
+	{
+		++s_razed[player];
 	}
 }

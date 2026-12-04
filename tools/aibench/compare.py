@@ -13,6 +13,10 @@ seed) and is used for the flag when every game has its partner. A difference
 is flagged * when |t| is at least 2 and ** when at least 3 (needs two or more
 games on each side). Games are deterministic, so a change that does nothing
 gives exactly zero differences.
+
+Newer logs have extra columns (see EXTRA_METRICS); they are shown when at
+least one of the sets has them ("-" for a set without them). wounded is a
+snapshot, so it is averaged over all turns; the others are running totals.
 """
 
 import argparse
@@ -30,6 +34,8 @@ import common  # noqa: E402
 
 METRICS = ['score', 'cities', 'population', 'advances', 'gold', 'military', 'units',
            'units_lost', 'knowledge', 'land']
+# Columns added later; older result sets do not have them.
+EXTRA_METRICS = ['wounded', 'hp_healed', 'fuel_lost', 'captured', 'razed']
 CHECKPOINTS = [25, 50, 100, 150, 200, 300]
 
 
@@ -54,9 +60,21 @@ class Game:
     def civs(self):
         return [p for p in sorted(self.final) if p != 0]
 
+    def has(self, metric):
+        return bool(self.rows) and metric in self.rows[0]
+
     def civ_mean(self, metric, turn=None):
+        if not self.has(metric):
+            return None
         rows = self.final if turn is None else {r['player']: r for r in self.rows if r['rel_turn'] == turn}
         vals = [rows[p][metric] for p in rows if p != 0]
+        return sum(vals) / len(vals) if vals else None
+
+    def turn_mean(self, metric):
+        """Mean over all turns (rel_turn >= 1) and civs."""
+        if not self.has(metric):
+            return None
+        vals = [r[metric] for r in self.rows if r['player'] != 0 and r['rel_turn'] >= 1]
         return sum(vals) / len(vals) if vals else None
 
 
@@ -88,6 +106,9 @@ class ResultSet:
 
     def starts(self):
         return sorted({g.start for g in self.games})
+
+    def has(self, metric):
+        return any(g.has(metric) for g in self.games)
 
 
 def mean_sd(vals):
@@ -169,6 +190,12 @@ def summary_rows(a, b):
     rows = []
     items = [(mt, lambda g, mt=mt: g.civ_mean(mt)) for mt in METRICS]
     items.append(('alive civs', lambda g: sum(1 for p in g.civs() if g.final[p]['alive'])))
+    for mt in EXTRA_METRICS:
+        if a.has(mt) or (b is not None and b.has(mt)):
+            if mt == 'wounded':
+                items.append(('wounded (avg)', lambda g: g.turn_mean('wounded')))
+            else:
+                items.append((mt, lambda g, mt=mt: g.civ_mean(mt)))
     items.append(('turn ms (mean)', lambda g: sum(g.turn_ms) / len(g.turn_ms) if g.turn_ms else None))
     items.append(('turn ms (last 10)', lambda g: sum(g.turn_ms[-10:]) / len(g.turn_ms[-10:]) if g.turn_ms else None))
     items.append(('game seconds', lambda g: sum(g.turn_ms) / 1000.0))
@@ -199,8 +226,8 @@ def per_civ(rs):
         for p in g.civs():
             r = g.final[p]
             civ, vals = out.setdefault((g.start, p), (r['civ'], defaultdict(list)))
-            for mt in METRICS + ['alive']:
-                vals[mt].append(r[mt])
+            for mt in METRICS + EXTRA_METRICS + ['alive']:
+                vals[mt].append(r.get(mt))
     return out
 
 
@@ -249,7 +276,7 @@ def main():
     table(['turn', a.label] + ([b.label, ''] if b else []), rows)
     print()
 
-    metrics = [m for m in args.civ_metrics.split(',') if m in METRICS]
+    metrics = [m for m in args.civ_metrics.split(',') if m in METRICS + EXTRA_METRICS]
     print('Per civ (start save / player / civ), final turn, mean over repeats%s:'
           % ('; A -> B' if b else ''))
     ca = per_civ(a)
