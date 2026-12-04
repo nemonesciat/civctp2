@@ -93,6 +93,9 @@ public:
 
 	MBCHAR *GetSpecificPath(C3DIR dir, MBCHAR *path, BOOL local);
 
+	// The game data folder (ctp2_data), as a full path.
+	MBCHAR *GetDataRootPath(MBCHAR *path) const;
+
 	MBCHAR *GetScenarioRootPath(MBCHAR *path);
 
 	void	SetCurScenarioPath(const MBCHAR *path);

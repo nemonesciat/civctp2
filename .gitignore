@@ -900,3 +900,6 @@ usercritmsgs.txt
 userkeymap.txt
 userprofile.txt
 
+
+# HD interface art generated from your own copy of the game (tools/hdui/install.py)
+ctp2_data/hd2x/

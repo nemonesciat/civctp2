@@ -52,6 +52,20 @@ namespace
 		return &store;
 	}
 
+	// The surface to read from: a source's high-resolution copy (see
+	// aui_Surface::HiRes) when the destination has its scale.
+	aui_Surface * SourceFor(aui_Surface const * dest, aui_Surface * src)
+	{
+		if (!dest || !src) return src;
+		aui_Surface * hi = src->HiRes();
+		if (!hi || hi->Scale() != dest->Scale()) return src;
+		if (hi->GetChromaKey() != src->GetChromaKey())
+		{
+			hi->SetChromaKey(src->GetChromaKey());
+		}
+		return hi;
+	}
+
 	bool IsScaled(aui_Surface const * a, aui_Surface const * b = NULL)
 	{
 		return (a && a->Scale() != 1) || (b && b->Scale() != 1);
@@ -66,6 +80,7 @@ AUI_ERRCODE aui_Blitter::Blt(
 	RECT *srcRect,
 	uint32 flags )
 {
+	srcSurf = SourceFor(destSurf, srcSurf);
 	RECT realSrcRect;
 	if (destSurf && srcSurf && srcRect && IsScaled(destSurf, srcSurf))
 	{
@@ -539,6 +554,7 @@ AUI_ERRCODE aui_Blitter::TileBlt(
 	sint32 anchory,
 	uint32 flags )
 {
+	srcSurf = SourceFor(destSurf, srcSurf);
 	RECT realDestRect, realSrcRect;
 	if (destSurf && srcSurf && srcRect && destRect
 	&&  destSurf->Scale() != srcSurf->Scale()
@@ -1888,6 +1904,7 @@ AUI_ERRCODE aui_Blitter::StencilBlt16(
 	RECT *sourceRect,
 	uint32 flags )
 {
+	sourceSurf = SourceFor(destSurf, sourceSurf);
 	RECT realDestRect, realStencilRect, realSourceRect;
 	destRect    = RealRect(destSurf, destRect, realDestRect);
 	stencilRect = RealRect(stencilSurf, stencilRect, realStencilRect);
@@ -2209,6 +2226,7 @@ AUI_ERRCODE aui_Blitter::StretchBlt(
 	RECT *srcRect,
 	uint32 flags )
 {
+	srcSurf = SourceFor(destSurf, srcSurf);
 	RECT realDestRect, realSrcRect;
 	destRect = RealRect(destSurf, destRect, realDestRect);
 	srcRect  = RealRect(srcSurf, srcRect, realSrcRect);

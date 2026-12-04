@@ -1032,3 +1032,14 @@ bool CivPaths::CompareLocals(const MBCHAR *locale1, const wchar_t* locale2) cons
 
 	return true;
 }
+
+MBCHAR *CivPaths::GetDataRootPath(MBCHAR *path) const
+{
+	MBCHAR tempPath[_MAX_PATH];
+	sprintf(tempPath, "%s%s%s", m_hdPath, FILE_SEP, m_dataPath);
+	if (!_fullpath(path, tempPath, _MAX_PATH))
+	{
+		strcpy(path, tempPath);
+	}
+	return path;
+}
