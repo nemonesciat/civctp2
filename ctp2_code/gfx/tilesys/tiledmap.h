@@ -118,6 +118,7 @@ extern TiledMap *   g_tiledMap;
 
 class Army;
 class aui_BitmapFont;
+class MapLabelCanvas;
 class aui_DirtyList;
 class aui_Surface;
 class aui_Window;
@@ -593,35 +594,38 @@ protected:
 	void     PlaceBackground();
 	void     ScrollMapSteps(sint32 columns, sint32 rows);
 	COLORREF GetCityNameColorRef(bool fog, bool isRioting, bool drawQueueEmpty);
-	RECT     DrawCityName(aui_Surface & surf, const MBCHAR * const name, const POINT & position, COLORREF colorRef,
+	RECT     DrawCityName(MapLabelCanvas & canvas, const MBCHAR * const name, const POINT & position, COLORREF colorRef,
 				uint8 alpha);
-	RECT     DrawCityIsCapitol(aui_Surface & surf, const POINT & position, Pixel16 color, uint8 alpha);
-	RECT     DrawCitySleepingUnits(aui_Surface & surf, const POINT & position, Pixel16 color, uint8 alpha);
-	RECT     DrawCityIsWatchful(aui_Surface & surf, const POINT & position, Pixel16 color, uint8 alpha);
-	RECT     DrawCityPopulation(aui_Surface & surf, sint32 population, const RECT & rect, Pixel16 color, uint8 alpha);
-	RECT     DrawCityNextPopulation(aui_Surface & surf, sint32 nextPopulation, const RECT & rect, Pixel16 color,
+	RECT     DrawCityIsCapitol(MapLabelCanvas & canvas, const POINT & position, Pixel16 color, uint8 alpha);
+	RECT     DrawCitySleepingUnits(MapLabelCanvas & canvas, const POINT & position, Pixel16 color, uint8 alpha);
+	RECT     DrawCityIsWatchful(MapLabelCanvas & canvas, const POINT & position, Pixel16 color, uint8 alpha);
+	RECT     DrawCityPopulation(MapLabelCanvas & canvas, sint32 population, const RECT & rect, Pixel16 color, uint8 alpha);
+	RECT     DrawCityNextPopulation(MapLabelCanvas & canvas, sint32 nextPopulation, const RECT & rect, Pixel16 color,
 				uint8 alpha);
-	RECT     DrawCityProductionIcon(aui_Surface & surf, sint32 population, const POINT & position, Pixel16 color,
+	RECT     DrawCityProductionIcon(MapLabelCanvas & canvas, sint32 population, const POINT & position, Pixel16 color,
 				uint8 alpha);
-	RECT     DrawCityBuildItemName(aui_Surface  & surf, const MBCHAR * const name, const POINT & position,
+	RECT     DrawCityBuildItemName(MapLabelCanvas & canvas, const MBCHAR * const name, const POINT & position,
 				COLORREF colorRef, uint8 alpha);
-	RECT     DrawCityBuildItemTime(aui_Surface & surf, sint32 nextPopulation, const RECT & rect, Pixel16 color,
+	RECT     DrawCityBuildItemTime(MapLabelCanvas & canvas, sint32 nextPopulation, const RECT & rect, Pixel16 color,
 				uint8 alpha);
-	RECT     DrawCityIcons(aui_Surface & surf, sint32 owner, bool fog, const RECT & outerCityRect, bool isBioInfected,
+	RECT     DrawCityIcons(MapLabelCanvas & canvas, sint32 owner, bool fog, const RECT & outerCityRect, bool isBioInfected,
 				bool isNanoInfected, bool isConverted, bool isFranchised, bool isInjoined, bool wasHappinessAttacked,
 				sint32 bioInfectedOnwer, sint32 nanoInfectedOwner, sint32 convertedOwner, sint32 convertedLoss,
 				sint32 franchiseOwner, sint32 franchiseLoss, sint32 injoinedOwner, sint32 happinessAttackOwner,
 				bool hasAirport, bool isPollutionRisk, uint8 alpha);
-	RECT     DrawCityEnslaved(aui_Surface & surf, const RECT & outerCityRect, sint32 owner, uint32 slaveBits,
+	RECT     DrawCityEnslaved(MapLabelCanvas & canvas, const RECT & outerCityRect, sint32 owner, uint32 slaveBits,
 				uint8 alpha);
 	//EMOD to add Civ4 Style Icons
-	RECT     DrawCityReligionIcons(aui_Surface & surf, const MapPoint & pos, sint32 owner, const RECT & rect,
+	RECT     DrawCityReligionIcons(MapLabelCanvas & canvas, const MapPoint & pos, sint32 owner, const RECT & rect,
 				bool hasReligionIcon, uint8 alpha);
-	RECT     DrawCitySpecialIcons (aui_Surface & surf, const MapPoint & pos, sint32 owner, const RECT & rect,
+	RECT     DrawCitySpecialIcons (MapLabelCanvas & canvas, const MapPoint & pos, sint32 owner, const RECT & rect,
 				bool hasSpecialIcon, uint8 alpha);
 
 	void     DrawClippedColorizedOverlay(Pixel16 * data, aui_Surface & surface, sint32 x, sint32 y, Pixel16 color,
 				uint8 alpha);
+	// A map icon in a label: DrawClippedColorizedOverlay at the label scale.
+	void     DrawLabelIcon(MapLabelCanvas & canvas, Pixel16 * data, const POINT & dimensions, sint32 x, sint32 y,
+				Pixel16 color, uint8 alpha);
 
 	void     DrawNationalBorders(aui_Surface & surf, const MapPoint & pos);
 	void     DrawColoredBorderEdge(aui_Surface & surf, const MapPoint & pos, Pixel16 color, uint32 borders,

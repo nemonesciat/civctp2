@@ -118,6 +118,7 @@
 #include "TileDrawRoad.h"
 #include "TileInfo.h"
 #include "tileset.h"
+#include "maplabelcanvas.h"
 #include "tileutils.h"
 #include "TradePool.h"
 #include "TradeRoute.h"
@@ -2629,28 +2630,46 @@ void TiledMap::DrawSomeText
 	sint32  width = m_font->GetStringWidth(text);
 	sint32  height = m_font->GetMaxHeight();
 
-	tx = tx - (width / 2);
-	ty = ty - (height / 2);
-
-	RECT		tempRect = {0, 0, width, height};
-	OffsetRect(&tempRect, tx, ty);
-
 	if (mixingPort) {
 		g_screenManager->UnlockSurface();
 	}
 
-    m_font->DrawString(surface, &tempRect, &tempRect, text, 0, bgColorRef, 0);
-	OffsetRect(&tempRect, -1, -1);
-	m_font->DrawString(surface, &tempRect, &tempRect, text, 0, fgColorRef, 0);
+	// The text keeps its interface size, centred on (tx, ty) in map pixels:
+	// see MapLabelCanvas.
+	RECT		tempRect = {0, 0, width, height};
+	RECT		dirtyRect;
+	{
+		MapLabelCanvas canvas(surface, m_uiScale, m_displayFactor);
 
-	tempRect.right++;
-	tempRect.bottom++;
+		tx = canvas.ToLabel(tx) - (width / 2);
+		ty = canvas.ToLabel(ty) - (height / 2);
+
+		OffsetRect(&tempRect, tx, ty);
+
+		RECT footprint = tempRect;
+		InflateRect(&footprint, 2, 2);
+		if (canvas.Begin(&footprint))
+		{
+			aui_Surface * labelSurface = canvas.Surface();
+			m_font->DrawString(labelSurface, &tempRect, &tempRect, text, 0, bgColorRef, 0);
+			OffsetRect(&tempRect, -1, -1);
+			m_font->DrawString(labelSurface, &tempRect, &tempRect, text, 0, fgColorRef, 0);
+		}
+		else
+		{
+			OffsetRect(&tempRect, -1, -1);
+		}
+
+		tempRect.right++;
+		tempRect.bottom++;
+		dirtyRect = canvas.ToMap(tempRect);
+	}
 
 	if (mixingPort) {
 		g_screenManager->LockSurface(surface);
-		AddDirtyRectToMix(tempRect);
+		AddDirtyRectToMix(dirtyRect);
 	} else {
-		AddDirtyRectToMap(tempRect);
+		AddDirtyRectToMap(dirtyRect);
 	}
 }
 
@@ -3429,15 +3448,22 @@ void TiledMap::DrawStartingLocations(aui_Surface *surf, sint32 layer)
 			ScenarioEditor::GetLabel(labelString, playerOrCiv);
 
 			if (m_font) {
+				// The label keeps its interface size, see MapLabelCanvas.
+				MapLabelCanvas canvas(surf, m_uiScale, m_displayFactor);
 				RECT		rect, clipRect, boxRect;
 
 				sint32 width = m_font->GetStringWidth(labelString);
 				sint32 height = m_font->GetMaxHeight();
 
-				rect.left = x;
-				rect.top = y;
-				rect.right = x+width;
-				rect.bottom = y+height;
+				rect.left = canvas.ToLabel(x);
+				rect.top = canvas.ToLabel(y);
+				rect.right = rect.left+width;
+				rect.bottom = rect.top+height;
+
+				RECT footprint = rect;
+				InflateRect(&footprint, 4, 3);
+				if (!canvas.Begin(&footprint)) continue;
+				aui_Surface * labelSurf = canvas.Surface();
 
 				boxRect = rect;
 
@@ -3447,10 +3473,10 @@ void TiledMap::DrawStartingLocations(aui_Surface *surf, sint32 layer)
 
 				if (clipRect.left < 0) clipRect.left = 0;
 				if (clipRect.top < 0) clipRect.top = 0;
-				if (clipRect.right >= surf->Width()) clipRect.right = surf->Width() - 1;
-				if (clipRect.bottom >= surf->Height()) clipRect.bottom = surf->Height() - 1;
+				if (clipRect.right >= labelSurf->Width()) clipRect.right = labelSurf->Width() - 1;
+				if (clipRect.bottom >= labelSurf->Height()) clipRect.bottom = labelSurf->Height() - 1;
 
-				primitives_PaintRect16(surf, &clipRect, g_colorSet->GetColor(COLOR_BLACK));
+				primitives_PaintRect16(labelSurf, &clipRect, g_colorSet->GetColor(COLOR_BLACK));
 
 				InflateRect(&boxRect, 1, 1);
 
@@ -3458,21 +3484,21 @@ void TiledMap::DrawStartingLocations(aui_Surface *surf, sint32 layer)
 
 				if (clipRect.left < 0) clipRect.left = 0;
 				if (clipRect.top < 0) clipRect.top = 0;
-				if (clipRect.right >= surf->Width()) clipRect.right = surf->Width() - 1;
-				if (clipRect.bottom >= surf->Height()) clipRect.bottom = surf->Height() - 1;
+				if (clipRect.right >= labelSurf->Width()) clipRect.right = labelSurf->Width() - 1;
+				if (clipRect.bottom >= labelSurf->Height()) clipRect.bottom = labelSurf->Height() - 1;
 
-				primitives_FrameRect16(surf, &clipRect, g_colorSet->GetColor(COLOR_GREEN));
+				primitives_FrameRect16(labelSurf, &clipRect, g_colorSet->GetColor(COLOR_GREEN));
 
 				clipRect = rect;
 
 				if (clipRect.left < 0) clipRect.left = 0;
 				if (clipRect.top < 0) clipRect.top = 0;
-				if (clipRect.right >= surf->Width()) clipRect.right = surf->Width() - 1;
-				if (clipRect.bottom >= surf->Height()) clipRect.bottom = surf->Height() - 1;
+				if (clipRect.right >= labelSurf->Width()) clipRect.right = labelSurf->Width() - 1;
+				if (clipRect.bottom >= labelSurf->Height()) clipRect.bottom = labelSurf->Height() - 1;
 
-				m_font->DrawString(surf, &rect, &clipRect, labelString, 0,	colorRef,	0);
+				m_font->DrawString(labelSurf, &rect, &clipRect, labelString, 0,	colorRef,	0);
 
-				AddDirtyRectToMix(clipRect);
+				AddDirtyRectToMix(canvas.ToMap(clipRect));
 			}
 		}
 	}

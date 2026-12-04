@@ -76,6 +76,7 @@
 #include "ConstRecord.h"			// g_theConstDB
 #include "pixelutils.h"
 #include "primitives.h"
+#include "scaleddraw.h"
 #include "background.h"
 #include "pointerlist.h"
 #include "dynarr.h"
@@ -88,6 +89,7 @@
 #include "TerrImproveData.h"
 #include "TileInfo.h"
 #include "tileset.h"
+#include "maplabelcanvas.h"
 #include "BaseTile.h"
 #include "colorset.h"               // g_colorSet
 #include "maputils.h"
@@ -2712,6 +2714,19 @@ void TiledMap::DrawClippedColorizedOverlay(Pixel16 * data, aui_Surface & surface
 	}
 }
 
+// A map icon in a label (see MapLabelCanvas): drawn at 1x on label surfaces of
+// scale 1, enlarged through ScaledDraw on a label view with a UI scale.
+void TiledMap::DrawLabelIcon(MapLabelCanvas & canvas, Pixel16 * data, const POINT & dimensions, sint32 x, sint32 y,
+		Pixel16 color, uint8 alpha)
+{
+	aui_Surface * surf = canvas.Surface();
+	if (!surf) return;
+
+	RECT footprint = { x - 2, y - 2, x + dimensions.x + 2, y + dimensions.y + 2 };
+	ScaledDraw scaledDraw(surf, footprint, true);
+	DrawClippedColorizedOverlay(data, *surf, x, y, color, alpha);
+}
+
 sint32 TiledMap::DrawColorizedOverlayIntoMix(Pixel16 *data, sint32 x, sint32 y, Pixel16 color)
 {
 	if (!data || (x < 0) || (y < 0)) return 0;
@@ -3372,19 +3387,25 @@ void TiledMap::DrawWater(void)
 {
 }
 
-void TiledMap::DrawCityNames(aui_Surface * surf, sint32 layer)
+void TiledMap::DrawCityNames(aui_Surface * mapSurf, sint32 layer)
 {
 	if (!m_font) {
 		return;
 	}
+
+	// Labels are drawn in label pixels (logical interface pixels) so they keep
+	// their interface size at every zoom level, see MapLabelCanvas. At label
+	// scale 1 (UIScale 1, display factor 1) those are the map pixels.
+	MapLabelCanvas canvas(mapSurf, m_uiScale, m_displayFactor);
+	aui_Surface * surf = NULL; // the label surface, from the first city drawn
 
 	sint32 showCityProd = g_theProfileDB->IsShowCityProduction();
 
 	bool		fog;
 	uint32		slaveBits = 0;
 
-	sint32 surfWidth = surf->Width();
-	sint32 surfHeight = surf->Height();
+	sint32 surfWidth = canvas.Width();
+	sint32 surfHeight = canvas.Height();
 
 	for (sint32 i = m_mapViewRect.top;i < m_mapViewRect.bottom;i++) {
 		for (sint32 j = m_mapViewRect.left;j < m_mapViewRect.right;j++) {
@@ -3595,6 +3616,8 @@ void TiledMap::DrawCityNames(aui_Surface * surf, sint32 layer)
 					sint32 x,y;
 					maputils_MapXY2PixelXY(mapX, mapY, &x, &y);
 					y-= (sint32)(k_TILE_PIXEL_HEADROOM * m_scale) / 2;
+					x = canvas.ToLabel(x);
+					y = canvas.ToLabel(y);
 
 					// Move city names up if city production is on, so it doesn't cover top of city sprite.
 					if (drawOurCity && showCityProd && buildItemName) {
@@ -3603,6 +3626,9 @@ void TiledMap::DrawCityNames(aui_Surface * surf, sint32 layer)
 
 					if (x >= 0 && y >= 0 && x < surfWidth && y < surfHeight)
 					{
+						if (!canvas.Begin()) return;
+						surf = canvas.Surface();
+
 						SurfaceLock surfaceLock(surf);
 						uint32 alpha = g_theProfileDB->GetShowCityNameAlpha();
 
@@ -3613,28 +3639,28 @@ void TiledMap::DrawCityNames(aui_Surface * surf, sint32 layer)
 						// only show empty queue: when production is not shown
 						COLORREF cityNameColorRef = GetCityNameColorRef(fog, isRioting,
 								drawQueueEmpty && !(drawOurCity && showCityProd && buildItemName));
-						RECT outerCityNameRect = DrawCityName(*surf, name, cityNamePos, cityNameColorRef, alpha);
+						RECT outerCityNameRect = DrawCityName(canvas, name, cityNamePos, cityNameColorRef, alpha);
 
 						if (isCapitol)
 						{
 							POINT capitalIconPos = {outerCityNameRect.right, outerCityNameRect.top - 1 };
-							RECT capitolRect = DrawCityIsCapitol(*surf, capitalIconPos, black, alpha);
+							RECT capitolRect = DrawCityIsCapitol(canvas, capitalIconPos, black, alpha);
 							outerCityNameRect.right += (capitolRect.right - capitolRect.left);
 						}
 						if (hasSleepingUnits)
 						{
 							POINT sleepingUnitsPos = {outerCityNameRect.right - 1, outerCityNameRect.top };
-							RECT sleepingUnitsRect = DrawCitySleepingUnits(*surf, sleepingUnitsPos, playerColor,
+							RECT sleepingUnitsRect = DrawCitySleepingUnits(canvas, sleepingUnitsPos, playerColor,
 									alpha);
 							outerCityNameRect.right += (sleepingUnitsRect.right - sleepingUnitsRect.left - 1);
 						}
 
-						RECT populationRect = DrawCityPopulation(*surf, pop, outerCityNameRect, playerColor, alpha);
+						RECT populationRect = DrawCityPopulation(canvas, pop, outerCityNameRect, playerColor, alpha);
 						outerCityNameRect.left = populationRect.left;
 
 						if (owner == g_selected_item->GetVisiblePlayer())
 						{
-							RECT nextPopulationRect = DrawCityNextPopulation(*surf, nextpop, outerCityNameRect,
+							RECT nextPopulationRect = DrawCityNextPopulation(canvas, nextpop, outerCityNameRect,
 									playerColor, alpha);
 							outerCityNameRect.right = nextPopulationRect.right;
 						}
@@ -3642,7 +3668,7 @@ void TiledMap::DrawCityNames(aui_Surface * surf, sint32 layer)
 						if (isWatchful)
 						{
 							POINT watchfulIconPos = {outerCityNameRect.right, outerCityNameRect.top };
-							RECT watchfulRect = DrawCityIsWatchful(*surf, watchfulIconPos, playerColor, alpha);
+							RECT watchfulRect = DrawCityIsWatchful(canvas, watchfulIconPos, playerColor, alpha);
 							outerCityNameRect.right += (watchfulRect.right - watchfulRect.left + 1);
 						}
 						InflateRect(&outerCityNameRect, 1, 1);
@@ -3650,12 +3676,12 @@ void TiledMap::DrawCityNames(aui_Surface * surf, sint32 layer)
 						if (drawOurCity && showCityProd && buildItemName)
 						{
 							POINT productionPos = { outerCityNameRect.left, outerCityNameRect.bottom - 1 };
-							RECT outerBuildItemRect = DrawCityProductionIcon(*surf, pop, productionPos, playerColor,
+							RECT outerBuildItemRect = DrawCityProductionIcon(canvas, pop, productionPos, playerColor,
 									alpha);
 
 							POINT buildItemNamePos = { outerBuildItemRect.right + 1, outerBuildItemRect.top + 1 };
 							COLORREF buildItemNameColor = GetCityNameColorRef(fog, isRioting, drawQueueEmpty);
-							RECT buildItemNameRect = DrawCityBuildItemName(*surf, buildItemName, buildItemNamePos,
+							RECT buildItemNameRect = DrawCityBuildItemName(canvas, buildItemName, buildItemNamePos,
 									buildItemNameColor, alpha);
 							InflateRect(&buildItemNameRect, 1, 1);
 							primitives_ClippedFrame16(*surf, buildItemNameRect.left, buildItemNameRect.top,
@@ -3663,55 +3689,55 @@ void TiledMap::DrawCityNames(aui_Surface * surf, sint32 layer)
 									buildItemNameRect.bottom - buildItemNameRect.top, playerColor, alpha);
 							outerBuildItemRect.right = buildItemNameRect.right;
 
-							RECT buildItemTimeRect = DrawCityBuildItemTime(*surf, buildItemTime,
+							RECT buildItemTimeRect = DrawCityBuildItemTime(canvas, buildItemTime,
 									outerBuildItemRect, playerColor, alpha);
 							outerBuildItemRect.right = buildItemTimeRect.right;
 
-							AddDirtyRectToMix(outerBuildItemRect);
+							AddDirtyRectToMix(canvas.ToMap(outerBuildItemRect));
 						}
-						RECT cityIconsRect = DrawCityIcons(*surf, owner, fog, outerCityNameRect,isBioInfected,
+						RECT cityIconsRect = DrawCityIcons(canvas, owner, fog, outerCityNameRect,isBioInfected,
 								isNanoInfected, isConverted, isFranchised, isInjoined, wasHappinessAttacked,
 								bioInfectedOwner, nanoInfectedOwner, convertedOwner, convertedLoss, franchiseOwner,
 								franchiseLoss, injoinedOwner, happinessAttackOwner,hasAirport, isPollutionRisk, alpha);
 						if (fog)
 						{
 							cityIconsRect.left -= 1;
-							primitives_ClippedShadowRect16(*surf, cityIconsRect);
+							canvas.ShadowRect(cityIconsRect);
 						}
-						AddDirtyRectToMix(cityIconsRect);
+						AddDirtyRectToMix(canvas.ToMap(cityIconsRect));
 
-						RECT cityEnslavedRect = DrawCityEnslaved(*surf, outerCityNameRect, owner, slaveBits, alpha);
+						RECT cityEnslavedRect = DrawCityEnslaved(canvas, outerCityNameRect, owner, slaveBits, alpha);
 						if (fog) {
-							primitives_ClippedShadowRect16(*surf, cityEnslavedRect);
+							canvas.ShadowRect(cityEnslavedRect);
 						}
-						AddDirtyRectToMix(cityEnslavedRect);
+						AddDirtyRectToMix(canvas.ToMap(cityEnslavedRect));
 
 						primitives_ClippedFrame16(*surf, outerCityNameRect.left, outerCityNameRect.top,
 								outerCityNameRect.right - outerCityNameRect.left,
 								outerCityNameRect.bottom - outerCityNameRect.top, playerColor, alpha);
 						if (fog) {
-							primitives_ClippedShadowRect16(*surf, outerCityNameRect);
+							canvas.ShadowRect(outerCityNameRect);
 						}
-						AddDirtyRectToMix(outerCityNameRect);
+						AddDirtyRectToMix(canvas.ToMap(outerCityNameRect));
 
-						RECT religionIconsRect = DrawCityReligionIcons(*surf, pos, owner, cityIconsRect,
+						RECT religionIconsRect = DrawCityReligionIcons(canvas, pos, owner, cityIconsRect,
 								hasReligionIcon, alpha);
 						if (fog)
 						{
 							religionIconsRect.left -= 1;
-							primitives_ClippedShadowRect16(*surf, religionIconsRect);
+							canvas.ShadowRect(religionIconsRect);
 						}
-						AddDirtyRectToMix(religionIconsRect);
+						AddDirtyRectToMix(canvas.ToMap(religionIconsRect));
 
 						/* As far as could be determined this is not used.
-						RECT specialIconsRect = DrawCitySpecialIcons(*surf, pos, owner, religionIconsRect,
+						RECT specialIconsRect = DrawCitySpecialIcons(canvas, pos, owner, religionIconsRect,
 								hasSpecialIcon, alpha);
 						if (fog)
 						{
 							specialIconsRect.left -= 1;
-							primitives_ClippedShadowRect16(*surf, specialIconsRect);
+							canvas.ShadowRect(specialIconsRect);
 						}
-						AddDirtyRectToMix(specialIconsRect);
+						AddDirtyRectToMix(canvas.ToMap(specialIconsRect));
 						*/
 					}
 				}
@@ -3736,9 +3762,10 @@ COLORREF TiledMap::GetCityNameColorRef(bool fog, bool isRioting, bool drawQueueE
 	return GetColorRef(COLOR_WHITE);
 }
 
-RECT TiledMap::DrawCityName(aui_Surface & surf, const MBCHAR * const name, const POINT & position, COLORREF colorRef,
+RECT TiledMap::DrawCityName(MapLabelCanvas & canvas, const MBCHAR * const name, const POINT & position, COLORREF colorRef,
 		uint8 alpha)
 {
+	aui_Surface & surf = *canvas.Surface();
 	RECT cityNameRect = {
 			position.x,
 			position.y,
@@ -3747,31 +3774,31 @@ RECT TiledMap::DrawCityName(aui_Surface & surf, const MBCHAR * const name, const
 	};
 	RECT outerNameRect = cityNameRect;
 	InflateRect(&outerNameRect, 2, 1); // expand for borders
-	primitives_ClippedPaint16(surf, outerNameRect.left, outerNameRect.top, outerNameRect.right - outerNameRect.left,
+	canvas.Paint(outerNameRect.left, outerNameRect.top, outerNameRect.right - outerNameRect.left,
 			outerNameRect.bottom - outerNameRect.top, GetColor(COLOR_BLACK), alpha);
 	RECT clipRect = primitives_GetScreenAdjustedRectCopy(&surf, cityNameRect);
 	m_font->DrawString(&surf, &cityNameRect, &clipRect, name, 0, colorRef, 0);
 	return outerNameRect;
 }
 
-RECT TiledMap::DrawCityIsCapitol(aui_Surface & surf, const POINT & position, Pixel16 color, uint8 alpha)
+RECT TiledMap::DrawCityIsCapitol(MapLabelCanvas & canvas, const POINT & position, Pixel16 color, uint8 alpha)
 {
 	static const MAPICON capital = MAPICON_CAPITOL;
 	Pixel16 * capitalIcon = GetTileSet()->GetMapIconData(capital);
 	Assert(capitalIcon);
 	if (capitalIcon)
 	{
-		DrawClippedColorizedOverlay(capitalIcon, surf, position.x, position.y, color, alpha);
+		POINT iconDimensions = GetTileSet()->GetMapIconDimensions(capital);
+		DrawLabelIcon(canvas, capitalIcon, iconDimensions, position.x, position.y, color, alpha);
 
 		// Draw over borders
-		POINT iconDimensions = GetTileSet()->GetMapIconDimensions(capital);
 		RECT border = { position.x, position.y, position.x + iconDimensions.x, position.y + iconDimensions.y };
 		return border;
 	}
 	return RECT { position.x, position.y, position.x, position.y };
 }
 
-RECT TiledMap::DrawCitySleepingUnits(aui_Surface & surf, const POINT & position, Pixel16 color, uint8 alpha)
+RECT TiledMap::DrawCitySleepingUnits(MapLabelCanvas & canvas, const POINT & position, Pixel16 color, uint8 alpha)
 {
 	static const MAPICON sleepingUnits = MAPICON_SLEEPINGUNITS;
 	Pixel16 * sleepingUnitsIcon = GetTileSet()->GetMapIconData(sleepingUnits);
@@ -3780,15 +3807,15 @@ RECT TiledMap::DrawCitySleepingUnits(aui_Surface & surf, const POINT & position,
 	{
 		POINT iconDimensions = GetTileSet()->GetMapIconDimensions(MAPICON_SLEEPINGUNITS);
 		RECT rect = { position.x, position.y, position.x + iconDimensions.x + 1, position.y + iconDimensions.y + 1 };
-		primitives_ClippedPaint16(surf, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top,
+		canvas.Paint(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top,
 				GetColor(COLOR_BLACK), alpha);
-		DrawClippedColorizedOverlay(sleepingUnitsIcon, surf, position.x, position.y, color, alpha);
+		DrawLabelIcon(canvas, sleepingUnitsIcon, iconDimensions, position.x, position.y, color, alpha);
 		return rect;
 	}
 	return RECT { position.x, position.y, position.x, position.y };
 }
 
-RECT TiledMap::DrawCityIsWatchful(aui_Surface & surf, const POINT & position, Pixel16 color, uint8 alpha)
+RECT TiledMap::DrawCityIsWatchful(MapLabelCanvas & canvas, const POINT & position, Pixel16 color, uint8 alpha)
 {
 	static const MAPICON capital = MAPICON_WATCHFUL;
 	Pixel16 * watchFulIcon = GetTileSet()->GetMapIconData(capital);
@@ -3797,19 +3824,20 @@ RECT TiledMap::DrawCityIsWatchful(aui_Surface & surf, const POINT & position, Pi
 	{
 		POINT iconDimensions = GetTileSet()->GetMapIconDimensions(capital);
 		RECT rect = { position.x+1, position.y, position.x + iconDimensions.x-1, position.y + iconDimensions.y+1 };
-		DrawClippedColorizedOverlay(watchFulIcon, surf, position.x, position.y, color, alpha);
+		DrawLabelIcon(canvas, watchFulIcon, iconDimensions, position.x, position.y, color, alpha);
 		return rect;
 	}
 
 	return RECT { position.x, position.y, position.x, position.y };
 }
 
-RECT TiledMap::DrawCityPopulation(aui_Surface & surf, sint32 population, const RECT & rect, Pixel16 color, uint8 alpha)
+RECT TiledMap::DrawCityPopulation(MapLabelCanvas & canvas, sint32 population, const RECT & rect, Pixel16 color, uint8 alpha)
 {
+	aui_Surface & surf = *canvas.Surface();
 	MBCHAR populationString[80];
 	sprintf(populationString,"%i", population);
 	RECT populationRect = { rect.left - (population < 10 ? 13 : 17), rect.top, rect.left, rect.bottom };
-	primitives_ClippedPaint16(surf, populationRect.left, populationRect.top,
+	canvas.Paint(populationRect.left, populationRect.top,
 			populationRect.right - populationRect.left, populationRect.bottom - populationRect.top, color, alpha);
 	COLOR fontColor = ColorSet::UseDarkFontColor(color) ? COLOR_BLACK : COLOR_WHITE;
 	RECT textRect = { populationRect.left + (population < 10 ? 4 : 2), populationRect.top + 1,
@@ -3819,9 +3847,10 @@ RECT TiledMap::DrawCityPopulation(aui_Surface & surf, sint32 population, const R
 	return populationRect;
 }
 
-RECT TiledMap::DrawCityNextPopulation(aui_Surface & surf, sint32 nextPopulation, const RECT & rect, Pixel16 color,
+RECT TiledMap::DrawCityNextPopulation(MapLabelCanvas & canvas, sint32 nextPopulation, const RECT & rect, Pixel16 color,
 		uint8 alpha)
 {
+	aui_Surface & surf = *canvas.Surface();
 	MBCHAR nextPopulationString[80];
 	if (nextPopulation < THRESHOLD_SLOW_GROWTH) {
 		sprintf(nextPopulationString, "%i", nextPopulation);
@@ -3832,7 +3861,7 @@ RECT TiledMap::DrawCityNextPopulation(aui_Surface & surf, sint32 nextPopulation,
 	sint32 offsetX = nextPopulation < 10 ? 1 : 0;
 	sint32 width = nextPopulation < 10 ? 12 : (nextPopulation < THRESHOLD_SLOW_GROWTH ? 17 : 15);
 	RECT nextPopulationRect = { rect.right + 1, rect.top, rect.right + width, rect.bottom - 1 };
-	primitives_ClippedPaintRect16(surf, nextPopulationRect, GetColor(COLOR_BLACK), alpha);
+	canvas.PaintRect(nextPopulationRect, GetColor(COLOR_BLACK), alpha);
 
 	RECT textRect = { nextPopulationRect.left + 2 + offsetX, nextPopulationRect.top + 1,
 				nextPopulationRect.right - offsetX, nextPopulationRect.bottom - 3 };
@@ -3844,7 +3873,7 @@ RECT TiledMap::DrawCityNextPopulation(aui_Surface & surf, sint32 nextPopulation,
 	return nextPopulationRect;
 }
 
-RECT TiledMap::DrawCityProductionIcon(aui_Surface & surf, sint32 population, const POINT & position, Pixel16 color,
+RECT TiledMap::DrawCityProductionIcon(MapLabelCanvas & canvas, sint32 population, const POINT & position, Pixel16 color,
 		uint8 alpha)
 {
 	const MAPICON production = population > 9 ? MAPICON_PRODUCTIONNEWBIG : MAPICON_PRODUCTIONNEW;
@@ -3854,15 +3883,16 @@ RECT TiledMap::DrawCityProductionIcon(aui_Surface & surf, sint32 population, con
 	{
 		POINT iconDimensions = GetTileSet()->GetMapIconDimensions(production);
 		RECT rect = {position.x, position.y, position.x + iconDimensions.x - 1, position.y + iconDimensions.y };
-		DrawClippedColorizedOverlay(productionIcon, surf, position.x, position.y, color, alpha);
+		DrawLabelIcon(canvas, productionIcon, iconDimensions, position.x, position.y, color, alpha);
 		return rect;
 	}
 	return RECT{ position.x, position.y, position.x, position.y};
 }
 
-RECT TiledMap::DrawCityBuildItemName(aui_Surface & surf, const MBCHAR * const name, const POINT & position,
+RECT TiledMap::DrawCityBuildItemName(MapLabelCanvas & canvas, const MBCHAR * const name, const POINT & position,
 		COLORREF colorRef, uint8 alpha)
 {
+	aui_Surface & surf = *canvas.Surface();
 	sint32 widthBuildItemName  = m_font->GetStringWidth(name);
 	sint32 heightBuildItemName = m_font->GetMaxHeight();
 
@@ -3874,7 +3904,7 @@ RECT TiledMap::DrawCityBuildItemName(aui_Surface & surf, const MBCHAR * const na
 		position.y + m_font->GetMaxHeight() + 2
 	};
 
-	primitives_ClippedPaint16(surf, buildNameItemRect.left, buildNameItemRect.top,
+	canvas.Paint(buildNameItemRect.left, buildNameItemRect.top,
 			buildNameItemRect.right - buildNameItemRect.left, buildNameItemRect.bottom - buildNameItemRect.top,
 			GetColor(COLOR_BLACK), alpha);
 
@@ -3886,9 +3916,10 @@ RECT TiledMap::DrawCityBuildItemName(aui_Surface & surf, const MBCHAR * const na
 	return buildNameItemRect;
 }
 
-RECT TiledMap::DrawCityBuildItemTime(aui_Surface & surf, sint32 buildItemTime, const RECT & rect, Pixel16 color,
+RECT TiledMap::DrawCityBuildItemTime(MapLabelCanvas & canvas, sint32 buildItemTime, const RECT & rect, Pixel16 color,
 		uint8 alpha)
 {
+	aui_Surface & surf = *canvas.Surface();
 	MBCHAR buildItemNameString[80];
 	if (buildItemTime < THRESHOLD_PROD_TIME && buildItemTime != 0) {
 		sprintf(buildItemNameString, "%i", buildItemTime);
@@ -3899,7 +3930,7 @@ RECT TiledMap::DrawCityBuildItemTime(aui_Surface & surf, sint32 buildItemTime, c
 	sint32 offsetX = (buildItemTime == 0 || buildItemTime >= THRESHOLD_PROD_TIME) ? 2 : (buildItemTime < 10 ? 3 : 2);
 	sint32 width = (buildItemTime == 0 || buildItemTime >= THRESHOLD_PROD_TIME) ? 15 : (buildItemTime < 10 ? 12 : 17);
 	RECT builtItemTimeRect = { rect.right, rect.top + 1, rect.right + width, rect.bottom - 1 };
-	primitives_ClippedPaint16(surf, builtItemTimeRect.left, builtItemTimeRect.top,
+	canvas.Paint(builtItemTimeRect.left, builtItemTimeRect.top,
 			builtItemTimeRect.right - builtItemTimeRect.left, builtItemTimeRect.bottom - builtItemTimeRect.top,
 			GetColor(COLOR_BLACK), alpha);
 
@@ -3949,12 +3980,13 @@ RECT TiledMap::DrawCityBuildItemTime(aui_Surface & surf, sint32 buildItemTime, c
 // Remark(s)  :
 //
 //----------------------------------------------------------------------------
-RECT TiledMap::DrawCityIcons(aui_Surface & surf, sint32 owner, bool fog, const RECT & outerCityRect, bool isBioInfected,
+RECT TiledMap::DrawCityIcons(MapLabelCanvas & canvas, sint32 owner, bool fog, const RECT & outerCityRect, bool isBioInfected,
 		bool isNanoInfected, bool isConverted, bool isFranchised, bool isInjoined, bool wasHappinessAttacked,
 		sint32 bioInfectedOwner, sint32 nanoInfectedOwner, sint32 convertedOwner, sint32 convertedLoss,
 		sint32 franchiseOwner, sint32 franchiseLoss, sint32 injoinedOwner, sint32 happinessAttackOwner,
 		bool hasAirport, bool isPollutionRisk, uint8 alpha)
 {
+	aui_Surface & surf = *canvas.Surface();
 	TileSet * tileSet     = GetTileSet();
 	RECT      outerRect   = { outerCityRect.right, outerCityRect.bottom, outerCityRect.right, outerCityRect.bottom };
 	Pixel16   playerColor = GetPlayerColor(owner);
@@ -3968,7 +4000,7 @@ RECT TiledMap::DrawCityIcons(aui_Surface & surf, sint32 owner, bool fog, const R
 		{
 			POINT dimensions = tileSet->GetMapIconDimensions(pollution);
 
-			DrawClippedColorizedOverlay(icon, surf, outerRect.right-1, outerRect.bottom - dimensions.y, playerColor,
+			DrawLabelIcon(canvas, icon, dimensions, outerRect.right - 1, outerRect.bottom - dimensions.y, playerColor,
 					alpha);
 			primitives_ClippedFrame16(surf, outerRect.right - 1, outerRect.bottom - dimensions.y, dimensions.x,
 					dimensions.y, playerColor, alpha);
@@ -3990,7 +4022,7 @@ RECT TiledMap::DrawCityIcons(aui_Surface & surf, sint32 owner, bool fog, const R
 			POINT dimensions = tileSet->GetMapIconDimensions(conversion);
 
 			Pixel16 color = GetPlayerColor(convertedOwner);
-			DrawClippedColorizedOverlay(icon, surf, outerRect.right-1, outerRect.bottom - dimensions.y, color, alpha);
+			DrawLabelIcon(canvas, icon, dimensions, outerRect.right - 1, outerRect.bottom - dimensions.y, color, alpha);
 			primitives_ClippedFrame16(surf, outerRect.right - 1, outerRect.bottom - dimensions.y, dimensions.x,
 					dimensions.y, color, alpha);
 
@@ -4006,7 +4038,7 @@ RECT TiledMap::DrawCityIcons(aui_Surface & surf, sint32 owner, bool fog, const R
 				{
 					RECT darkenRect = {textRect.left - (convertedLoss < 10 ? 3 : 1), textRect.top + 2,
 					                   textRect.right - (convertedLoss < 10 ? 4 : 2),textRect.bottom + 1 };
-					primitives_ClippedShadowRect16(surf, darkenRect);
+					canvas.ShadowRect(darkenRect);
 				}
 				RECT clipRect = primitives_GetScreenAdjustedRectCopy(&surf, textRect);
 				m_font->DrawString(&surf, &textRect, &clipRect, convertedLossString, 0, GetColorRef(COLOR_WHITE));
@@ -4026,7 +4058,7 @@ RECT TiledMap::DrawCityIcons(aui_Surface & surf, sint32 owner, bool fog, const R
 			POINT dimensions = tileSet->GetMapIconDimensions(franchise);
 
 			Pixel16 color = GetPlayerColor(franchiseOwner);
-			DrawClippedColorizedOverlay(icon, surf, outerRect.right-1, outerRect.bottom - dimensions.y, color, alpha);
+			DrawLabelIcon(canvas, icon, dimensions, outerRect.right - 1, outerRect.bottom - dimensions.y, color, alpha);
 			primitives_ClippedFrame16(surf, outerRect.right - 1, outerRect.bottom - dimensions.y, dimensions.x,
 					dimensions.y, color, alpha);
 
@@ -4042,7 +4074,7 @@ RECT TiledMap::DrawCityIcons(aui_Surface & surf, sint32 owner, bool fog, const R
 				{
 					RECT darkenRect = {textRect.left - (franchiseLoss < 10 ? 3 : 1), textRect.top + 2,
 					                   textRect.right - (franchiseLoss < 10 ? 4 : 2),textRect.bottom + 1 };
-					primitives_ClippedShadowRect16(surf, darkenRect);
+					canvas.ShadowRect(darkenRect);
 				}
 				RECT clipRect = primitives_GetScreenAdjustedRectCopy(&surf, textRect);
 				m_font->DrawString(&surf, &textRect, &clipRect, franchiseLossString, 0, GetColorRef(COLOR_WHITE));
@@ -4062,7 +4094,7 @@ RECT TiledMap::DrawCityIcons(aui_Surface & surf, sint32 owner, bool fog, const R
 			POINT dimensions = tileSet->GetMapIconDimensions(injunction);
 
 			Pixel16 color = GetPlayerColor(injoinedOwner);
-			DrawClippedColorizedOverlay(icon, surf, outerRect.right-1, outerRect.bottom - dimensions.y, color, alpha);
+			DrawLabelIcon(canvas, icon, dimensions, outerRect.right - 1, outerRect.bottom - dimensions.y, color, alpha);
 			primitives_ClippedFrame16(surf, outerRect.right - 1, outerRect.bottom - dimensions.y, dimensions.x,
 					dimensions.y, color, alpha);
 
@@ -4081,7 +4113,7 @@ RECT TiledMap::DrawCityIcons(aui_Surface & surf, sint32 owner, bool fog, const R
 			POINT dimensions = tileSet->GetMapIconDimensions(unhappy);
 
 			Pixel16 color = GetPlayerColor(happinessAttackOwner);
-			DrawClippedColorizedOverlay(icon, surf, outerRect.right-1, outerRect.bottom - dimensions.y, color, alpha);
+			DrawLabelIcon(canvas, icon, dimensions, outerRect.right - 1, outerRect.bottom - dimensions.y, color, alpha);
 			primitives_ClippedFrame16(surf, outerRect.right - 1, outerRect.bottom - dimensions.y, dimensions.x,
 					dimensions.y, color, alpha);
 
@@ -4103,7 +4135,7 @@ RECT TiledMap::DrawCityIcons(aui_Surface & surf, sint32 owner, bool fog, const R
 			sint32 flashPerioid = (flash > 0) ? GetTickCount() % (flash*2) : 0; // If flash <= 0 no flash
 			Pixel16 color = (flashPerioid > flash) ? GetColor(COLOR_YELLOW) : GetPlayerColor(bioInfectedOwner);
 
-			DrawClippedColorizedOverlay(icon, surf, outerRect.right-1, outerRect.bottom - dimensions.y, color, alpha);
+			DrawLabelIcon(canvas, icon, dimensions, outerRect.right - 1, outerRect.bottom - dimensions.y, color, alpha);
 			primitives_ClippedFrame16(surf, outerRect.right - 1, outerRect.bottom - dimensions.y, dimensions.x,
 					dimensions.y, color, alpha);
 
@@ -4126,7 +4158,7 @@ RECT TiledMap::DrawCityIcons(aui_Surface & surf, sint32 owner, bool fog, const R
 			Pixel16 color = (flashPerioid > flash) ? GetColor(COLOR_YELLOW) : GetPlayerColor(bioInfectedOwner);
 
 
-			DrawClippedColorizedOverlay(icon, surf, outerRect.right-1, outerRect.bottom - dimensions.y, color, alpha);
+			DrawLabelIcon(canvas, icon, dimensions, outerRect.right - 1, outerRect.bottom - dimensions.y, color, alpha);
 			primitives_ClippedFrame16(surf, outerRect.right - 1, outerRect.bottom - dimensions.y, dimensions.x,
 					dimensions.y, color, alpha);
 
@@ -4137,9 +4169,10 @@ RECT TiledMap::DrawCityIcons(aui_Surface & surf, sint32 owner, bool fog, const R
 	return outerRect;
 }
 
-RECT TiledMap::DrawCityEnslaved(aui_Surface & surf, const RECT & outerCityRect, sint32 owner, uint32 slaveBits,
+RECT TiledMap::DrawCityEnslaved(MapLabelCanvas & canvas, const RECT & outerCityRect, sint32 owner, uint32 slaveBits,
 		uint8 alpha)
 {
+	aui_Surface & surf = *canvas.Surface();
 	static const MAPICON slave = MAPICON_SLAVE;
 	Pixel16 * icon = GetTileSet()->GetMapIconData(slave);
 	Assert(icon);
@@ -4155,7 +4188,7 @@ RECT TiledMap::DrawCityEnslaved(aui_Surface & surf, const RECT & outerCityRect, 
 			{
 				outerRect.left -= dimensions.x;
 				outerRect.top = outerRect.bottom - dimensions.y;
-				DrawClippedColorizedOverlay(icon, surf, outerRect.left, outerRect.top, GetPlayerColor(i), alpha);
+				DrawLabelIcon(canvas, icon, dimensions, outerRect.left, outerRect.top, GetPlayerColor(i), alpha);
 				primitives_ClippedFrame16(surf, outerRect.left, outerRect.top, dimensions.x, dimensions.y,
 						GetPlayerColor(i), alpha);
 			}
@@ -4587,54 +4620,69 @@ void TiledMap::DrawChatText()
 			m_chatRect.bottom = rect.bottom = y + height;
 			sint32 c = 0;
 
-			aui_Surface *tempSurf = g_screenManager->GetSurface();
+			aui_Surface *mixSurf = g_screenManager->GetSurface();
 			g_screenManager->UnlockSurface();
 
-			RECT timeRect = { x, 100, x, 100 + height};
-			char timebuf[256];
-			if(g_network.IsActive()) {
-				if(g_network.IsSpeedStyle() && g_selected_item->GetCurPlayer() == g_selected_item->GetVisiblePlayer()) {
-					time_t const timeleft = g_network.GetTurnEndsAt() - time(0);
-					sprintf(timebuf, "%s: %" PRId64, g_theStringDB->GetNameStr("NETWORK_TIME_LEFT"), timeleft);
-					timeRect.right = timeRect.left + m_font->GetStringWidth(timebuf);
-					m_font->DrawString(tempSurf, &timeRect, &timeRect, timebuf, 0, GetColorRef(COLOR_BLACK), 0);
-					OffsetRect(&timeRect, -1, -1);
-					m_font->DrawString(tempSurf, &timeRect, &timeRect, timebuf, 0, GetColorRef(COLOR_WHITE), 0);
-					timeRect.right++;
-					timeRect.bottom++;
-					AddDirtyRectToMix(timeRect);
-				} else {
-					sprintf(timebuf, "%s: %s", g_theStringDB->GetNameStr("NETWORK_CURRENT_PLAYER"), g_player[g_selected_item->GetCurPlayer()] && g_player[g_selected_item->GetCurPlayer()]->m_civilisation->m_id != 0 ? g_player[g_selected_item->GetCurPlayer()]->m_civilisation->GetLeaderName() : "---");
-					timeRect.right = timeRect.left + m_font->GetStringWidth(timebuf);
-					m_font->DrawString(tempSurf, &timeRect, &timeRect, timebuf, 0, GetColorRef(COLOR_BLACK), 0);
-					OffsetRect(&timeRect, -1, -1);
-					COLOR      color = g_colorSet->ComputePlayerColor(g_selected_item->GetCurPlayer());
-					m_font->DrawString(tempSurf, &timeRect, &timeRect, timebuf, 0, GetColorRef(color), 0);
-					timeRect.right++;
-					timeRect.bottom++;
-					AddDirtyRectToMix(timeRect);
+			{
+			// The chat sits at a fixed place over the map: positions and text
+			// are in label pixels (logical interface pixels), see
+			// MapLabelCanvas; m_chatRect ends up in map pixels.
+			MapLabelCanvas canvas(mixSurf, m_uiScale, m_displayFactor);
+			RECT footprint = { x - 2, 100 - 2, canvas.Width(), y + height + 2 };
+			aui_Surface *tempSurf = canvas.Begin(&footprint) ? canvas.Surface() : NULL;
+			if (tempSurf)
+			{
+				RECT timeRect = { x, 100, x, 100 + height};
+				char timebuf[256];
+				if(g_network.IsActive()) {
+					if(g_network.IsSpeedStyle() && g_selected_item->GetCurPlayer() == g_selected_item->GetVisiblePlayer()) {
+						time_t const timeleft = g_network.GetTurnEndsAt() - time(0);
+						sprintf(timebuf, "%s: %" PRId64, g_theStringDB->GetNameStr("NETWORK_TIME_LEFT"), timeleft);
+						timeRect.right = timeRect.left + m_font->GetStringWidth(timebuf);
+						m_font->DrawString(tempSurf, &timeRect, &timeRect, timebuf, 0, GetColorRef(COLOR_BLACK), 0);
+						OffsetRect(&timeRect, -1, -1);
+						m_font->DrawString(tempSurf, &timeRect, &timeRect, timebuf, 0, GetColorRef(COLOR_WHITE), 0);
+						timeRect.right++;
+						timeRect.bottom++;
+						AddDirtyRectToMix(canvas.ToMap(timeRect));
+					} else {
+						sprintf(timebuf, "%s: %s", g_theStringDB->GetNameStr("NETWORK_CURRENT_PLAYER"), g_player[g_selected_item->GetCurPlayer()] && g_player[g_selected_item->GetCurPlayer()]->m_civilisation->m_id != 0 ? g_player[g_selected_item->GetCurPlayer()]->m_civilisation->GetLeaderName() : "---");
+						timeRect.right = timeRect.left + m_font->GetStringWidth(timebuf);
+						m_font->DrawString(tempSurf, &timeRect, &timeRect, timebuf, 0, GetColorRef(COLOR_BLACK), 0);
+						OffsetRect(&timeRect, -1, -1);
+						COLOR      color = g_colorSet->ComputePlayerColor(g_selected_item->GetCurPlayer());
+						m_font->DrawString(tempSurf, &timeRect, &timeRect, timebuf, 0, GetColorRef(color), 0);
+						timeRect.right++;
+						timeRect.bottom++;
+						AddDirtyRectToMix(canvas.ToMap(timeRect));
+					}
+				}
+	
+				PointerList<ChatText>::Walker walk(&g_network.GetChatList()->m_list);
+				for(; walk.IsValid() && c < k_NUM_CHAT_LINES; walk.Next(), c++)
+				{
+					rect.right = rect.left + m_font->GetStringWidth(walk.GetObj()->m_text);
+					m_chatRect.right = std::max(m_chatRect.right, rect.right);
+					rect.top -= height;
+					m_chatRect.top -= height;
+					COLOR      color = g_colorSet->ComputePlayerColor(walk.GetObj()->m_sender);
+					m_font->DrawString(tempSurf, &rect, &rect, walk.GetObj()->m_text, 0, GetColorRef(COLOR_BLACK), 0);
+					OffsetRect(&rect, -1, -1);
+					m_font->DrawString(tempSurf, &rect, &rect, walk.GetObj()->m_text, 0, GetColorRef(color), 0);
+					OffsetRect(&rect, 1, 1);
+					rect.bottom -= height;
 				}
 			}
-
-			PointerList<ChatText>::Walker walk(&g_network.GetChatList()->m_list);
-			for(; walk.IsValid() && c < k_NUM_CHAT_LINES; walk.Next(), c++)
-			{
-				rect.right = rect.left + m_font->GetStringWidth(walk.GetObj()->m_text);
-				m_chatRect.right = std::max(m_chatRect.right, rect.right);
-				rect.top -= height;
-				m_chatRect.top -= height;
-				COLOR      color = g_colorSet->ComputePlayerColor(walk.GetObj()->m_sender);
-				m_font->DrawString(tempSurf, &rect, &rect, walk.GetObj()->m_text, 0, GetColorRef(COLOR_BLACK), 0);
-				OffsetRect(&rect, -1, -1);
-				m_font->DrawString(tempSurf, &rect, &rect, walk.GetObj()->m_text, 0, GetColorRef(color), 0);
-				OffsetRect(&rect, 1, 1);
-				rect.bottom -= height;
-			}
-			g_screenManager->LockSurface(tempSurf);
 
 			if(c > 0) {
 				m_chatRect.right++;
 				m_chatRect.bottom++;
+			}
+			m_chatRect = canvas.ToMap(m_chatRect);
+			}
+			g_screenManager->LockSurface(mixSurf);
+
+			if(c > 0) {
 				AddDirtyRectToMix(m_chatRect);
 			}
 		}
@@ -4649,9 +4697,10 @@ void TiledMap::AddChatDirtyRectToMap()
 	}
 }
 
-RECT TiledMap::DrawCityReligionIcons(aui_Surface & surf, const MapPoint & pos, sint32 owner, const RECT & rect,
+RECT TiledMap::DrawCityReligionIcons(MapLabelCanvas & canvas, const MapPoint & pos, sint32 owner, const RECT & rect,
 		bool hasReligionIcon, uint8 alpha)
 {
+	aui_Surface & surf = *canvas.Surface();
 	Unit unit;
 	if(!g_theWorld->GetTopVisibleUnit(pos,unit)) {
 		return rect;
@@ -4676,7 +4725,7 @@ RECT TiledMap::DrawCityReligionIcons(aui_Surface & surf, const MapPoint & pos, s
 					Assert(icon);
 					if (icon)
 					{
-						DrawClippedColorizedOverlay(icon, surf, outerRect.right - 1, outerRect.bottom - dimensions.y,
+						DrawLabelIcon(canvas, icon, dimensions, outerRect.right - 1, outerRect.bottom - dimensions.y,
 						                            playerColor, alpha);
 						primitives_ClippedFrame16(surf, outerRect.right - 1, outerRect.bottom - dimensions.y,
 								dimensions.x, dimensions.y, playerColor, alpha);
@@ -4698,7 +4747,7 @@ RECT TiledMap::DrawCityReligionIcons(aui_Surface & surf, const MapPoint & pos, s
 					Assert(icon);
 					if (icon)
 					{
-						DrawClippedColorizedOverlay(icon, surf, outerRect.right - 1, outerRect.bottom - dimensions.y,
+						DrawLabelIcon(canvas, icon, dimensions, outerRect.right - 1, outerRect.bottom - dimensions.y,
 						                            /*playerColor*/ 0xF800, alpha);
 						primitives_ClippedFrame16(surf, outerRect.right - 1, outerRect.bottom - dimensions.y,
 								dimensions.x, dimensions.y, playerColor, alpha);
@@ -4712,9 +4761,10 @@ RECT TiledMap::DrawCityReligionIcons(aui_Surface & surf, const MapPoint & pos, s
 	return outerRect;
 }
 
-RECT TiledMap::DrawCitySpecialIcons(aui_Surface & surf, const MapPoint & pos, sint32 owner, const RECT & rect,
+RECT TiledMap::DrawCitySpecialIcons(MapLabelCanvas & canvas, const MapPoint & pos, sint32 owner, const RECT & rect,
 		bool hasSpecialIcon, uint8 alpha)
 {
+	aui_Surface & surf = *canvas.Surface();
 	Unit unit;
 	if(!g_theWorld->GetTopVisibleUnit(pos,unit)) {
 		return rect;
@@ -4739,7 +4789,7 @@ RECT TiledMap::DrawCitySpecialIcons(aui_Surface & surf, const MapPoint & pos, si
 					Assert(icon);
 					if (icon)
 					{
-						DrawClippedColorizedOverlay(icon, surf, outerRect.right - 1, outerRect.bottom - dimensions.y,
+						DrawLabelIcon(canvas, icon, dimensions, outerRect.right - 1, outerRect.bottom - dimensions.y,
 						                            playerColor, alpha);
 						primitives_ClippedFrame16(surf, outerRect.right - 1, outerRect.bottom - dimensions.y,
 								dimensions.x, dimensions.y, playerColor, alpha);
@@ -4761,7 +4811,7 @@ RECT TiledMap::DrawCitySpecialIcons(aui_Surface & surf, const MapPoint & pos, si
 					Assert(icon);
 					if (icon)
 					{
-						DrawClippedColorizedOverlay(icon, surf, outerRect.right - 1, outerRect.bottom - dimensions.y,
+						DrawLabelIcon(canvas, icon, dimensions, outerRect.right - 1, outerRect.bottom - dimensions.y,
 								playerColor, alpha);
 						primitives_ClippedFrame16(surf, outerRect.right - 1, outerRect.bottom - dimensions.y,
 								dimensions.x, dimensions.y, playerColor, alpha);
