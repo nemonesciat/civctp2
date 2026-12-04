@@ -264,6 +264,8 @@ ProfileDB::ProfileDB()
     m_showCityProduction                (TRUE),
     m_windowedMode                      (FALSE),
     m_sleepingUnitsBoard                (FALSE),
+    m_sharpScaling                      (FALSE),
+    m_integerScaling                    (FALSE),
     // Add above this line new profile options
     m_vars                              (new PointerList<ProfileVar>),
     m_loadedFromTutorial                (FALSE),
@@ -478,8 +480,13 @@ ProfileDB::ProfileDB()
 #ifdef __AUI_USE_SDL__
 	// Only show with SDL, otherwise unknown how to do window mode
 	Var("WindowedMode"               , PV_BOOL  , &m_windowedMode               , NULL);
+	// How the game image is scaled to the window or screen (SDL only)
+	Var("SharpScaling"               , PV_BOOL  , &m_sharpScaling               , NULL);
+	Var("IntegerScaling"             , PV_BOOL  , &m_integerScaling             , NULL);
 #else
 	Var("WindowedMode"               , PV_BOOL  , &m_windowedMode               , NULL, false);
+	Var("SharpScaling"               , PV_BOOL  , &m_sharpScaling               , NULL, false);
+	Var("IntegerScaling"             , PV_BOOL  , &m_integerScaling             , NULL, false);
 #endif
 
 	Var("SleepingUnitsBoard"          , PV_BOOL  , &m_sleepingUnitsBoard         , NULL);

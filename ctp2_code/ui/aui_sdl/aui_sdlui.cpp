@@ -141,8 +141,13 @@ AUI_ERRCODE aui_SDLUI::CreateNativeScreen( BOOL useExclusiveMode )
 		c3errors_FatalDialog("aui_SDLUI", "SDL renderer creation failed:\n%s\n", SDL_GetError());
 	}
 
-	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "linear");
+	// The game draws into a fixed-size image that SDL scales to the window.
+	// Sharp scaling keeps pixels crisp (best at exact multiples, e.g. a
+	// 1920x1080 game on a 3840x2160 screen); integer scaling only uses
+	// whole-number factors, with a border if the screen is not a multiple.
+	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, g_theProfileDB->IsSharpScaling() ? "nearest" : "linear");
 	SDL_RenderSetLogicalSize(m_SDLRenderer, m_width, m_height);
+	SDL_RenderSetIntegerScale(m_SDLRenderer, g_theProfileDB->IsIntegerScaling() ? SDL_TRUE : SDL_FALSE);
 	m_SDLTexture = SDL_CreateTexture(m_SDLRenderer, aui_SDLSurface::TransformSurfacePixelFormatToSDL(m_pixelFormat),
 		SDL_TEXTUREACCESS_STREAMING, m_width, m_height);
 

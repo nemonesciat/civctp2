@@ -418,6 +418,12 @@ private:
     sint32 m_windowedMode;
     /// Sleeping units automatically board
     sint32 m_sleepingUnitsBoard;
+    /// Scale the game image to the screen with nearest-neighbour filtering
+    /// (sharp pixels) instead of linear filtering (smooth, blurry)
+    sint32 m_sharpScaling;
+    /// Only scale the game image to the screen by whole numbers (2x, 3x),
+    /// leaving a border if the screen is not an exact multiple
+    sint32 m_integerScaling;
 
     PointerList<ProfileVar> *m_vars;
     BOOL m_loadedFromTutorial;
@@ -619,6 +625,8 @@ public:
 
     void SetWindowedMode(BOOL val)                      { m_windowedMode = val; }
     void SetSleepingUnitsBoard(BOOL val)                { m_sleepingUnitsBoard = val; }
+    void SetSharpScaling(BOOL val)                      { m_sharpScaling = val; }
+    void SetIntegerScaling(BOOL val)                    { m_integerScaling = val; }
 
     sint32      GetNPlayers() const             { return m_nPlayers; }
 
@@ -878,6 +886,8 @@ public:
 
     BOOL    IsWindowedMode() const              { return m_windowedMode; }
     BOOL    IsSleepingUnitsBoard() const        { return m_sleepingUnitsBoard; }
+    BOOL    IsSharpScaling() const              { return m_sharpScaling; }
+    BOOL    IsIntegerScaling() const            { return m_integerScaling; }
 };
 
 extern ProfileDB *g_theProfileDB;
