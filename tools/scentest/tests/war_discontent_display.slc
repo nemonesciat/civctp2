@@ -1,0 +1,124 @@
+// civctp2 #389: "Unhappiness due to War Discontent possibly processed wrongly".
+// War Discontent is listed in the city window with 0, yet the city's
+// happiness rises by 1 the turn the entry disappears.
+//
+// War Discontent (PlayHap.cpp) comes from military units outside cities
+// beyond the government's WarDiscontentMaxUnits: (units - max) *
+// WarDiscontentPerUnit, spread over the cities. It only applies to human
+// players, so the test player is made human (DetachRobot); its turns then end
+// by themselves and its units stay where they are.
+//
+// Setup: one city (the capital, so no distance unhappiness) and one military
+// unit more than the government allows outside cities. With Tyranny (0.5 per
+// unit) that is -0.5 War Discontent: a fraction, as in the issue. After one
+// round the units are removed; one round later the entry is gone. The checks:
+// the list shows the entry's value, and the shown total changes by what the
+// list showed.
+
+int_t P;                // the test player
+int_t CITIES;           // cities the war discontent is spread over
+int_t WAR_TRUE;         // values in hundredths of a point, see TestCityHappinessReason
+int_t WAR_SHOWN;
+int_t WAR_LISTED;
+int_t TOTAL_TRUE;
+int_t TOTAL_SHOWN;
+city_t CAPITAL;
+
+void_f RemoveAllUnits()
+{
+	int_t i;
+	unit_t u;
+
+	player[0] = P;
+	for (i = player[0].units - 1; i >= 0; i = i - 1) {
+		GetUnitByIndex(P, i, u);
+		KillUnit(u);
+	}
+}
+
+void_f TestSetup()
+{
+	unit_t u;
+	city_t other;
+	location_t loc;
+	int_t gov;
+	int_t maxUnits;
+	int_t perUnit;
+	int_t i;
+
+	P = 1;
+	DetachRobot(P);
+
+	GetUnitByIndex(P, 0, u);
+	loc = u.location;
+	CreateCity(P, loc, 0, CAPITAL);
+
+	player[0] = P;
+	gov = player[0].govttype;
+	maxUnits = GovernmentDB(gov).WarDiscontentMaxUnits;
+	perUnit = GovernmentDB(gov).WarDiscontentPerUnit;     // in hundredths
+	TestLog("government %d: WarDiscontentMaxUnits %d, WarDiscontentPerUnit %d/100", gov, maxUnits, perUnit);
+
+	// A fraction of a point per city: one unit over the limit, spread over
+	// two cities if a unit costs whole points
+	CITIES = 1;
+	if (perUnit % 100 == 0) {
+		CITIES = 2;
+		CreateCity(P, loc, 5, other);
+	}
+
+	// Only the test's units count
+	RemoveAllUnits();
+	for (i = 0; i < maxUnits + 1; i = i + 1) {
+		CreateUnit(P, UnitDB(UNIT_WARRIOR), loc, 1, u);
+	}
+	player[0] = P;
+	TestLog("player %d: %d cities, %d units outside cities", P, player[0].cities, player[0].units);
+}
+
+void_f TestTurn(int_t round)
+{
+	int_t total;
+	int_t totalShown;
+	int_t war;
+
+	TestLog("round %d: happiness %d/100 (shown %d/100), War Discontent %d/100 (listed %d, shown %d/100)",
+	        round,
+	        TestCityHappiness(CAPITAL, 0), TestCityHappiness(CAPITAL, 1),
+	        TestCityHappinessReason(CAPITAL, "HAPPY_REASON_PEACE_MOVEMENT", 0),
+	        TestCityHappinessReason(CAPITAL, "HAPPY_REASON_PEACE_MOVEMENT", 2),
+	        TestCityHappinessReason(CAPITAL, "HAPPY_REASON_PEACE_MOVEMENT", 1));
+
+	if (round == 2) {
+		// The begin turn of round 2 counted the units
+		WAR_TRUE    = TestCityHappinessReason(CAPITAL, "HAPPY_REASON_PEACE_MOVEMENT", 0);
+		WAR_LISTED  = TestCityHappinessReason(CAPITAL, "HAPPY_REASON_PEACE_MOVEMENT", 2);
+		WAR_SHOWN   = TestCityHappinessReason(CAPITAL, "HAPPY_REASON_PEACE_MOVEMENT", 1);
+		TOTAL_TRUE  = TestCityHappiness(CAPITAL, 0);
+		TOTAL_SHOWN = TestCityHappiness(CAPITAL, 1);
+
+		TestCheck(WAR_TRUE < 0 && WAR_TRUE > -100 && WAR_LISTED == 1,
+		          "setup: War Discontent is a listed fraction of a point (%d/100)", WAR_TRUE);
+		TestCheck(WAR_SHOWN != 0,
+		          "the city window shows War Discontent's value: shown %d/100, value %d/100",
+		          WAR_SHOWN, WAR_TRUE);
+
+		RemoveAllUnits();
+	}
+
+	if (round == 3) {
+		total      = TestCityHappiness(CAPITAL, 0);
+		totalShown = TestCityHappiness(CAPITAL, 1);
+		war        = TestCityHappinessReason(CAPITAL, "HAPPY_REASON_PEACE_MOVEMENT", 0);
+
+		TestCheck(war == 0, "setup: War Discontent is gone without units (%d/100)", war);
+		// Nothing else changed: the true total changed by the war discontent
+		TestCheck(total - TOTAL_TRUE == war - WAR_TRUE,
+		          "setup: only War Discontent changed the happiness (%d/100 -> %d/100)",
+		          TOTAL_TRUE, total);
+		TestCheck(totalShown - TOTAL_SHOWN == 0 - WAR_SHOWN,
+		          "the shown happiness changed by the shown War Discontent: %d/100 -> %d/100, War Discontent was shown as %d/100",
+		          TOTAL_SHOWN, totalShown, WAR_SHOWN);
+		TestFinish();
+	}
+}
