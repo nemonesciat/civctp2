@@ -1723,7 +1723,7 @@ static LONG WINAPI main_LastChanceCrashReport(EXCEPTION_POINTERS * info)
 			char path[MAX_PATH];
 			if (GetModuleFileNameA(module, path, MAX_PATH))
 			{
-				char const * slash = strrchr(path, '\');
+				char const * slash = strrchr(path, FILE_SEPC);
 				strncpy_s(moduleName, slash ? slash + 1 : path, _TRUNCATE);
 			}
 		}
@@ -1741,7 +1741,7 @@ static LONG WINAPI main_LastChanceCrashReport(EXCEPTION_POINTERS * info)
 		DWORD lineDisplacement = 0;
 		if (SymGetLineFromAddr64(process, address, &lineDisplacement, &source))
 		{
-			char const * slash = strrchr(source.FileName, '\');
+			char const * slash = strrchr(source.FileName, FILE_SEPC);
 			CRASH_WRITE("%2d %s!%s+0x%llx  %s:%lu\r\n", i, moduleName, name, displacement,
 			            slash ? slash + 1 : source.FileName, source.LineNumber);
 		}
