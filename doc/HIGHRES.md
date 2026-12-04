@@ -22,9 +22,12 @@ Verified in the code (SDL build):
   There is no scale factor; at higher resolutions the interface just gets smaller.
 - **Fonts** are Arial and Times New Roman (TrueType, FreeType 1) at 6–10 pt and 96 dpi.
   That is 8 to 13 pixels: readable at 1024x768, tiny at 4K.
-- **Text alignment.** Button text is centred by default (`aui_textbase.cpp`), on the font's
-  full line height (ascent + descent), so capitalised labels sit slightly high. Some
-  layouts and dialogs place text at hard-coded offsets.
+- **Text alignment.** Button text is centred by default (`aui_textbase.cpp`). Vertical
+  centring uses the font's maximum ascent and descent over its 256 glyphs
+  (`aui_bitmapfont.cpp`); measured for the game's Arial and Times fonts at 13 and 26
+  pixels, that lands within half a pixel of optical (cap-height) centring, so the
+  engine's centring itself is fine. Misaligned text comes from layouts and dialogs that
+  place text at hard-coded offsets, and from button art whose bevel is lopsided.
 - **Widescreen.** At a 16:9 resolution the map uses the full width, but the interface
   stays sized for 4:3. The control panel is a fixed 800-pixel strip anchored
   bottom-right; most windows are centred at their 1x size, and some sit at
@@ -76,8 +79,9 @@ Proposed design, starting with integer scale factors:
 - **Art.** When `UIScale` is 2, the image loader looks for the HD version of each
   image first (see below), and falls back to the original scaled 2x.
 - **Text.** Fonts are rendered at `points x UIScale`, so text is sharp at any scale.
-  Buttons centre labels **optically**, on the capital-letter height instead of the
-  full line height, so labels sit in the middle of their bevels.
+- **Alignment.** Audit label positions screen by screen while scaling: replace
+  hard-coded text offsets with centring, and centre on the button face rather than the
+  whole image where the bevel is lopsided, so labels sit in the middle of their bevels.
 - **Mouse hit-testing** needs no change, because layout coordinates stay in real
   screen pixels.
 

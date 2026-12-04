@@ -40,7 +40,7 @@ PAGE = """<!DOCTYPE html>
 committed or published. Every comparison shows the same element at 2&times; size, as
 it would appear on a high-resolution screen: <b>today</b> is the original stretched
 with smooth filtering (what the game does now), <b>HD</b> is the upscaled art, with
-text rendered natively at 2&times; and centred optically. View this page at 100% zoom.</p>
+text rendered natively at 2&times; and labels centred in their buttons. View this page at 100% zoom.</p>
 
 {ingame}
 <h2>A window, today vs HD</h2>

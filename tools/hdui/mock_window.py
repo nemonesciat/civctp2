@@ -45,10 +45,10 @@ TEXT = [
 def draw_text(d, f, pos, text, colour, s, optical):
     """Draw text at scale s. Boxed text is centred.
 
-    The engine centres on the font's full line height (ascent + descent), so
-    capitalised labels sit high in their buttons. Optical centring instead
-    centres the capital letters: the baseline goes half a cap height below
-    the box's middle.
+    Without optical, text is centred on the font's ascent + descent, close to
+    what the engine does. Optical centring centres the capital letters: the
+    baseline goes half a cap height below the box's middle. For the game's
+    fonts the two differ by at most about half a pixel.
     """
     if len(pos) == 2:
         d.text((pos[0] * s, pos[1] * s), text, font=f, fill=colour)
