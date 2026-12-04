@@ -128,6 +128,7 @@ protected:
 		m_imageAreas                (NULL),
 		m_backdrop                  (NULL),
 		m_backdropDirty             (false),
+		m_backdropIsArt             (false),
 		m_virtualFocus              (NULL),
 		m_dxver                     (0),
 		m_editMode                  (false),
@@ -450,6 +451,8 @@ protected:
 	aui_Image		*m_backdrop;
 	bool			m_backdropDirty;
 	void			UpdateBackdrop( void );
+	bool			BuildArtBackdrop( void );
+	bool			m_backdropIsArt;
 
 	aui_Control		*m_virtualFocus;
 
