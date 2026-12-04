@@ -1,0 +1,113 @@
+# High resolution, UI scaling and widescreen
+
+Plan for Phase 2 of the [roadmap](../OVERHAUL.md): making CTP2 look right on today's
+screens (1080p to 4K, 16:9 and wider). Status: **step 1 in progress**.
+
+## How the engine draws today
+
+Verified in the code (SDL build):
+
+- **One fixed-size frame.** The game draws everything into a single 16-bit (565) image
+  of the chosen resolution. Each frame, `aui_SDLUI::SDLDrawScreen` uploads it to a
+  texture and SDL scales it to the window (`ui/aui_sdl/aui_sdlui.cpp`,
+  `SDL_RenderSetLogicalSize`). Fullscreen uses the desktop resolution, so a 1024x768
+  game on a 4K screen is stretched about 2.8x, with black bars at the sides.
+- **Always smooth filtering.** The stretch uses linear filtering, so the picture is
+  blurry at every size.
+- **Resolution choice.** `ScreenResWidth`/`ScreenResHeight` in `userprofile.txt`, picked
+  from the display's modes (`ctp/display.cpp`). Any mode at least 600 pixels high is
+  allowed, including 16:9 and 21:9 ones. There's no "use my desktop resolution" option.
+- **No UI scaling.** Layouts (`ctp2_data/.../uidata/layouts/*.ldl`) use fixed pixel
+  positions and sizes, or percentages. Windows can be anchored left, right or centre.
+  There is no scale factor; at higher resolutions the interface just gets smaller.
+- **Fonts** are Arial and Times New Roman (TrueType, FreeType 1) at 6–10 pt and 96 dpi.
+  That is 8 to 13 pixels: readable at 1024x768, tiny at 4K.
+- **Text alignment.** Button text is centred by default (`aui_textbase.cpp`), on the font's
+  full line height (ascent + descent), so capitalised labels sit slightly high. Some
+  layouts and dialogs place text at hard-coded offsets.
+- **Widescreen.** At a 16:9 resolution the map uses the full width, but the interface
+  stays sized for 4:3. The control panel is a fixed 800-pixel strip anchored
+  bottom-right; most windows are centred at their 1x size, and some sit at
+  hard-coded positions. Several dialogs check resolution thresholds in code
+  (`messagewin.cpp`, `statswindow.cpp`, `radarwindow.cpp` and others).
+- **Map zoom** has 7 levels, from 48 to 96-pixel tiles; the default is the largest, so
+  you can zoom out but not in.
+
+## Steps
+
+### 1. Sharp scaling (in progress, `feature/sharp-scaling`)
+
+Two new `userprofile.txt` options:
+
+| Option | Effect |
+|---|---|
+| `SharpScaling=Yes` | Scale the frame with nearest-neighbour instead of linear filtering: crisp pixels. |
+| `IntegerScaling=Yes` | Scale only by whole numbers (2x, 3x), with a border if the screen isn't an exact multiple. |
+
+On a 3840x2160 screen, **1920x1080 with `SharpScaling=Yes`** gives an exact 2x scale:
+every game pixel becomes a sharp 2x2 block that fills the screen, 16:9, with no blur
+and no borders. At 2560x1440, 1280x720 does the same. Default behaviour is unchanged.
+
+Still to do in this step:
+- Options in the graphics screen, not just `userprofile.txt`.
+- A "desktop resolution / N" choice, so players don't have to work out the size.
+
+### 2. Widescreen layout fixes
+
+- Let the control panel span the screen width, or centre it; today it's fixed at
+  800 pixels at the bottom right (`controlpanelwindow.cpp`, `controlpanel.cpp`).
+- Review the hard-coded resolution checks in `ui/interface/*` so 16:9 and 21:9 sizes
+  get sensible positions.
+- Remove the `x >= 224` minimum on centred windows (`ctp2_Window.cpp`), a leftover from
+  an old 4:3 layout.
+- Add a zoom-in level above 96-pixel tiles, so a high-resolution map isn't only ever
+  zoomed out.
+
+### 3. UI scale factor with HD art
+
+The real fix for high resolution: the game renders at the native resolution, the
+map gets all the pixels, and the interface is drawn at a scale factor (2x at 4K)
+using HD art and natively rendered text.
+
+Proposed design, starting with integer scale factors:
+- **Layouts.** A global `UIScale` applied when LDL positions and sizes are computed
+  (`aui_Region::InitCommonLdl`, `aui_Dimension`), plus a helper for the dozens of
+  hard-coded offsets in `ui/interface/*`.
+- **Art.** When `UIScale` is 2, the image loader looks for the HD version of each
+  image first (see below), and falls back to the original scaled 2x.
+- **Text.** Fonts are rendered at `points x UIScale`, so text is sharp at any scale.
+  Buttons centre labels **optically**, on the capital-letter height instead of the
+  full line height, so labels sit in the middle of their bevels.
+- **Mouse hit-testing** needs no change, because layout coordinates stay in real
+  screen pixels.
+
+Risks: the 16-bit software renderer at native 4K moves about 4x the pixels of 1080p
+(performance needs measuring), and the hard-coded offsets have to be found one by one.
+
+### HD art
+
+Activision's art can't be redistributed, so HD art is **generated on each player's
+machine from their own copy of the game**, with the tools in [`tools/hdui/`](../tools/hdui/):
+
+| Tool | What it does |
+|---|---|
+| `ctp2_images.py` | Reads the UI art: `pic565.zfs` and `pat565.zfs` archives (RIM images) and loose TGA files. |
+| `upscale.py` | Upscales 2x: Lanczos with light sharpening, seamless wrap-around for tiling textures, exact chroma-key (magenta or black) transparency with smooth outlines. |
+| `contact_sheet.py`, `compare.py` | Contact sheets and before/after comparisons. |
+| `mock_window.py` | A mock window built from the real art, today vs HD, with optical label centring. |
+| `preview_page.py` | An HTML preview page of all of the above. |
+
+Output goes to `local/hd-ui/`, which is git-ignored. Full run: 2,297 images (36.5
+megapixels) take a few minutes.
+
+```powershell
+py -3.13 -I tools/hdui/extract.py ctp2_data local/hd-ui/original
+py -3.13 -I tools/hdui/upscale.py local/hd-ui/original local/hd-ui/hd2x --tga
+py -3.13 -I tools/hdui/mock_window.py local/hd-ui/original local/hd-ui/hd2x ctp2_data/default/uidata/fonts local/hd-ui/preview
+py -3.13 -I tools/hdui/preview_page.py ctp2_data/default/uidata/layouts local/hd-ui
+```
+
+Upscaling 2000-era art has limits: it looks clearly sharper than today's stretch, but
+it's not new art. Elements built from simple shapes (bevelled bronze frames, button
+faces, title bars) could later be redrawn procedurally at full resolution in the same
+style, which would make them pin-sharp.
