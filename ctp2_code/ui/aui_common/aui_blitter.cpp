@@ -545,6 +545,16 @@ AUI_ERRCODE aui_Blitter::TileBlt(
 	&&  destSurf->BytesPerPixel() == 2 && srcSurf->BytesPerPixel() == 2)
 	{
 		// Bring the tile to the destination's scale first, then tile it.
+		// Like the unscaled path, only the part of srcRect inside the source
+		// surface counts; if none of it is, nothing is drawn.
+		RECT tileSrc =
+		{
+			std::max<sint32>(srcRect->left, 0),
+			std::max<sint32>(srcRect->top, 0),
+			std::min<sint32>(srcRect->right, srcSurf->Width()),
+			std::min<sint32>(srcRect->bottom, srcSurf->Height())
+		};
+		srcRect = &tileSrc;
 		sint32 const w  = srcRect->right - srcRect->left;
 		sint32 const h  = srcRect->bottom - srcRect->top;
 		sint32 const ds = destSurf->Scale();
