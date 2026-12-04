@@ -16,7 +16,9 @@ few rounds, and the script checks the result.
 `<bench>/scentest/`, plays it from the start save and prints a table:
 
     test                        result   pass  fail   secs
-    war_discontent_display      PASS        5     0     21
+    harness_selftest            PASS        6     0      5
+    war_discontent_display      PASS        5     0      5
+    wonder_building_everywhere  PASS        8     0      3
 
 with the FAIL and ERROR lines of failed tests (`-v`: all lines). The script
 exits with 0 only if every test passed. Options: `--turns` (rounds a test may
@@ -30,6 +32,21 @@ civilisations and the barbarians and a fixed seed, saved at the first turn, so
 player 1 (the former human) has its settlers and no city yet. Saves are not
 committed; the same seed gives the same save. `--save`, `--seed`, `--players`
 and `--mapsize` choose another one.
+
+### From a git worktree
+
+The main bench folder reads the main checkout's `ctp2_data`, so a data change
+made in a worktree (e.g. `Wonder.txt`) is not seen there. `make_bench.py`
+creates `ctp2_code/ctp/x64-bench/` in the worktree (git-ignored): the DLLs,
+settings and scenario test saves of the main bench, the given executable as
+`ctp2.exe`, the main checkout's data as the base and the worktree's
+`ctp2_data` on top of it (`RuleSets` in its `userprofile.txt`):
+
+    py -3.13 -I tools/scentest/make_bench.py --exe ctp2_code/ctp/x64/ctp2.exe
+    py -3.13 -I tools/scentest/run.py --bench ctp2_code/ctp/x64-bench
+
+Code changes alone can use the main bench with a copy of the executable
+under another name (`--exe`).
 
 ## Game options
 
