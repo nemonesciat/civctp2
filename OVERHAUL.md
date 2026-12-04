@@ -44,7 +44,8 @@ Interface, audio and graphics.
   - [x] Sharp and integer scaling options (`SharpScaling`, `IntegerScaling`), also on the
         Graphics options screen.
   - [ ] Widescreen layout fixes.
-  - [ ] UI scale factor with HD art, natively rendered text and centred labels.
+  - [x] UI scale factor (`UIScale`) with HD art and natively rendered text.
+  - [ ] Remaining UI scale gaps, centred labels, the map at full resolution.
 - [ ] **Interface:** fix known UI bugs: the wages slider (#27), the diplomacy window
       staying open (#245), missing messages (#221, #231).
 - [ ] **Graphics:** sprite glitches (#394, #454); map zoom and rendering improvements.
@@ -179,6 +180,7 @@ For Linux, see the upstream [README](README.md#building-on-linux).
 | Sharp scaling | `feature/sharp-scaling` | `SharpScaling` and `IntegerScaling` options for crisp, whole-number scaling of the game image (for example 1920x1080 on a 4K screen). |
 | HD UI tools | `feature/hd-ui-tools` | Tools that generate HD interface art from your own copy of the game, and the [high-resolution plan](doc/HIGHRES.md). |
 | Scaling switches | `feature/widescreen-layout` | Sharp Scaling and Whole-Number Scaling switches on the Graphics options screen, applied at once. |
+| UI scale | `feature/ui-scale`, `feature/ui-scale-text`, `feature/ui-scale-hd-art` | `UIScale=2`: the game renders at full resolution (for example 4K) with the interface laid out as at half that size, text drawn natively and HD art used where installed. See the [plan](doc/HIGHRES.md). |
 
 ## Credits and licence
 
