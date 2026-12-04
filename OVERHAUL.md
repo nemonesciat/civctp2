@@ -14,17 +14,44 @@ you can still mod the way you mod CTP2 today.
 
 ---
 
-## Goals
+## Roadmap
 
-The overhaul areas are still to be chosen. Candidates under consideration:
+The work happens in three phases, in order. Issue numbers such as #458 refer to the
+[upstream issue tracker](https://github.com/civctp2/civctp2/issues).
 
-- **AI**: smarter strategy, war-fighting, diplomacy and city management.
-- **Balance**: the tech tree, units, economy and the late game.
-- **Interface**: quality-of-life fixes, fewer clicks, better information, high resolutions.
-- **New mechanics**: things the original design hinted at but never finished.
-- **Modern platform**: stability, 64-bit, current Windows and Linux.
+### Phase 1: Foundation
 
-Each goal gets its own section here once work on it starts.
+Make the project safe to change.
+
+- [x] Automatic Windows builds on GitHub for every push and pull request (#6, #121).
+- [ ] Fix known crashes and freezes: ending a turn in older saves (#480), mouse events
+      in invalid regions (#402), freezing on Windows 11 (#432).
+- [ ] Save-game robustness (#253, #429).
+
+### Phase 2: Playable on a modern PC
+
+Interface, audio and graphics.
+
+- [ ] **Audio:** play the ripped music tracks (GOG/Steam) on Windows (#458, #34).
+- [ ] **Interface:** high resolutions and UI scaling for today's screens.
+- [ ] **Interface:** fix known UI bugs: the wages slider (#27), the diplomacy window
+      staying open (#245), missing messages (#221, #231).
+- [ ] **Graphics:** sprite glitches (#394, #454); map zoom and rendering improvements.
+
+### Phase 3: A better game
+
+Improve the experience, or build a new one on this foundation. Candidates:
+
+- **AI:** war, economy, diplomacy, research and path finding, aiming for strength
+  without cheating (#239, #233, #180, #223, #254, #130, #237, #415).
+- **Gameplay and balance:** rule bugs (#389, #211, #236, #212), trade and piracy
+  (#117, #192, #215, #257), a balance pass on the tech tree, units and late game.
+- **New and restored content:** the space layer from the first Call to Power (#356),
+  plunder of conquered cities (#206), food trade (#196), new diplomacy options.
+- **Interface quality-of-life:** research goal paths (#145), trade route info (#153),
+  franchise income (#189), the city work map (#247).
+- **Modding:** new SLIC functions, a mod loader, a new map generator plug-in.
+- **Multiplayer:** testing and fixes (#163, #170).
 
 ## Principles
 
@@ -130,6 +157,8 @@ For Linux, see the upstream [README](README.md#building-on-linux).
 |---|---|---|
 | Windows build fix | `fix/windows-build` | Builds succeed when the repository path contains spaces. Quoted the `flex`, `byacc` and `ctpdb` build steps; fixed FFmpeg's use of `max_align_t` under MSVC. |
 | Project docs | `docs/project-docs` | This file and the [engine guide](doc/ENGINE.md). |
+| Windows CI | `ci/windows-build` | GitHub Actions builds Final-SDL x64 with Visual Studio 2022 on every push and pull request. |
+| Roadmap | `docs/roadmap` | The three-phase roadmap above. |
 
 ## Credits and licence
 
