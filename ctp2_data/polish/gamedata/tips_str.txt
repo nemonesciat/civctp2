@@ -327,6 +327,7 @@ STATUSBAR_DOMADV_FOOD_COLLECTED_BUTTON		""
 
 #	Production Window
 STATUSBAR_DOMADV_PROD_MILUPKEEP_BUTTON	"To jest calkowity koszt utrzymania Twoich wojsk."
+STATUSBAR_DOMADV_PROD_FRANCHISES			"Production your franchises in foreign cities send you. It pays your unit upkeep first; any surplus goes to public works."
 TOOLTIP_DOMADV_PROD_MILUPKEEP_BUTTON	"Utrzymanie wojska"
 STATUSBAR_DOMADV_PROD_PW_BUTTON		"To jest calkowita ilosc zlota przeznaczona na Roboty Publiczne."
 TOOLTIP_DOMADV_PROD_PW_BUTTON			"Roboty Publiczne"
