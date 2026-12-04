@@ -93,13 +93,13 @@ def tga_decode(path):
 
 
 def load_ui_images(data_root):
-    """Yield (name, source, rgb) for UI pictures and patterns.
+    """Yield (name, source, rgb) for UI pictures, patterns and mouse cursors.
 
     Loose TGA files win over archive records of the same name, as in the
     engine (TargaImageFormat::Load tries the file, then the RIM record).
     """
     data_root = Path(data_root)
-    groups = [("pictures", "pic565.zfs"), ("patterns", "pat565.zfs")]
+    groups = [("pictures", "pic565.zfs"), ("patterns", "pat565.zfs"), ("cursors", None)]
     for folder, archive in groups:
         base = data_root / "default" / "graphics" / folder
         loose = {p.stem.lower(): p for p in base.glob("*") if p.suffix.lower() == ".tga"}
@@ -108,8 +108,8 @@ def load_ui_images(data_root):
                 yield f"{folder}/{stem}", "tga", tga_decode(p)
             except Exception as e:                       # noqa: BLE001
                 print(f"skip {p.name}: {e}")
-        zfs = base / archive
-        if zfs.exists():
+        zfs = base / archive if archive else None
+        if zfs and zfs.exists():
             for name, off, size in zfs_entries(zfs):
                 stem = name.rsplit(".", 1)[0].lower()
                 if stem in loose or not name.lower().endswith(".rim"):

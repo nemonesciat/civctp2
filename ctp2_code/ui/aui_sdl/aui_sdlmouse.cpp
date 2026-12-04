@@ -275,10 +275,40 @@ void aui_SDLMouse::ActivateCursor(aui_Cursor *cursor)
 		{
 			POINT hotspot;
 			cursor->GetHotspot(hotspot);
-			// With UIScale the cursor is enlarged to match the interface.
+			// With UIScale the cursor is enlarged to match the interface: from
+			// its HD version when one is installed (aui_Surface::HiRes, see
+			// doc/HIGHRES.md), otherwise by doubling its pixels.
 			SDL_Surface *source = sdlCursorSurface->GetSDLSurface();
 			SDL_Surface *scaled = NULL;
-			if (g_uiScale > 1 && source)
+			aui_Surface *hiRes  = cursorSurface->HiRes();
+			if (g_uiScale > 1 && source && hiRes && hiRes->Scale() == g_uiScale)
+			{
+				LPVOID pixels = NULL;
+				if (hiRes->Lock(NULL, &pixels, 0) == AUI_ERRCODE_OK)
+				{
+					SDL_Surface *view = SDL_CreateRGBSurfaceWithFormatFrom(pixels,
+						hiRes->RealWidth(), hiRes->RealHeight(),
+						source->format->BitsPerPixel, hiRes->Pitch(), source->format->format);
+					if (view)
+					{
+						// A copy, so the cursor does not depend on the HD surface's memory.
+						scaled = SDL_ConvertSurface(view, source->format, 0);
+						SDL_FreeSurface(view);
+					}
+					hiRes->Unlock(pixels);
+				}
+				if (scaled)
+				{
+					Uint32 key = 0;
+					if (SDL_GetColorKey(source, &key) == 0)
+					{
+						SDL_SetColorKey(scaled, SDL_TRUE, key);
+					}
+					hotspot.x *= g_uiScale;
+					hotspot.y *= g_uiScale;
+				}
+			}
+			if (g_uiScale > 1 && source && !scaled)
 			{
 				scaled = SDL_CreateRGBSurfaceWithFormat(0, source->w * g_uiScale, source->h * g_uiScale,
 					source->format->BitsPerPixel, source->format->format);

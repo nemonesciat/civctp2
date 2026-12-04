@@ -114,7 +114,9 @@ def main():
     for i, f in enumerate(files, 1):
         folder = f.parent.name
         rgb = np.asarray(Image.open(f).convert("RGB"))
-        hd = upscale(rgb, a.scale, is_tile(folder, f.stem), key_colour(rgb))
+        # Mouse cursors are always keyed on black (aui_Cursor).
+        key = BLACK if folder == "cursors" else key_colour(rgb)
+        hd = upscale(rgb, a.scale, is_tile(folder, f.stem), key)
         dst = out / folder / f.name
         dst.parent.mkdir(parents=True, exist_ok=True)
         Image.fromarray(hd).save(dst)
