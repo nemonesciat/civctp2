@@ -205,6 +205,10 @@ class DipWizard
 
 	static aui_Window *GetWindow         ();
 
+	// Keep a robot player's turn from continuing while the window still
+	// shows the final outcome of its negotiation with the human (GitHub #245).
+	static bool HoldBeginScheduler       (sint32 player);
+
 };
 
 #endif
