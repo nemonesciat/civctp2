@@ -70,10 +70,19 @@ struct  TILEHITMASK;
 #define k_OVERLAY_FLAG_SHADOWSONLY  0x00000001
 #define k_OVERLAY_FLAG_NOSHADOWS    0x00000002
 
+// Render zoom levels: the scales the drawing code can draw the terrain and
+// sprite art at, from 0.5 (48-pixel tiles) to 1.0 (96-pixel tiles, the art's
+// own size). The drawing code only shrinks art; k_ZOOM_LARGEST is its
+// unscaled fast path. These are not the zoom levels the player steps through:
+// see the view zoom levels below.
 #define k_MAX_ZOOM_LEVELS           7
 #define k_ZOOM_NORMAL               6
 #define k_ZOOM_SMALLEST             0
 #define k_ZOOM_LARGEST              6
+
+// View zoom levels (what the zoom buttons, keys and mouse wheel step through):
+// a render zoom level plus a map display factor, see TiledMap::MapToLogical.
+#define k_MAX_VIEW_ZOOM_LEVELS      16
 
 extern TiledMap *   g_tiledMap;
 
@@ -101,6 +110,7 @@ class Army;
 class aui_BitmapFont;
 class aui_DirtyList;
 class aui_Surface;
+class aui_Window;
 class BaseTile;
 class CellUnitList;
 class CivArchive;
@@ -466,6 +476,9 @@ public:
 	uint32 GetVisibleTerrainType(const MapPoint &pos) const;
 	bool   HasVisibleCity       (const MapPoint &pos) const;
 
+	// Sets the render zoom level only (the scale of the art, see k_ZOOM_*).
+	// The city and resource maps use it to draw at a fixed scale for a
+	// moment; the view zoom (ZoomIn, ZoomOut) is left alone.
 	void SetZoomLevel(sint32 level);
 
 	void SetZoomCallback(void (*callback)()) { m_zoomCallback = callback; }
@@ -481,6 +494,42 @@ public:
 	sint32 GetZoomTileGridHeight() const { return m_zoomTileGridHeight[m_zoomLevel]; }
 	sint32 GetZoomTileHeadroom() const { return m_zoomTileHeadroom[m_zoomLevel]; }
 	double GetZoomScale(sint32 level) const { return m_zoomTileScale[level]; }
+
+	// The map at a display factor
+	//
+	// The map draws into its own surfaces (map surface and mix surface) in
+	// "map pixels": the art at one of the render zoom levels (scale 0.5 to
+	// 1.0), which is all the drawing code supports. On its way into the
+	// background window the mix is enlarged by the display factor D (1, 2 or
+	// 4): one map pixel covers D real screen pixels. With the interface scale
+	// S (UIScale) one logical interface pixel is S real pixels, so
+	//     map pixels = logical pixels * S / D.
+	// A view zoom level is a render level plus D: the closest levels draw 72-
+	// or 96-pixel tiles enlarged by 2 (or 4), and at UIScale 2 the zoomed out
+	// levels draw at the real resolution (D = 1).
+	//
+	// Everything inside the map (tile positions, sprites, dirty rectangles,
+	// g_backgroundViewport, the surfaces) is in map pixels. Conversions to
+	// logical pixels happen at the edge: PresentMix (mix to window),
+	// PlaceBackground (the window's position), mouse positions (GetMousePos,
+	// Click, Drop) and MapToLogical for interface code that puts a window
+	// next to a tile.
+	sint32 GetDisplayFactor() const { return m_displayFactor; }
+	sint32 GetViewZoomLevel() const { return m_viewZoomLevel; }
+	// Map pixels <-> logical interface pixels, both relative to the
+	// background window's origin.
+	sint32 MapToLogical(sint32 v) const { return v * m_displayFactor / m_uiScale; }
+	sint32 LogicalToMap(sint32 v) const { return v * m_uiScale / m_displayFactor; }
+
+	// The surface sprites and overlays are mixed into, in map pixels: the
+	// background window's own surface when nothing needs enlarging (UIScale 1
+	// at display factor 1, as the game always did), else a surface of its own.
+	aui_Surface *GetMixSurface() const;
+	// Hands the mix's dirty rectangles to the window (the background window),
+	// first enlarging those parts of the mix into the window's surface when
+	// they are different surfaces. Takes the place of
+	// CopyMixDirtyRects(window->GetDirtyList()).
+	void PresentMix(aui_Window *window);
 
 	void UpdateAndClipMapViewRect(const RECT & rect);
 
@@ -498,7 +547,21 @@ protected:
 
 	void ZoomHitMask();
 
-	void     ZoomUpdate(sint32 zoomLevel);
+	void     ZoomUpdate(sint32 viewZoomLevel);
+
+	struct ViewZoom
+	{
+		sint32  renderLevel;    // k_ZOOM_SMALLEST .. k_ZOOM_LARGEST
+		sint32  displayFactor;  // real pixels per map pixel
+	};
+	void     BuildViewZoomTable();
+	void     CalculateViewRectangle(sint32 renderLevel, sint32 width, sint32 height, RECT &rectangle) const;
+	sint32   MapSurfaceWidth(sint32 displayFactor) const;
+	sint32   MapSurfaceHeight(sint32 displayFactor) const;
+	sint32   ScreenMapWidth(sint32 displayFactor) const;
+	sint32   ScreenMapHeight(sint32 displayFactor) const;
+	AUI_ERRCODE AllocateMapSurfaces();
+	void     PlaceBackground();
 	COLORREF GetCityNameColorRef(bool fog, bool isRioting, bool drawQueueEmpty);
 	RECT     DrawCityName(aui_Surface & surf, const MBCHAR * const name, const POINT & position, COLORREF colorRef,
 				uint8 alpha);
@@ -541,6 +604,16 @@ protected:
 	sint32	m_zoomTileHeadroom[k_MAX_ZOOM_LEVELS];
 	double	m_zoomTileScale[k_MAX_ZOOM_LEVELS];
 	void	(*m_zoomCallback)();
+
+	ViewZoom        m_viewZoom[k_MAX_VIEW_ZOOM_LEVELS];
+	sint32          m_numViewZooms;
+	sint32          m_viewZoomLevel;
+	sint32          m_displayFactor;     // D
+	sint32          m_uiScale;           // S: real pixels per logical pixel of the background window
+	sint32          m_viewLogicalWidth;  // screen area the map covers, logical pixels
+	sint32          m_viewLogicalHeight;
+	aui_Surface *   m_mixSurface;        // own mix surface; NULL when the window's surface is the mix
+	aui_DirtyList * m_presentList;
 
 	bool				 m_isScrolling;
 

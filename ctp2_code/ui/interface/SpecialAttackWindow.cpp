@@ -44,6 +44,7 @@
 #include "player.h"
 #include "primitives.h"
 #include "SelItem.h"
+#include "tiledmap.h"            // g_tiledMap
 #include "World.h"
 
 extern C3UI             *g_c3ui;
@@ -164,6 +165,8 @@ void specialAttackWindow_DisplayData(MapPoint &p, sint32 type)
 
 	sint32       x, y;
 	maputils_MapXY2PixelXY(p.x,p.y,&x,&y);
+	x = g_tiledMap->MapToLogical(x);
+	y = g_tiledMap->MapToLogical(y);
 	g_theSpecialAttackWindow->Move(x,y);
 
 	sint32		visPlayer = g_selected_item->GetVisiblePlayer();

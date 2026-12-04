@@ -51,6 +51,7 @@
 #include "colorset.h"           // g_colorSet
 #include "profileDB.h"          // g_theProfileDB
 #include "terrainutil.h"
+#include "tiledmap.h"            // g_tiledMap
 #include "TerrainRecord.h"
 
 extern C3UI             *g_c3ui;
@@ -221,6 +222,8 @@ void tileimptracker_DisplayData(MapPoint const & p, sint32 type)
 		maputils_MapXY2PixelXY(p.x,p.y,&x,&y);
 
 
+		x = g_tiledMap->MapToLogical(x);
+		y = g_tiledMap->MapToLogical(y);
 		g_tileImpTrackerWindow->Move(x,y);
 
 //		TERRAIN_TYPES terr = g_theWorld->GetTerrainType(p);

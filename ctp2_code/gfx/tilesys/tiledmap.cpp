@@ -174,6 +174,14 @@ TiledMap::TiledMap(MapPoint &size)
 #endif
     m_zoomLevel             (k_ZOOM_NORMAL),
 	m_zoomCallback          (NULL),
+	m_numViewZooms          (0),
+	m_viewZoomLevel         (0),
+	m_displayFactor         (1),
+	m_uiScale               (1),
+	m_viewLogicalWidth      (0),
+	m_viewLogicalHeight     (0),
+	m_mixSurface            (NULL),
+	m_presentList           (new aui_DirtyList),
 	m_isScrolling           (false),
 	m_surface               (NULL),
 	m_mapSurface            (NULL),
@@ -240,7 +248,9 @@ TiledMap::TiledMap(MapPoint &size)
              );
 
 	SetRect(&m_mapBounds, 0, 0, size.x, size.y);
-	SetZoomLevel(k_ZOOM_NORMAL);
+	BuildViewZoomTable();
+	m_displayFactor = m_viewZoom[m_viewZoomLevel].displayFactor;
+	SetZoomLevel(m_viewZoom[m_viewZoomLevel].renderLevel);
 	GenerateHitMask();  // fills m_tileHitMask[]
 
 	AUI_ERRCODE         errcode     = AUI_ERRCODE_OK;
@@ -272,6 +282,8 @@ TiledMap::~TiledMap()
 		g_c3ui->UnloadBitmapFont(m_font);
 	}
 	delete m_mapSurface;
+	delete m_mixSurface;
+	delete m_presentList;
 	delete m_mixDirtyList;
 	delete m_oldMixDirtyList;
 	delete m_mapDirtyList;
@@ -285,28 +297,17 @@ TiledMap::~TiledMap()
 
 sint32 TiledMap::Initialize(RECT *viewRect)
 {
-	sint32			w = viewRect->right - viewRect->left;
-	sint32			h = viewRect->bottom - viewRect->top;
-	AUI_ERRCODE		errcode;
+	// viewRect is the background window: the screen plus margins (see
+	// backgroundWin_Initialize), in logical pixels. The map's surfaces are
+	// sized from it for the display factor (MapSurfaceWidth); at display
+	// factor 1 and UIScale 1 they are the window's size, as they always were.
+	m_viewLogicalWidth  = (viewRect->right - viewRect->left) - 5 * k_TILE_GRID_WIDTH / 2;
+	m_viewLogicalHeight = (viewRect->bottom - viewRect->top) - 2 * k_TILE_GRID_HEIGHT;
 
-	m_mapSurface = aui_Factory::new_Surface(errcode, w, h);
-	Assert(m_mapSurface);
-	if (!m_mapSurface) return AUI_ERRCODE_MEMALLOCFAILED;
+	AUI_ERRCODE errcode = AllocateMapSurfaces();
+	if (errcode != AUI_ERRCODE_OK) return errcode;
 
-
-
-
-	m_surface = m_mapSurface;
-
-#ifdef __USING_SPANS__
-
-	m_mixDirtyList = new aui_DirtyList( TRUE, w, h );
-	m_oldMixDirtyList = new aui_DirtyList( TRUE, w, h );
-	m_mapDirtyList = new aui_DirtyList( TRUE, w, h );
-#endif
-
-	m_displayRect = m_surfaceRect = *viewRect;
-	OffsetRect(&m_surfaceRect, -m_surfaceRect.left, -m_surfaceRect.top);
+	PlaceBackground();
 
 	CalculateMetrics();
 
@@ -316,9 +317,312 @@ sint32 TiledMap::Initialize(RECT *viewRect)
 
 	m_localVision->SetAmOnScreen(true);
 
-	InitGrid( 128, 128);
+	return AUI_ERRCODE_OK;
+}
+
+//----------------------------------------------------------------------------
+// The map at a display factor (see tiledmap.h, MapToLogical)
+//----------------------------------------------------------------------------
+
+// The view zoom levels, as tile widths in logical pixels (the same steps at
+// every UIScale). 48 to 96 are the original levels; 144 and 192 show the art
+// enlarged.
+static sint32 const s_viewZoomTileWidth[] = {48, 56, 64, 72, 80, 88, 96, 144, 192};
+static sint32 const s_viewZoomDefaultTileWidth = 96;
+
+void TiledMap::BuildViewZoomTable()
+{
+	m_numViewZooms  = 0;
+	m_viewZoomLevel = 0;
+
+	for (size_t i = 0; i < sizeof(s_viewZoomTileWidth) / sizeof(s_viewZoomTileWidth[0]); ++i)
+	{
+		sint32 const realWidth = s_viewZoomTileWidth[i] * m_uiScale;
+
+		// The smallest display factor whose map tile is one the art can be
+		// drawn at: the most detail the screen can show.
+		for (sint32 factor = 1; factor <= 4; factor *= 2)
+		{
+			if (realWidth % factor != 0) continue;
+
+			sint32 const mapWidth = realWidth / factor;
+			sint32 level = -1;
+			for (sint32 r = k_ZOOM_SMALLEST; r <= k_ZOOM_LARGEST; ++r)
+			{
+				if (s_zoomTilePixelWidth[r] == mapWidth) level = r;
+			}
+			if (level < 0) continue;
+
+			if (m_numViewZooms < k_MAX_VIEW_ZOOM_LEVELS)
+			{
+				if (s_viewZoomTileWidth[i] == s_viewZoomDefaultTileWidth)
+				{
+					m_viewZoomLevel = m_numViewZooms;
+				}
+				m_viewZoom[m_numViewZooms].renderLevel   = level;
+				m_viewZoom[m_numViewZooms].displayFactor = factor;
+				++m_numViewZooms;
+			}
+			break;
+		}
+	}
+
+	Assert(m_numViewZooms > 0);
+	if (m_numViewZooms == 0)
+	{
+		m_viewZoom[0].renderLevel   = k_ZOOM_NORMAL;
+		m_viewZoom[0].displayFactor = 1;
+		m_numViewZooms = 1;
+	}
+}
+
+// The part of the screen the map covers, in map pixels at a display factor.
+sint32 TiledMap::ScreenMapWidth(sint32 displayFactor) const
+{
+	return (m_viewLogicalWidth * m_uiScale + displayFactor - 1) / displayFactor;
+}
+
+sint32 TiledMap::ScreenMapHeight(sint32 displayFactor) const
+{
+	return (m_viewLogicalHeight * m_uiScale + displayFactor - 1) / displayFactor;
+}
+
+// The map's surfaces: the screen plus the same margins the background window
+// has (backgroundWin_Initialize), in map pixels. The margins stay in map
+// pixels because they are there for the largest map tile, which is 96 map
+// pixels at every display factor. Even sizes, as ScrollPixels and PresentMix
+// work on pixel pairs.
+sint32 TiledMap::MapSurfaceWidth(sint32 displayFactor) const
+{
+	sint32 const width = ScreenMapWidth(displayFactor) + 5 * k_TILE_GRID_WIDTH / 2;
+	return width + (width & 1);
+}
+
+sint32 TiledMap::MapSurfaceHeight(sint32 displayFactor) const
+{
+	sint32 const height = ScreenMapHeight(displayFactor) + 2 * k_TILE_GRID_HEIGHT;
+	return height + (height & 1);
+}
+
+AUI_ERRCODE TiledMap::AllocateMapSurfaces()
+{
+	sint32 const w = MapSurfaceWidth(m_displayFactor);
+	sint32 const h = MapSurfaceHeight(m_displayFactor);
+	AUI_ERRCODE  errcode = AUI_ERRCODE_OK;
+
+	if (!m_mapSurface || m_mapSurface->Width() != w || m_mapSurface->Height() != h)
+	{
+		delete m_mapSurface;
+		m_mapSurface = aui_Factory::new_Surface(errcode, w, h);
+		Assert(m_mapSurface);
+		if (!m_mapSurface) return AUI_ERRCODE_MEMALLOCFAILED;
+	}
+
+	// At UIScale 1 and display factor 1 map pixels are the background
+	// window's pixels: mix straight into its surface, as the game always did.
+	// Otherwise mix into a surface of our own and enlarge it in PresentMix.
+	if (m_uiScale == 1 && m_displayFactor == 1)
+	{
+		delete m_mixSurface;
+		m_mixSurface = NULL;
+	}
+	else if (!m_mixSurface || m_mixSurface->Width() != w || m_mixSurface->Height() != h)
+	{
+		delete m_mixSurface;
+		m_mixSurface = aui_Factory::new_Surface(errcode, w, h);
+		Assert(m_mixSurface);
+		if (!m_mixSurface) return AUI_ERRCODE_MEMALLOCFAILED;
+	}
+
+	m_surface = m_mapSurface;
+
+	SetRect(&m_surfaceRect, 0, 0, w, h);
+	m_displayRect = m_surfaceRect;
+	OffsetRect(&m_displayRect, -m_zoomTilePixelWidth[k_ZOOM_LARGEST], -k_TILE_GRID_HEIGHT);
+
+	// Rectangles from before are in the old map pixels.
+	m_mapDirtyList->Flush();
+	m_mixDirtyList->Flush();
+	m_oldMixDirtyList->Flush();
+
+	DeleteGrid();
+	InitGrid(128, 128);
 
 	return AUI_ERRCODE_OK;
+}
+
+// Moves the background window so that the map's surface starts one tile left
+// of the screen and a tile less the headroom above it (the original layout,
+// in map pixels), and sets g_backgroundViewport, the visible part of the
+// surface. Replaces the relative window offsets the zoom used to make.
+void TiledMap::PlaceBackground()
+{
+	if (!g_background) return;
+
+	sint32 const tileWidth = GetZoomTilePixelWidth();
+	sint32 const left      = -tileWidth;
+	sint32 const top       = k_TILE_PIXEL_HEADROOM - tileWidth;
+
+	g_background->Move(MapToLogical(left), MapToLogical(top));
+
+	SetRect(&g_backgroundViewport,
+	        -left,
+	        -top,
+	        -left + ScreenMapWidth(m_displayFactor),
+	        -top + ScreenMapHeight(m_displayFactor));
+}
+
+aui_Surface * TiledMap::GetMixSurface() const
+{
+	if (m_mixSurface) return m_mixSurface;
+
+	return g_background ? g_background->TheSurface() : NULL;
+}
+
+namespace
+{
+	// Copies a block of 16-bit pixels, enlarging each pixel to factor x factor.
+	void EnlargeBlock16
+	(
+		uint8 *         dest,
+		sint32          destPitch,
+		uint8 const *   src,
+		sint32          srcPitch,
+		sint32          width,
+		sint32          height,
+		sint32          factor
+	)
+	{
+		size_t const destRowBytes = width * factor * sizeof(Pixel16);
+
+		for (sint32 y = 0; y < height; ++y)
+		{
+			Pixel16 const * s = reinterpret_cast<Pixel16 const *>(src);
+			Pixel16 *       d = reinterpret_cast<Pixel16 *>(dest);
+
+			switch (factor)
+			{
+			case 1:
+				memcpy(d, s, destRowBytes);
+				break;
+			case 2:
+				for (sint32 x = 0; x < width; ++x)
+				{
+					Pixel16 const p = *s++;
+					d[0] = p;
+					d[1] = p;
+					d += 2;
+				}
+				break;
+			default:
+				for (sint32 x = 0; x < width; ++x)
+				{
+					Pixel16 const p = *s++;
+					for (sint32 k = 0; k < factor; ++k) *d++ = p;
+				}
+				break;
+			}
+
+			for (sint32 k = 1; k < factor; ++k)
+			{
+				memcpy(dest + k * destPitch, dest, destRowBytes);
+			}
+
+			dest += destPitch * factor;
+			src  += srcPitch;
+		}
+	}
+}
+
+void TiledMap::PresentMix(aui_Window *window)
+{
+	Assert(window);
+	if (!window) return;
+
+	aui_Surface * windowSurface = window->TheSurface();
+	if (!m_mixSurface || !windowSurface)
+	{
+		// The mix is the window's surface.
+		CopyMixDirtyRects(window->GetDirtyList());
+		return;
+	}
+
+	Assert(windowSurface->Scale() == m_uiScale);
+
+	CopyMixDirtyRects(m_presentList);
+
+	aui_DirtyList * dest = window->GetDirtyList();
+	dest->Flush();
+
+	// Logical pixels per map pixel when the map is enlarged (D > S): window
+	// rectangles are kept on whole map pixels.
+	sint32 const step = (m_displayFactor > m_uiScale) ? m_displayFactor / m_uiScale : 1;
+
+	// The part of the window the mix covers, logical pixels.
+	sint32 maxRight  = std::min<sint32>(window->Width(),  MapToLogical(m_mixSurface->Width()));
+	sint32 maxBottom = std::min<sint32>(window->Height(), MapToLogical(m_mixSurface->Height()));
+	maxRight  -= maxRight % step;
+	maxBottom -= maxBottom % step;
+
+	uint8 * srcBuf  = NULL;
+	uint8 * destBuf = NULL;
+	if (m_mixSurface->Lock(NULL, (LPVOID *)&srcBuf, 0) != AUI_ERRCODE_OK)
+	{
+		m_presentList->Flush();
+		return;
+	}
+	if (windowSurface->Lock(NULL, (LPVOID *)&destBuf, 0) != AUI_ERRCODE_OK)
+	{
+		m_mixSurface->Unlock(srcBuf);
+		m_presentList->Flush();
+		return;
+	}
+
+	sint32 const srcPitch  = m_mixSurface->Pitch();
+	sint32 const destPitch = windowSurface->Pitch();
+
+	ListPos position = m_presentList->GetHeadPosition();
+	for (size_t i = m_presentList->L(); i > 0; --i)
+	{
+		RECT const * mapRect = m_presentList->GetNext(position);
+
+		// To logical pixels, rounding outwards.
+		RECT rect =
+		{
+			std::max<sint32>(0, mapRect->left) * m_displayFactor / m_uiScale,
+			std::max<sint32>(0, mapRect->top)  * m_displayFactor / m_uiScale,
+			(std::max<sint32>(0, mapRect->right)  * m_displayFactor + m_uiScale - 1) / m_uiScale,
+			(std::max<sint32>(0, mapRect->bottom) * m_displayFactor + m_uiScale - 1) / m_uiScale
+		};
+		rect.left   -= rect.left % step;
+		rect.top    -= rect.top % step;
+		rect.right  += (step - rect.right % step) % step;
+		rect.bottom += (step - rect.bottom % step) % step;
+		if (rect.right  > maxRight)  rect.right  = maxRight;
+		if (rect.bottom > maxBottom) rect.bottom = maxBottom;
+		if (rect.left >= rect.right || rect.top >= rect.bottom) continue;
+
+		// Map pixels and real window pixels of that rectangle.
+		sint32 const srcX   = rect.left * m_uiScale / m_displayFactor;
+		sint32 const srcY   = rect.top  * m_uiScale / m_displayFactor;
+		sint32 const width  = (rect.right  - rect.left) * m_uiScale / m_displayFactor;
+		sint32 const height = (rect.bottom - rect.top)  * m_uiScale / m_displayFactor;
+
+		EnlargeBlock16(destBuf + rect.top * m_uiScale * destPitch + rect.left * m_uiScale * sizeof(Pixel16),
+		               destPitch,
+		               srcBuf + srcY * srcPitch + srcX * sizeof(Pixel16),
+		               srcPitch,
+		               width,
+		               height,
+		               m_displayFactor);
+
+		dest->AddRect(&rect);
+	}
+
+	windowSurface->Unlock(destBuf);
+	m_mixSurface->Unlock(srcBuf);
+
+	m_presentList->Flush();
 }
 
 void TiledMap::InitGrid(sint32 maxPixelsPerGridRectX, sint32 maxPixelsPerGridRectY)
@@ -1515,7 +1819,10 @@ void TiledMap::DrawHiliteMouseTile(aui_Surface *destSurf)
 sint32 TiledMap::RecalculateViewRect(RECT &myRect)
 {
 
-	CalculateZoomViewRectangle(GetZoomLevel(), myRect);
+	// For the city and resource maps, which set a render level for a moment
+	// and draw into surfaces of their own: the view as it is at display
+	// factor S, where map pixels are logical pixels, whatever the view zoom.
+	CalculateViewRectangle(GetZoomLevel(), MapSurfaceWidth(m_uiScale), MapSurfaceHeight(m_uiScale), myRect);
 
 	return(0);
 }
@@ -3379,7 +3686,7 @@ bool TiledMap::ScrollMap(sint32 deltaX, sint32 deltaY)
 		return false;
 	}
 
-	RetargetTileSurface(g_background->TheSurface());
+	RetargetTileSurface(GetMixSurface());
 
 	if (!g_theWorld->IsXwrap())
 	{
@@ -3499,7 +3806,7 @@ bool TiledMap::SmoothScrollAligned() const
 
 bool TiledMap::ScrollMapSmooth(sint32 pdeltaX, sint32 pdeltaY)
 {
-	RetargetTileSurface(g_background->TheSurface());
+	RetargetTileSurface(GetMixSurface());
 
 	sint32 signX  = (!pdeltaX ? 0 : (pdeltaX < 0 ? -1 : 1));
 	sint32 signY  = (!pdeltaY ? 0 : (pdeltaY < 0 ? -1 : 1));
@@ -4664,7 +4971,9 @@ void TiledMap::MouseDrag(aui_MouseEvent *data)
 void TiledMap::Click(aui_MouseEvent *data, bool doubleClick)
 {
 	MapPoint		pos;
-	POINT			point = data->position;
+	POINT			point = data->position;   // relative to the background window, logical
+	point.x = LogicalToMap(point.x);
+	point.y = LogicalToMap(point.y);
 
 	if (MousePointToTilePos(point, pos))
 	{
@@ -4724,7 +5033,9 @@ void TiledMap::Click(aui_MouseEvent *data, bool doubleClick)
 void TiledMap::Drop(aui_MouseEvent *data)
 {
 	MapPoint		pos;
-	POINT           point = data->position;
+	POINT           point = data->position;   // relative to the background window, logical
+	point.x = LogicalToMap(point.x);
+	point.y = LogicalToMap(point.y);
 
 	if (MousePointToTilePos(point, pos)) {
 
@@ -4780,8 +5091,8 @@ bool TiledMap::GetMousePos(POINT &pos) const
 	aui_Mouse * mouse = g_c3ui->TheMouse();
 	if (mouse == NULL) return false;
 
-	pos.x = mouse->X() - g_background->X();
-	pos.y = mouse->Y() - g_background->Y();
+	pos.x = LogicalToMap(mouse->X() - g_background->X());
+	pos.y = LogicalToMap(mouse->Y() - g_background->Y());
 	return true;
 }
 
@@ -5099,20 +5410,9 @@ void TiledMap::SetZoomLevel(sint32 level)
 
 	Assert(level >= 0 && level < k_MAX_ZOOM_LEVELS);
 
-	if (g_background)
-	{
-		sint32 xOffset;
-		sint32 yOffset;
-		if (level == k_ZOOM_LARGEST) {
-			xOffset = -m_zoomTilePixelWidth[m_zoomLevel] - g_background->X();
-			yOffset = -(m_zoomTilePixelHeight[m_zoomLevel] / 2) * 3 - g_background->Y();
-		} else {
-			xOffset = m_zoomTilePixelWidth[m_zoomLevel] - m_zoomTilePixelWidth[level];
-			yOffset = (m_zoomTilePixelHeight[m_zoomLevel] - m_zoomTilePixelHeight[level]) * 2;
-		}
-		g_background->Offset(xOffset, yOffset);
-		OffsetRect(&g_backgroundViewport, -xOffset, -yOffset);
-	}
+	// The background window used to be moved here, relative to the previous
+	// level; the city and resource maps' temporary switches then left it
+	// shifted. It is now placed by the view zoom, PlaceBackground.
 
 	m_zoomLevel = level;
 
@@ -5124,30 +5424,27 @@ void TiledMap::SetZoomLevel(sint32 level)
 
 bool TiledMap::CanZoomIn() const
 {
-
-	return(GetZoomLevel() < k_ZOOM_LARGEST);
+	return m_viewZoomLevel + 1 < m_numViewZooms;
 }
 
 bool TiledMap::ZoomIn(void)
 {
-
-	if(CanZoomIn()) {
-
-		ZoomUpdate(GetZoomLevel() + 1);
-
-		return(true);
+	if (CanZoomIn())
+	{
+		ZoomUpdate(m_viewZoomLevel + 1);
+		return true;
 	}
 
-	return(false);
+	return false;
 }
 
 bool TiledMap::CanZoomOut() const
 {
 
-	if(GetZoomLevel() > k_ZOOM_SMALLEST) {
+	if (m_viewZoomLevel > 0) {
 
 		RECT zoomViewRectangle;
-		CalculateZoomViewRectangle(GetZoomLevel() - 1, zoomViewRectangle);
+		CalculateZoomViewRectangle(m_viewZoomLevel - 1, zoomViewRectangle);
 
 		sint32 width, height;
 		GetMapMetrics(&width, &height);
@@ -5163,28 +5460,33 @@ bool TiledMap::CanZoomOut() const
 bool TiledMap::ZoomOut(void)
 {
 
-	if(CanZoomOut()) {
-
-		ZoomUpdate(GetZoomLevel() - 1);
-
-		return(true);
+	if (CanZoomOut())
+	{
+		ZoomUpdate(m_viewZoomLevel - 1);
+		return true;
 	}
 
-	return(false);
+	return false;
 }
 
-void TiledMap::CalculateZoomViewRectangle(sint32 zoomLevel, RECT &rectangle) const
+// The tiles a view zoom level shows, counted from 0.
+void TiledMap::CalculateZoomViewRectangle(sint32 viewZoomLevel, RECT &rectangle) const
 {
+	ViewZoom const & zoom = m_viewZoom[viewZoomLevel];
+	CalculateViewRectangle(zoom.renderLevel,
+	                       MapSurfaceWidth(zoom.displayFactor),
+	                       MapSurfaceHeight(zoom.displayFactor),
+	                       rectangle);
+}
 
-	sint32 width = m_displayRect.right - m_displayRect.left;
-	sint32 height = m_displayRect.bottom - m_displayRect.top;
-
+void TiledMap::CalculateViewRectangle(sint32 renderLevel, sint32 width, sint32 height, RECT &rectangle) const
+{
 	rectangle.left = rectangle.top = 0;
 
-	rectangle.right = (width - (m_zoomTilePixelWidth[zoomLevel] / 2)) /
-		m_zoomTilePixelWidth[zoomLevel];
-	rectangle.bottom = (height - m_zoomTileHeadroom[zoomLevel]) /
-		(m_zoomTilePixelHeight[zoomLevel] / 2) - 1;
+	rectangle.right = (width - (m_zoomTilePixelWidth[renderLevel] / 2)) /
+		m_zoomTilePixelWidth[renderLevel];
+	rectangle.bottom = (height - m_zoomTileHeadroom[renderLevel]) /
+		(m_zoomTilePixelHeight[renderLevel] / 2) - 1;
 }
 
 sint32 TiledMap::GetZoomDisplayWidth() const
@@ -5209,8 +5511,10 @@ void TiledMap::ZoomHitMask()
 	}
 }
 
-void TiledMap::ZoomUpdate(sint32 zoomLevel)
+void TiledMap::ZoomUpdate(sint32 viewZoomLevel)
 {
+	Assert(viewZoomLevel >= 0 && viewZoomLevel < m_numViewZooms);
+	if (viewZoomLevel < 0 || viewZoomLevel >= m_numViewZooms) return;
 
 	sint32 mapViewCenterX = (m_mapViewRect.left + m_mapViewRect.right) / 2;
 	sint32 mapViewCenterY = (m_mapViewRect.top + m_mapViewRect.bottom) / 2;
@@ -5220,7 +5524,18 @@ void TiledMap::ZoomUpdate(sint32 zoomLevel)
 
 	sint32 mapViewCenterXTile = maputils_TileX2MapX(mapViewCenterXWrap, mapViewCenterYWrap);
 
-	SetZoomLevel(zoomLevel);
+	ViewZoom const & zoom = m_viewZoom[viewZoomLevel];
+	m_viewZoomLevel = viewZoomLevel;
+
+	if (zoom.displayFactor != m_displayFactor)
+	{
+		m_displayFactor = zoom.displayFactor;
+		AllocateMapSurfaces();
+	}
+
+	SetZoomLevel(zoom.renderLevel);
+
+	PlaceBackground();
 
 	CalculateMetrics();
 
