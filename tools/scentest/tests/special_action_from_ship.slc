@@ -1,0 +1,194 @@
+// civctp2 #54: "AI able to employ special attack directly from (unit on) a
+// ship but normal player not". A special effect (a $ sign, the franchise
+// effect) appeared on a city with an AI ship next to it, without units seen
+// unloading. In the discussion: neither side should be able to do it.
+//
+// Units in a transport have no army of their own: an order goes to the
+// ship's army, and ArmyData::Franchise etc. look for a unit with the
+// ability in that army only, so a ship cannot franchise for its cargo. A
+// unit unloaded next to a city keeps its first move of the turn
+// (k_UDF_FIRST_MOVE), so it can still franchise in that turn
+// (UnitData::CanPerformSpecialAction), with no movement points left.
+//
+// Setup: player 2 has two carracks, each with a corporate branch aboard, next
+// to two coastal cities of player 1 (human, so it gets the victim messages
+// 193BranchCompleteVictim / 195BranchFailedVictim of every attempt).
+// Round 1, player 2 human: a franchise order to ship 1 (all a human can
+// select) does nothing; ship 1 unloads its branch next to city 1, which then
+// franchises in the same turn. Round 2 on, player 2 is an AI and plays ship 2.
+// The checks: no franchise attempt by a ship or from a sea tile, the human
+// can do what the AI does (unload and franchise in one turn). The AI first
+// gives the franchise order to the ship (an illegal order: the "can't"
+// effect on the city), then unloads the branch next to the city, which
+// franchises at once (the $ effect).
+
+int_t H;                // the victim
+int_t ATT;              // the franchising player
+city_t CITY1;
+city_t CITY2;
+location_t CITY1_LOC;
+location_t LAND1;
+unit_t SHIP1;
+unit_t SHIP2;
+unit_t BRANCH1;
+unit_t BRANCH2;
+int_t STEP;
+int_t ORDERS;           // franchise orders
+int_t SHIP_ORDERS;      // ... to a ship's army
+int_t FROM_SEA;         // ... to an army on a sea tile
+int_t ATTEMPTS_FROM_SHIP;   // victim messages after the order to the ship
+int_t ATTEMPTS_HUMAN;   // victim messages after the human's unload and franchise
+
+int_f Attempts()
+{
+	return TestMessageCount(H, "193BranchCompleteVictim") + TestMessageCount(H, "195BranchFailedVictim");
+}
+
+HandleEvent(FranchiseOrder) 'TestFranchiseOrder' pre {
+	unit_t u;
+	location_t loc;
+	army_t a;
+
+	a = army[0];
+	GetUnitFromArmy(a, 0, u);
+	loc = u.location;
+	ORDERS = ORDERS + 1;
+	if (u.type != UnitDB(UNIT_CORPORATE_BRANCH)) {
+		SHIP_ORDERS = SHIP_ORDERS + 1;
+	}
+	if (IsWater(loc)) {
+		FROM_SEA = FROM_SEA + 1;
+	}
+	TestLog("franchise order to player %d's army of %d units, unit type %d at (%d,%d), water %d",
+	        u.owner, a.size, u.type, loc.x, loc.y, IsWater(loc));
+}
+
+HandleEvent(BeginTurn) 'TestHumanFranchise' post {
+	int_t p;
+	army_t a;
+
+	p = player[0];
+	if (p == ATT && STEP == 1) {
+		STEP = 2;
+		GetArmyFromUnit(SHIP1, a);
+		Event:FranchiseOrder(a, CITY1_LOC);
+	}
+}
+
+// After the order to the ship: unload, and franchise once unloaded
+HandleEvent(FranchiseOrder) 'TestHumanUnload' post {
+	army_t a;
+
+	if (STEP == 2) {
+		STEP = 3;
+		GetArmyFromUnit(SHIP1, a);
+		Event:UnloadOrder(a, LAND1);
+	}
+}
+
+HandleEvent(FinishUnload) 'TestHumanFranchiseAfterUnload' post {
+	army_t a;
+
+	if (STEP == 3) {
+		STEP = 4;
+		ATTEMPTS_FROM_SHIP = Attempts();
+		a = army[1];
+		Event:FranchiseOrder(a, CITY1_LOC);
+	}
+}
+
+// A ship next to the city and a branch aboard (NEW_SHIP, NEW_BRANCH);
+// NEW_LAND: a free land tile next to the ship and the city
+location_t NEW_LAND;
+unit_t NEW_SHIP;
+unit_t NEW_BRANCH;
+
+int_f ShipWithBranch(city_t city)
+{
+	location_t cityLoc;
+	location_t sea;
+	location_t l;
+	army_t a;
+	city_t c;
+	int_t d;
+	int_t e;
+
+	cityLoc = city.location;
+	for (d = 0; d < 8; d = d + 1) {
+		if (GetNeighbor(cityLoc, d, sea)) {
+			if (IsWater(sea) && UnitsInCell(sea) == 0) {
+				for (e = 0; e < 8; e = e + 1) {
+					if (GetNeighbor(sea, e, l)) {
+						if (!IsWater(l) && UnitsInCell(l) == 0 && !GetCityByLocation(l, c)
+						&&  l.x - cityLoc.x <= 1 && cityLoc.x - l.x <= 1
+						&&  l.y - cityLoc.y <= 1 && cityLoc.y - l.y <= 1) {
+							NEW_LAND = l;
+							CreateUnit(ATT, UnitDB(UNIT_CARRACK), sea, 0, NEW_SHIP);
+							CreateUnit(ATT, UnitDB(UNIT_CORPORATE_BRANCH), l, 0, NEW_BRANCH);
+							GetArmyFromUnit(NEW_BRANCH, a);
+							Event:MoveIntoTransport(a, sea);
+							return 1;
+						}
+					}
+				}
+			}
+		}
+	}
+	return 0;
+}
+
+void_f TestSetup()
+{
+	unit_t settler;
+
+	H = 1;
+	ATT = 2;
+	STEP = 0;
+	ORDERS = 0;
+	SHIP_ORDERS = 0;
+	FROM_SEA = 0;
+	DetachRobot(H);
+	DetachRobot(ATT);
+	AddGold(ATT, 5000);
+	Event:ContactMade(H, ATT);
+	Event:ContactMade(ATT, H);
+
+	GetUnitByIndex(H, 0, settler);
+	TestCheck(CreateCoastalCity(H, settler.location, 4, CITY1), "setup: player 1 has a coastal city");
+	TestCheck(CreateCoastalCity(H, settler.location, 12, CITY2), "setup: player 1 has a second coastal city");
+	CITY1_LOC = CITY1.location;
+	TestCheck(ShipWithBranch(CITY1), "setup: player 2 has a ship with a branch next to city 1");
+	LAND1 = NEW_LAND;
+	SHIP1 = NEW_SHIP;
+	BRANCH1 = NEW_BRANCH;
+	TestCheck(ShipWithBranch(CITY2), "setup: player 2 has a ship with a branch next to city 2");
+	SHIP2 = NEW_SHIP;
+	BRANCH2 = NEW_BRANCH;
+}
+
+void_f TestTurn(int_t round)
+{
+	TestLog("round %d: cargo %d and %d, franchise orders %d (to a ship %d, on sea %d), attempts %d",
+	        round, CargoSize(SHIP1), CargoSize(SHIP2), ORDERS, SHIP_ORDERS, FROM_SEA, Attempts());
+
+	if (round == 1) {
+		TestCheck(CargoSize(SHIP1) == 1 && CargoSize(SHIP2) == 1, "setup: the branches are aboard");
+		STEP = 1;
+	}
+
+	if (round == 2) {
+		ATTEMPTS_HUMAN = Attempts();
+		TestCheck(STEP == 4, "setup: the human gave its orders");
+		TestCheck(ATTEMPTS_FROM_SHIP == 0, "a franchise order to a ship with a branch aboard does nothing");
+		TestCheck(ATTEMPTS_HUMAN == 1, "a human branch franchises in the turn it is unloaded (%d attempt)", ATTEMPTS_HUMAN);
+		AttachRobot(ATT);
+	}
+
+	if (round == 4) {
+		TestLog("the AI made %d franchise attempts", Attempts() - ATTEMPTS_HUMAN);
+		TestCheck(FROM_SEA == SHIP_ORDERS, "no franchise order to a unit on a sea tile but to ships (%d to ships, %d on sea)", SHIP_ORDERS, FROM_SEA);
+		TestCheck(Attempts() - ATTEMPTS_HUMAN <= ORDERS - SHIP_ORDERS - 1,
+		          "every AI franchise attempt came from an order to a landed branch");
+		TestFinish();
+	}
+}

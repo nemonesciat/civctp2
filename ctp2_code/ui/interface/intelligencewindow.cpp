@@ -248,7 +248,7 @@ void IntelligenceWindow::SetRegardTip(MBCHAR *buf, const sint32 player, const si
 
 //----------------------------------------------------------------------------
 //
-// Name       : GetAgreementTargets
+// Name       : IntelligenceWindow::GetAgreementTargets
 //
 // Description: Lists the agreements between the two players that have an
 //              agreed target value (pollution level, weapon reduction), with
@@ -264,7 +264,7 @@ void IntelligenceWindow::SetRegardTip(MBCHAR *buf, const sint32 player, const si
 // Returns    : true if there is at least one such agreement
 //
 //----------------------------------------------------------------------------
-static bool GetAgreementTargets(MBCHAR *buf, size_t bufSize, sint32 player, sint32 visPl)
+bool IntelligenceWindow::GetAgreementTargets(MBCHAR *buf, size_t bufSize, sint32 player, sint32 visPl)
 {
 	buf[0] = 0;
 	size_t len = 0;

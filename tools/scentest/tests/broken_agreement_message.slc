@@ -1,0 +1,89 @@
+// civctp2 #162: "Message for the owner in case an agreement or treaty or
+// pact is broken". The violator gets a message, the other party none, and
+// can only find out in the diplomacy manager that an agreement is gone.
+//
+// Diplomat::LogViolationEvent sends the violator the trust loss message
+// (TrustLoss...) and the victim the message of the same name with "Victim"
+// appended. Only TrustLossFailToWithdrawVictim, TrustLossFailToStopPiracyVictim
+// and TrustLossViolatedCeaseFireVictim exist in script.slc; for the other
+// agreements the victim's message object finds no messagebox and nothing is
+// shown.
+//
+// Setup: players 1 (the victim) and 2 (the violator), both human so that
+// both get messages, have a peace treaty, trade, research, military and
+// pollution pacts, an alliance, and player 1 asked player 2 to withdraw its
+// troops. Player 2's warrior attacks player 1's warrior (Event:Battle, what
+// an attack order ends in): an attack violates them all
+// (LogViolationEvent(PROPOSAL_TREATY_CEASEFIRE) in ArmyData::Fight). The
+// checks: the agreements are gone, the violator got its message for each,
+// and the victim got one for each.
+
+int_t H;                // the victim
+int_t V;                // the violator
+
+void_f AddAgreement(int_t type, int_t sender, int_t receiver)
+{
+	TestSetAgreement(sender, receiver, type);
+	TestCheck(HasAgreement(H, V, type), "setup: agreement %d made", type);
+}
+
+// violator, victim: the messages the two got for the agreement
+void_f CheckBroken(int_t type, int_t violator, int_t victim)
+{
+	TestLog("agreement %d: violator %d message(s), victim %d", type, violator, victim);
+	TestCheck(!HasAgreement(H, V, type), "setup: agreement %d is broken", type);
+	TestCheck(violator >= 1, "setup: the violator got its message for agreement %d", type);
+	TestCheck(victim >= 1, "the victim got a message for agreement %d (%d)", type, victim);
+}
+
+void_f TestSetup()
+{
+	unit_t settler;
+	unit_t defender;
+	unit_t attacker;
+	army_t army;
+
+	H = 1;
+	V = 2;
+	DetachRobot(H);
+	DetachRobot(V);
+	Event:ContactMade(H, V);
+	Event:ContactMade(V, H);
+
+	AddAgreement(PROPOSAL_TREATY_PEACE,            V, H);
+	AddAgreement(PROPOSAL_TREATY_TRADE_PACT,       V, H);
+	AddAgreement(PROPOSAL_TREATY_RESEARCH_PACT,    V, H);
+	AddAgreement(PROPOSAL_TREATY_MILITARY_PACT,    V, H);
+	AddAgreement(PROPOSAL_TREATY_POLLUTION_PACT,   V, H);
+	AddAgreement(PROPOSAL_TREATY_ALLIANCE,         V, H);
+	AddAgreement(PROPOSAL_REQUEST_WITHDRAW_TROOPS, H, V);
+
+	GetUnitByIndex(H, 0, settler);
+	TestCheck(CreateUnit(H, UnitDB(UNIT_WARRIOR), settler.location, 3, defender), "setup: player 1 has a warrior");
+	TestCheck(CreateUnit(V, UnitDB(UNIT_WARRIOR), defender.location, 1, attacker), "setup: player 2 has a warrior next to it");
+
+	GetArmyFromUnit(attacker, army);
+	Event:Battle(army, defender.location);
+}
+
+void_f TestTurn(int_t round)
+{
+	if (round == 1) {
+		// control: the victim message existed already
+		CheckBroken(PROPOSAL_REQUEST_WITHDRAW_TROOPS,
+		            TestMessageCount(V, "TrustLossFailToWithdraw"), TestMessageCount(H, "TrustLossFailToWithdrawVictim"));
+		CheckBroken(PROPOSAL_TREATY_PEACE,
+		            TestMessageCount(V, "TrustLossViolatedPeaceTreaty"), TestMessageCount(H, "TrustLossViolatedPeaceTreatyVictim"));
+		CheckBroken(PROPOSAL_TREATY_TRADE_PACT,
+		            TestMessageCount(V, "TrustLossViolatedTradePact"), TestMessageCount(H, "TrustLossViolatedTradePactVictim"));
+		CheckBroken(PROPOSAL_TREATY_RESEARCH_PACT,
+		            TestMessageCount(V, "TrustLossViolatedResearchPact"), TestMessageCount(H, "TrustLossViolatedResearchPactVictim"));
+		CheckBroken(PROPOSAL_TREATY_MILITARY_PACT,
+		            TestMessageCount(V, "TrustLossViolatedMilitaryPact"), TestMessageCount(H, "TrustLossViolatedMilitaryPactVictim"));
+		CheckBroken(PROPOSAL_TREATY_POLLUTION_PACT,
+		            TestMessageCount(V, "TrustLossViolatedPollutionPact"), TestMessageCount(H, "TrustLossViolatedPollutionPactVictim"));
+		CheckBroken(PROPOSAL_TREATY_ALLIANCE,
+		            TestMessageCount(V, "TrustLossViolatedAlliance"), TestMessageCount(H, "TrustLossViolatedAllianceVictim"));
+		TestFinish();
+	}
+}

@@ -150,6 +150,8 @@
 #include "SlicStruct.h"
 #include "SpecialEffectRecord.h"
 #include "aibench.h"                // scentest_*
+#include "newturncount.h"           // NewTurnCount::GetCurrentRound
+#include "intelligencewindow.h"     // IntelligenceWindow::GetAgreementTargets
 #include "Globals.h"
 #include "wonderutil.h"
 #include "ConstRecord.h"
@@ -8052,5 +8054,123 @@ SFN_ERROR Slic_TestCityHappinessReason::Call(SlicArgList *args)
 		m_result.m_int = listed ? 1 : 0;
 		break;
 	}
+	return SFN_ERROR_OK;
+}
+
+// TestMessageCount(player, "segment"): the number of messages the player has
+// from the SLIC messagebox or alertbox with that name (e.g. "42UnitExpelled").
+// Robot players get no messages, see SlicObject::Execute.
+SFN_ERROR Slic_TestMessageCount::Call(SlicArgList *args)
+{
+	if (args->Count() != 2)
+		return SFN_ERROR_NUM_ARGS;
+
+	PLAYER_INDEX player;
+	if (!args->GetPlayer(0, player))
+		return SFN_ERROR_TYPE_ARGS;
+
+	char * name = NULL;
+	if (!args->GetString(1, name) || !name)
+		return SFN_ERROR_TYPE_ARGS;
+
+	if (player < 0 || player >= k_MAX_PLAYERS || !g_player[player])
+		return SFN_ERROR_DEAD_PLAYER;
+
+	sint32 count = 0;
+	DynamicArray<Message> * messages = g_player[player]->GetMessages();
+	for (sint32 i = 0; messages && i < messages->Num(); i++)
+	{
+		Message message = messages->Access(i);
+		if (!g_theMessagePool->IsValid(message))
+			continue;
+
+		SlicSegment const * segment = message.AccessData()->GetSlicSegment();
+		if (segment && stricmp(segment->GetName(), name) == 0)
+		{
+			count++;
+		}
+	}
+
+	m_result.m_int = count;
+	return SFN_ERROR_OK;
+}
+
+// TestSetAgreement(sender, receiver, PROPOSAL_...[, value]): makes an
+// agreement between the two players as an accepted proposal does
+// (Diplomat::Execute_Agreement), e.g. PROPOSAL_TREATY_TRADE_PACT. Check it
+// with HasAgreement. value: the agreed pollution level, or percent for a
+// weapons reduction.
+SFN_ERROR Slic_TestSetAgreement::Call(SlicArgList *args)
+{
+	if (args->Count() != 3 && args->Count() != 4)
+		return SFN_ERROR_NUM_ARGS;
+
+	PLAYER_INDEX sender;
+	if (!args->GetPlayer(0, sender))
+		return SFN_ERROR_TYPE_ARGS;
+
+	PLAYER_INDEX receiver;
+	if (!args->GetPlayer(1, receiver))
+		return SFN_ERROR_TYPE_ARGS;
+
+	sint32 type;
+	if (!args->GetInt(2, type))
+		return SFN_ERROR_TYPE_ARGS;
+
+	if (type <= PROPOSAL_NONE || type >= PROPOSAL_MAX)
+		return SFN_ERROR_OUT_OF_RANGE;
+
+	if (sender < 0 || sender >= k_MAX_PLAYERS || !g_player[sender]
+	||  receiver < 0 || receiver >= k_MAX_PLAYERS || !g_player[receiver])
+		return SFN_ERROR_DEAD_PLAYER;
+
+	ai::Agreement agreement;
+	agreement.id                  = Diplomat::GetDiplomat(sender).GetNextId();
+	agreement.senderId            = sender;
+	agreement.receiverId          = receiver;
+	agreement.start               = static_cast<sint16>(NewTurnCount::GetCurrentRound());
+	agreement.end                 = -1;
+	agreement.proposal.first_type = static_cast<PROPOSAL_TYPE>(type);
+
+	sint32 value;
+	if (args->Count() > 3)
+	{
+		if (!args->GetInt(3, value))
+			return SFN_ERROR_TYPE_ARGS;
+
+		agreement.proposal.first_arg.pollution = value;
+		agreement.proposal.first_arg.percent   = value / 100.0;
+	}
+
+	if (Diplomat::GetDiplomat(sender).Execute_Agreement(agreement))
+	{
+		AgreementMatrix::s_agreements.SetAgreement(agreement);
+	}
+	return SFN_ERROR_OK;
+}
+
+// TestAgreementTargets(player, visiblePlayer): writes the tooltip of the
+// treaty icons in the diplomacy and intelligence windows (agreed targets and
+// turns left, IntelligenceWindow::GetAgreementTargets) as a LOG line; 1 if
+// there is one, else 0.
+SFN_ERROR Slic_TestAgreementTargets::Call(SlicArgList *args)
+{
+	if (args->Count() != 2)
+		return SFN_ERROR_NUM_ARGS;
+
+	PLAYER_INDEX player;
+	if (!args->GetPlayer(0, player))
+		return SFN_ERROR_TYPE_ARGS;
+
+	PLAYER_INDEX visiblePlayer;
+	if (!args->GetPlayer(1, visiblePlayer))
+		return SFN_ERROR_TYPE_ARGS;
+
+	MBCHAR text[1024];
+	m_result.m_int = IntelligenceWindow::GetAgreementTargets(text, sizeof(text), player, visiblePlayer) ? 1 : 0;
+
+	MBCHAR line[1100];
+	snprintf(line, sizeof(line), "treaty tooltip: \"%s\"", text);
+	scentest_Log(line);
 	return SFN_ERROR_OK;
 }
