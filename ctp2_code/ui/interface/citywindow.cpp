@@ -2147,7 +2147,8 @@ int cw_compareHappyValues(const void *item1, const void *item2)
 	const cw_HappyData *h1 = (const cw_HappyData *)item1;
 	const cw_HappyData *h2 = (const cw_HappyData *)item2;
 
-	return static_cast<int>(h1->amount - h2->amount);
+	// The amounts are fractions: a difference below 1 is not equal
+	return (h1->amount < h2->amount) ? -1 : ((h1->amount > h2->amount) ? 1 : 0);
 }
 
 void CityWindow::FillHappinessList()
