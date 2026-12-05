@@ -73,7 +73,15 @@ Improve the experience, or build a new one on this foundation. Candidates:
         (`tools/aibench`).
   - [x] Spectator mode: hand your civilisation to the AI and watch, take it back at the
         next round (Ctrl+O or the options screen; see [doc/SPECTATOR.md](doc/SPECTATOR.md)).
-  - Paused. Fixes for #233 (heal before attacking) and #180 (air fuel) made no
+  - [x] AI scenario tests (`tools/scentest/tests/ai_*.slc`) and fixes measured with
+        the benchmark (150 turns, against the AI before them): faster early expansion
+        (settlers before walls, granary and shrine, no public works for 75 turns:
+        cities +25%, advances +18%), trade routes with few goods, attacks from cities
+        on weak neighbours, science at the maximum with a full treasury, alert instead
+        of war readiness at peace, and city sites valued by their tiles' food,
+        production, gold and goods instead of fixed terrain scores (a desert coast is
+        no longer worth settling; level or slightly better in the benchmark).
+  - Earlier: fixes for #233 (heal before attacking) and #180 (air fuel) made no
     measurable difference to AI strength, and #239 (razing) is unfinished; all three are
     parked on `feature/ai-gaps`. Next time, start from where the AI is weak (slow
     expansion and research in the benchmark), not from the issue list.
