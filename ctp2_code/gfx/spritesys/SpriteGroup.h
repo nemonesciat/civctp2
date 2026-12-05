@@ -143,6 +143,18 @@ public:
 	bool			HasDeath(void) const { return m_hasDeath; }
 	void			SetHasDeath(bool val) { m_hasDeath = val; }
 
+	// HD sprites (doc/HIGHRES.md, "HD sprites"): the same group at twice
+	// the size, from hd2x/sprites/ (tools/hdui/sprites.py), drawn instead of
+	// this one where sprites are drawn larger than their art (a sprite scale
+	// above 1: the map drawn from the HD tileset), at half the scale. Loaded
+	// on first use, with the load type of this group, and dropped when this
+	// group is loaded again. NULL at other scales, when there is no HD file
+	// or when it is not this group's art at 2x (a mod's own sprites).
+	SpriteGroup *	GetHD(double scale);
+	// Called before every load: the file, load type and action to load the
+	// HD group with.
+	void			SetSource(MBCHAR const * filename, LOADTYPE loadType, GAME_ACTION action);
+
 
 
 
@@ -150,7 +162,20 @@ private:
 
 	GROUPTYPE		m_type;
 
+	enum HDState { HD_UNKNOWN, HD_NONE, HD_LOADED };
+
+	bool			IsHDOf(SpriteGroup const & hd) const;
+
+	SpriteGroup *	m_hd;
+	HDState			m_hdState;
+	MBCHAR			m_source[_MAX_PATH];
+	LOADTYPE		m_sourceLoadType;
+	GAME_ACTION		m_sourceAction;
+
 protected:
+	// An empty group of the same kind, for the HD version (NULL: none).
+	virtual SpriteGroup *	NewEmpty(void) const { return NULL; }
+
 	sint32			m_width, m_height;
 
 	sint32			m_usageRefCount;

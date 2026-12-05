@@ -87,6 +87,9 @@ public:
 							sint32 facing, double scale, uint16 transparency, Pixel16 outlineColor, uint16 flags,
 							bool directionalAttack);
 
+protected:
+	virtual SpriteGroup *	NewEmpty(void) const { return new UnitSpriteGroup(GetType()); }
+
 private:
 	uint16			m_numFirePointsWork;
 	POINT			m_firePointsWork[k_NUM_FIREPOINTS][k_NUM_FACINGS];

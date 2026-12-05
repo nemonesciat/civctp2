@@ -177,6 +177,13 @@ public:
 
 	void			InitializeDrawLow();
 
+	// HD art (a sprite of an HD sprite group, SpriteGroup::GetHD): drawn
+	// at 0.5 to 1 times its size, resampled (clipped, nearest neighbour)
+	// instead of by the 565/555 shrinking code, which drops sprites that
+	// are partly off the surface.
+	bool			IsHDArt(void) const { return m_hdArt; }
+	void			SetHDArt(bool hd) { m_hdArt = hd; }
+
 protected:
 	_SPRITE_DRAWLOW1 _DrawLowClipped        	;
 	_SPRITE_DRAWLOW1 _DrawLow               	;
@@ -337,13 +344,15 @@ protected:
 	// The scaled draws (_DrawScaledLow, _DrawFlashScaledLow): the 565 or 555
 	// code, which only shrinks, or DrawEnlargedLow when the sprite is drawn
 	// larger than its art: on the map drawn from the HD tileset sprites are
-	// drawn at 1 to 2 times their size (TiledMap::GetSpriteScale).
+	// drawn at 1 to 2 times their size (TiledMap::GetSpriteScale), or HD
+	// art (IsHDArt) at 0.5 to 1 times its size: DrawEnlargedLow too.
 	void	DrawScaledLowAny(Pixel16 *data, sint32 x, sint32 y, sint32 destWidth, sint32 destHeight,
 							 uint16 transparency, Pixel16 outlineColor, uint16 flags, BOOL reverse);
 	void	DrawFlashScaledLowAny(Pixel16 *data, sint32 x, sint32 y, sint32 destWidth, sint32 destHeight,
 							 uint16 transparency, Pixel16 outlineColor, uint16 flags, BOOL reverse);
-	// Nearest neighbour enlargement with the pixel rules of DrawLow565/555
-	// (additive: of DrawFlashLow565/555); clipped to the surface.
+	// Nearest neighbour enlargement (or reduction, for HD art) with the pixel
+	// rules of DrawLow565/555 (additive: of DrawFlashLow565/555); clipped to
+	// the surface.
 	void	DrawEnlargedLow(Pixel16 *data, sint32 x, sint32 y, sint32 destWidth, sint32 destHeight,
 							uint16 transparency, Pixel16 outlineColor, uint16 flags, BOOL reverse, bool additive);
 
@@ -360,6 +369,7 @@ protected:
 	size_t			*m_miniframesSizes;
 	uint16			m_firstFrame;
 	uint16			m_currentFrame;
+	bool			m_hdArt;
 
 	aui_Surface		*m_surface;
 	sint32			m_surfWidth;

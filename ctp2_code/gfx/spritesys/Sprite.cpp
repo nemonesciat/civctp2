@@ -72,6 +72,7 @@ Sprite::Sprite()
 	m_miniframesSizes = NULL;
 	m_currentFrame = 0;
 	m_firstFrame = 0;
+	m_hdArt = false;
 
 	m_type = SPRITETYPE_NORMAL;
 
@@ -440,7 +441,7 @@ namespace
 void Sprite::DrawScaledLowAny(Pixel16 *data, sint32 x, sint32 y, sint32 destWidth, sint32 destHeight,
 							  uint16 transparency, Pixel16 outlineColor, uint16 flags, BOOL reverse)
 {
-	if (destWidth > m_width || destHeight > m_height)
+	if (m_hdArt || destWidth > m_width || destHeight > m_height)
 	{
 		DrawEnlargedLow(data, x, y, destWidth, destHeight, transparency, outlineColor, flags, reverse, false);
 	}
@@ -457,7 +458,7 @@ void Sprite::DrawScaledLowAny(Pixel16 *data, sint32 x, sint32 y, sint32 destWidt
 void Sprite::DrawFlashScaledLowAny(Pixel16 *data, sint32 x, sint32 y, sint32 destWidth, sint32 destHeight,
 								   uint16 transparency, Pixel16 outlineColor, uint16 flags, BOOL reverse)
 {
-	if (destWidth > m_width || destHeight > m_height)
+	if (m_hdArt || destWidth > m_width || destHeight > m_height)
 	{
 		DrawEnlargedLow(data, x, y, destWidth, destHeight, transparency, outlineColor, flags, reverse, true);
 	}
@@ -588,7 +589,7 @@ void Sprite::DrawEnlargedLow(Pixel16 *data, sint32 x, sint32 y, sint32 destWidth
 BOOL Sprite::HitTestScaledLow(POINT mousePt, Pixel16 *data, sint32 x, sint32 y, sint32 destWidth, sint32 destHeight,
 							  uint16 transparency, Pixel16 outlineColor, uint16 flags, BOOL reverse)
 {
-	if (destWidth <= m_width && destHeight <= m_height)
+	if (!m_hdArt && destWidth <= m_width && destHeight <= m_height)
 	{
 		return HitTestShrunkLow(mousePt, data, x, y, destWidth, destHeight, transparency, outlineColor, flags, reverse);
 	}
