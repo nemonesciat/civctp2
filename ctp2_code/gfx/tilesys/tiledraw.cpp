@@ -2750,12 +2750,28 @@ void TiledMap::DrawClippedColorizedOverlay(Pixel16 * data, aui_Surface & surface
 }
 
 // A map icon in a label (see MapLabelCanvas): drawn at 1x on label surfaces of
-// scale 1, enlarged through ScaledDraw on a label view with a UI scale.
+// scale 1, enlarged through ScaledDraw on a label view with a UI scale, or,
+// at UIScale 2 with HD map icons installed, its HD version drawn pixel for
+// pixel (TileSet::GetMapIconHD).
 void TiledMap::DrawLabelIcon(MapLabelCanvas & canvas, Pixel16 * data, const POINT & dimensions, sint32 x, sint32 y,
 		Pixel16 color, uint8 alpha)
 {
 	aui_Surface * surf = canvas.Surface();
 	if (!surf) return;
+
+	if (surf->Scale() == 2)
+	{
+		Pixel16 * hd = GetBaseTileSet()->GetMapIconHD(data, NULL);
+		if (hd)
+		{
+			RealPixels real(surf, true);
+			if (real.Surface())
+			{
+				DrawClippedColorizedOverlay(hd, *real.Surface(), 2 * x, 2 * y, color, alpha);
+				return;
+			}
+		}
+	}
 
 	RECT footprint = { x - 2, y - 2, x + dimensions.x + 2, y + dimensions.y + 2 };
 	ScaledDraw scaledDraw(surf, footprint, true);

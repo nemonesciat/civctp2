@@ -49,6 +49,7 @@
 #include "CivPaths.h"   // g_civPaths
 #include "rimutils.h"
 #include "MapIconRecord.h"
+#include "targautils.h"   // Get_TGA_Dimension
 
 #include "prjfile.h"
 #ifdef HAVE_UNISTD_H
@@ -61,12 +62,17 @@
 #include <sys/types.h>
 #endif
 #include <fcntl.h>
+#include <ctype.h>         // tolower
+#ifdef WIN32
+#include <io.h>            // _access
+#endif
 #ifdef LINUX
 #include <sys/mman.h>
 #endif
 
 extern ProjectFile *    g_ImageMapPF;
 extern sint32		g_is565Format;
+extern sint32		g_uiScale;
 
 sint32 g_tileArtScale = 1;
 
@@ -97,6 +103,8 @@ TileSet::TileSet()
 	m_mapped                (false),
 	m_mapIcons              (NULL),
 	m_mapIconDimensions     (NULL),
+	m_mapIconsHD            (NULL),
+	m_mapIconDimensionsHD   (NULL),
 #ifdef WIN32
 	m_fileHandle            (INVALID_HANDLE_VALUE),
 	m_mappedFileHandle      (INVALID_HANDLE_VALUE)
@@ -172,6 +180,14 @@ void TileSet::CleanupQuick(void)
 	m_mapIcons = NULL;
 	delete[] m_mapIconDimensions;
 	m_mapIconDimensions = NULL;
+	for (i=0; m_mapIconsHD && i < g_theMapIconDB->NumRecords(); i++)
+	{
+		delete [] m_mapIconsHD[i];
+	}
+	delete[] m_mapIconsHD;
+	m_mapIconsHD = NULL;
+	delete[] m_mapIconDimensionsHD;
+	m_mapIconDimensionsHD = NULL;
 
 	delete[] m_tileSetData;
 	m_tileSetData = NULL;
@@ -205,6 +221,14 @@ void TileSet::CleanupMapped(void)
 	m_mapIcons = NULL;
 	delete[] m_mapIconDimensions;
 	m_mapIconDimensions = NULL;
+	for (i=0; m_mapIconsHD && i < g_theMapIconDB->NumRecords(); i++)
+	{
+		delete [] m_mapIconsHD[i];
+	}
+	delete[] m_mapIconsHD;
+	m_mapIconsHD = NULL;
+	delete[] m_mapIconDimensionsHD;
+	m_mapIconDimensionsHD = NULL;
 
 #ifdef WIN32
 	UnmapViewOfFile(m_tileSetData);
@@ -471,6 +495,17 @@ namespace
 	}
 }
 
+// Map icons, from the pictures named in the map icon database (a loose TGA
+// file or a RIM record in the picture archives).
+//
+// HD map icons (tools/hdui/mapicons.py, see doc/HIGHRES.md): art at twice the
+// size in hd2x/mapicons/<name>.tga (lower case, 16-bit 555 with the exact
+// skip, shadow and colourise pixel values). The HD tileset (art scale 2) uses
+// them as its icons, and enlarges an icon only when it has no HD version. At
+// UIScale 2 the original tileset keeps them as companions (GetMapIconHD) for
+// the interface and the map labels, which draw them pixel for pixel on their
+// 2x surfaces. A missing HD file, or one not exactly twice the size, simply
+// means the original art.
 void TileSet::LoadMapIcons(void)
 {
 	MBCHAR		name[_MAX_PATH];
@@ -480,12 +515,25 @@ void TileSet::LoadMapIcons(void)
 	Pixel16		*tga;
 	Pixel16		*data;
 
-	m_mapIcons          = new Pixel16*[g_theMapIconDB->NumRecords()];
-	m_mapIconDimensions = new POINT[g_theMapIconDB->NumRecords()];
-	for (sint32 i = 0; i < g_theMapIconDB->NumRecords(); ++i)
+	sint32 const count  = g_theMapIconDB->NumRecords();
+	bool const   wantHD = (m_artScale == 2) || (g_uiScale == 2);
+
+	m_mapIcons          = new Pixel16*[count]();
+	m_mapIconDimensions = new POINT[count]();
+	if (wantHD && m_artScale == 1)
+	{
+		m_mapIconsHD          = new Pixel16*[count]();
+		m_mapIconDimensionsHD = new POINT[count]();
+	}
+
+	for (sint32 i = 0; i < count; ++i)
 	{
 
 		sprintf(name, "%s", g_theMapIconDB->Get(i)->GetValue());
+
+		// The HD version, encoded, or NULL.
+		POINT     hdDim  = { 0, 0 };
+		Pixel16 * hdData = NULL;
 
 		if (g_civPaths->FindFile(C3DIR_PICTURES, name, path, TRUE, FALSE) == NULL) {
 
@@ -512,54 +560,157 @@ void TileSet::LoadMapIcons(void)
 			RIMHeader * rhead = (RIMHeader *)buf;
 			width = rhead->width;
 			height = rhead->height;
+			if (wantHD) hdData = LoadHDMapIcon(name, width, height, hdDim);
 			Pixel16 *   image = (Pixel16 *)(buf + sizeof(RIMHeader));
-			if (m_artScale > 1)
+			if (m_artScale > 1 && hdData)
+			{
+				data   = hdData;
+				hdData = NULL;
+				width  = static_cast<uint16>(hdDim.x);
+				height = static_cast<uint16>(hdDim.y);
+			}
+			else if (m_artScale > 1)
 			{
 				Pixel16 * big = EnlargeIcon(image, width, height, rhead->pitch / sizeof(Pixel16), m_artScale);
 				width  = static_cast<uint16>(width * m_artScale);
 				height = static_cast<uint16>(height * m_artScale);
 				data = (Pixel16 *)tileutils_EncodeTile16(big, width, height, &len, width * sizeof(Pixel16));
 				delete [] big;
+				if (data) tileutils_ConvertPixelFormatFrom555(data);
 			}
 			else
 			{
 				data = (Pixel16 *)tileutils_EncodeTile16(image, width, height, &len, rhead->pitch);
+				if (data) tileutils_ConvertPixelFormatFrom555(data);
 			}
 			if (data) {
 				m_mapIcons[i] = data;
 				POINT pt = {width, height};
 				m_mapIconDimensions[i] = pt;
-
-				tileutils_ConvertPixelFormatFrom555(data);
+			}
+			if (hdData && m_mapIconsHD)
+			{
+				m_mapIconsHD[i]          = hdData;
+				m_mapIconDimensionsHD[i] = hdDim;
+			}
+			else
+			{
+				delete [] hdData;
 			}
 			continue;
 		}
 
 		tga = tileutils_TGA2mem(path, &width, &height);
 		if (tga) {
-			if (m_artScale > 1)
+			if (wantHD) hdData = LoadHDMapIcon(name, width, height, hdDim);
+			if (m_artScale > 1 && hdData)
 			{
-				Pixel16 * big = EnlargeIcon(tga, width, height, width, m_artScale);
 				delete[] tga;
-				tga    = big;
-				width  = static_cast<uint16>(width * m_artScale);
-				height = static_cast<uint16>(height * m_artScale);
+				tga    = NULL;
+				data   = hdData;
+				hdData = NULL;
+				width  = static_cast<uint16>(hdDim.x);
+				height = static_cast<uint16>(hdDim.y);
 			}
-			data = (Pixel16 *)tileutils_EncodeTile16(tga, width, height, &len);
-			delete[] tga;
-			tga = NULL;
+			else
+			{
+				if (m_artScale > 1)
+				{
+					Pixel16 * big = EnlargeIcon(tga, width, height, width, m_artScale);
+					delete[] tga;
+					tga    = big;
+					width  = static_cast<uint16>(width * m_artScale);
+					height = static_cast<uint16>(height * m_artScale);
+				}
+				data = (Pixel16 *)tileutils_EncodeTile16(tga, width, height, &len);
+				delete[] tga;
+				tga = NULL;
+				if (data) tileutils_ConvertPixelFormatFrom555(data);
+			}
 
 			if (data) {
-
-				tileutils_ConvertPixelFormatFrom555(data);
-
 				m_mapIcons[i] = data;
 				POINT pt = {width, height};
 				m_mapIconDimensions[i] = pt;
 			}
+			if (hdData && m_mapIconsHD)
+			{
+				m_mapIconsHD[i]          = hdData;
+				m_mapIconDimensionsHD[i] = hdDim;
+			}
+			else
+			{
+				delete [] hdData;
+			}
 		}
 
 	}
+}
+
+// The HD version of the map icon name (width x height), encoded for drawing
+// like the original icons, or NULL (no HD file, or not twice the size).
+Pixel16 * TileSet::LoadHDMapIcon(MBCHAR const * name, uint16 width, uint16 height, POINT & dimensions)
+{
+	if (!g_civPaths) return NULL;
+
+	static MBCHAR hdFolder[_MAX_PATH] = "";
+	if (!hdFolder[0])
+	{
+		MBCHAR root[_MAX_PATH];
+		g_civPaths->GetDataRootPath(root);
+		snprintf(hdFolder, sizeof(hdFolder), "%s%shd2x%smapicons", root, FILE_SEP, FILE_SEP);
+	}
+
+	MBCHAR lower[_MAX_PATH];
+	size_t n = 0;
+	for (; name[n] && n + 1 < sizeof(lower); ++n)
+	{
+		lower[n] = static_cast<MBCHAR>(tolower(static_cast<unsigned char>(name[n])));
+	}
+	lower[n] = 0;
+
+	MBCHAR path[_MAX_PATH];
+	snprintf(path, sizeof(path), "%s%s%s", hdFolder, FILE_SEP, lower);
+
+#ifdef WIN32
+	if (_access(path, 0) != 0) return NULL;
+#else
+	struct stat st;
+	if (stat(path, &st) == -1) return NULL;
+#endif
+
+	int w, h, bpp;
+	if (!Get_TGA_Dimension(path, w, h, bpp)) return NULL;
+	if (w != 2 * width || h != 2 * height || bpp != 2) return NULL;
+
+	uint16    hdWidth, hdHeight;
+	Pixel16 * pixels = tileutils_TGA2mem(path, &hdWidth, &hdHeight);
+	if (!pixels) return NULL;
+
+	size_t    len  = 0;
+	Pixel16 * data = (Pixel16 *)tileutils_EncodeTile16(pixels, hdWidth, hdHeight, &len);
+	delete [] pixels;
+	if (!data) return NULL;
+
+	tileutils_ConvertPixelFormatFrom555(data);
+	dimensions.x = hdWidth;
+	dimensions.y = hdHeight;
+	return data;
+}
+
+Pixel16 * TileSet::GetMapIconHD(Pixel16 const * icon, POINT * dimensions) const
+{
+	if (!icon || !m_mapIconsHD || !m_mapIcons) return NULL;
+
+	for (sint32 i = 0; i < g_theMapIconDB->NumRecords(); ++i)
+	{
+		if (m_mapIcons[i] == icon)
+		{
+			if (m_mapIconsHD[i] && dimensions) *dimensions = m_mapIconDimensionsHD[i];
+			return m_mapIconsHD[i];
+		}
+	}
+	return NULL;
 }
 
 /*

@@ -151,4 +151,60 @@ private:
 	RECT          m_area;
 };
 
+// The real pixels of a surface with a UI scale, as a surface of scale 1, for
+// drawing HD art (made at the surface's scale) pixel for pixel with 1x
+// drawing code: coordinates on it are real pixels (logical x Scale()).
+// Surface() is NULL when the surface has no scale above 1 or can't be locked.
+// lockView: lock the view for its whole life, for code that expects its
+// caller to have locked the surface (see ScaledDraw).
+class RealPixels
+{
+public:
+	RealPixels(aui_Surface * surf, bool lockView = false)
+	:	m_real(NULL), m_base(NULL), m_view(NULL), m_viewBuffer(NULL), m_lockedReal(false)
+	{
+		if (!surf || surf->Scale() <= 1 || surf->BytesPerPixel() != 2) return;
+
+		m_base = surf->Buffer();
+		if (!m_base)
+		{
+			LPVOID base = NULL;
+			if (surf->Lock(NULL, &base, 0) != AUI_ERRCODE_OK || !base) return;
+			m_base       = (uint8 *)base;
+			m_lockedReal = true;
+		}
+		m_real = surf;
+
+		AUI_ERRCODE errcode;
+		m_view = new aui_Surface(&errcode, surf->RealWidth(), surf->RealHeight(), 16, surf->Pitch(), m_base);
+		if (!AUI_SUCCESS(errcode))
+		{
+			delete m_view;
+			m_view = NULL;
+			return;
+		}
+		m_view->SetChromaKey(surf->GetChromaKey());
+		if (lockView)
+		{
+			m_view->Lock(NULL, &m_viewBuffer, 0);
+		}
+	}
+
+	~RealPixels()
+	{
+		if (m_view && m_viewBuffer) m_view->Unlock(m_viewBuffer);
+		delete m_view;
+		if (m_lockedReal) m_real->Unlock(m_base);
+	}
+
+	aui_Surface * Surface() const { return m_view; }
+
+private:
+	aui_Surface * m_real;
+	uint8 *       m_base;
+	aui_Surface * m_view;
+	LPVOID        m_viewBuffer;
+	bool          m_lockedReal;
+};
+
 #endif
