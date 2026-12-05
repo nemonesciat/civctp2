@@ -77,6 +77,8 @@
 #include "WonderRecord.h"           // g_theWonderDB
 #include "greatlibrary.h"           // g_greatLibrary
 #include "screenutils.h"            // open_GreatLibrary
+#include "radarwindow.h"            // g_radarWindow (mapshots)
+#include "ctp2_Window.h"
 
 extern BOOL             gDone;
 extern C3UI *           g_c3ui;
@@ -109,6 +111,13 @@ namespace
 	uint32          s_turnDelayMs   = 0;     // aibenchdelay: pause at each round start (watching)
 	uint32          s_holdUntil     = 0;
 	bool            s_holding       = false;
+	// roundshots:<n> (with framedump): every n-th round, a frame dump of
+	// the map as the game's own redraws left it, then one after a full
+	// redraw (Refresh): the two must be the same.
+	sint32          s_roundShots    = 0;
+	sint32          s_rsStep        = 0;     // 0 idle, 1 dump as is, 2 refresh, 3 dump refreshed
+	uint32          s_rsAt          = 0;
+	bool            s_rsCentred     = false;
 	char            s_outFile[_MAX_PATH]  = "aibench.csv";
 	char            s_saveFile[_MAX_PATH] = "";
 
@@ -601,6 +610,10 @@ void aibench_ParseCommandLine(const char * cmdLine)
 	{
 		g_uiShots = true;
 	}
+	if (GetOption(cmdLine, "roundshots:", value, sizeof(value)))
+	{
+		s_roundShots = atoi(value);
+	}
 
 	if (GetOption(cmdLine, "aibench:", value, sizeof(value)))
 	{
@@ -719,6 +732,7 @@ namespace
 	sint32   s_msLevel    = 0;
 	sint32   s_msDefault  = 0;
 	sint32   s_msPanFrame = 0;
+	bool     s_msMouseAway = false;   // the mouse as if over the radar window
 	uint32   s_msPanStart = 0;
 	MapPoint s_msCity;
 
@@ -817,6 +831,12 @@ void mapshots_Frame()
 {
 	if (!g_mapShots || !g_frameDumpPrefix[0]) return;
 	if (!g_civApp || !g_civApp->IsGameLoaded() || !g_tiledMap || !g_radarMap || !g_selected_item) return;
+
+	if (s_msMouseAway)
+	{
+		// Every frame: the interface's own mouse handling sets it anew.
+		aui_Region::SetWhichSeesMouse(g_radarWindow, TRUE);
+	}
 
 	if (s_msWait > 0)
 	{
@@ -919,6 +939,8 @@ void mapshots_Frame()
 	case 4:
 		MsDump("pan");
 		MsPickTest();
+		// As the game does after scrolling (ScrollMap draws into the mix).
+		g_tiledMap->RetargetTileSurface(NULL);
 		g_radarMap->CenterMap(s_msCity);
 		g_tiledMap->Refresh();
 		g_tiledMap->InvalidateMap();
@@ -933,6 +955,15 @@ void mapshots_Frame()
 		break;
 	case 5:
 		MsDump("hilite");
+		// The mouse over another window (the radar map): the outline goes.
+		s_msMouseAway = true;
+		MsLog("mouse over the radar window");
+		s_msWait = 20;
+		s_msStep = 51;
+		break;
+	case 51:
+		MsDump("hilite_away");
+		s_msMouseAway = false;
 		s_msWait = 20;
 		s_msStep = 6;
 		break;
@@ -1109,6 +1140,37 @@ void uishots_Frame()
 	}
 }
 
+namespace
+{
+	void RoundShotStep(uint32 now)
+	{
+		switch (s_rsStep)
+		{
+		case 1:
+			Log("roundshots: round %d (rel %d) frame as drawn", CurrentRound(), s_roundsEnded);
+			if (g_c3ui) g_c3ui->RequestFrameDump();
+			s_rsStep = 2;
+			s_rsAt   = now + 200;
+			break;
+		case 2:
+			g_tiledMap->Refresh();
+			g_tiledMap->InvalidateMap();
+			s_rsStep = 3;
+			s_rsAt   = now + 400;
+			break;
+		case 3:
+			Log("roundshots: round %d (rel %d) frame after Refresh", CurrentRound(), s_roundsEnded);
+			if (g_c3ui) g_c3ui->RequestFrameDump();
+			s_rsStep    = 0;
+			s_holdUntil = now + 200;
+			break;
+		default:
+			s_rsStep = 0;
+			break;
+		}
+	}
+}
+
 void aibench_Frame()
 {
 	mapshots_Frame();
@@ -1163,13 +1225,18 @@ void aibench_Frame()
 
 	// aibenchdelay: the round's events wait until the hold is over; the
 	// director keeps animating meanwhile.
-	if (s_holding && static_cast<sint32>(now - s_holdUntil) >= 0)
+	if (s_rsStep != 0 && static_cast<sint32>(now - s_rsAt) >= 0)
+	{
+		RoundShotStep(now);
+	}
+
+	if (s_holding && s_rsStep == 0 && static_cast<sint32>(now - s_holdUntil) >= 0)
 	{
 		s_holding = false;
 		g_gevManager->Resume();
 	}
 
-	if (!s_watch)
+	if (!s_watch && !s_holding)
 	{
 		// Fast forward: let the game logic run without waiting for the
 		// director's animations or the next frame, but keep the window
@@ -1303,6 +1370,33 @@ void aibench_NewYear()
 		s_holding   = true;
 		s_holdUntil = now + s_turnDelayMs;
 		g_gevManager->Pause();
+	}
+
+	if (s_roundShots > 0 && g_frameDumpPrefix[0] && !s_holding && g_gevManager && g_tiledMap && g_radarMap
+	    && ((s_roundsEnded + 1) % s_roundShots) == 0)
+	{
+		// Hold the round while the frames are drawn and dumped.
+		s_holding   = true;
+		s_holdUntil = now;
+		g_gevManager->Pause();
+		if (!s_rsCentred)
+		{
+			// The view stays where it is from now on, so that the game's
+			// own redraws (vision changes, units) are what is compared.
+			MapPoint centre;
+			Player * player = g_player[g_selected_item->GetVisiblePlayer()];
+			if (player && player->m_all_cities && player->m_all_cities->Num() > 0)
+				player->m_all_cities->Access(0).GetPos(centre);
+			else if (player && player->m_all_units && player->m_all_units->Num() > 0)
+				player->m_all_units->Access(0).GetPos(centre);
+			g_radarMap->CenterMap(centre);
+			g_tiledMap->Refresh();
+			g_tiledMap->InvalidateMap();
+			s_rsCentred = true;
+			Log("roundshots: view centred on %d,%d", centre.x, centre.y);
+		}
+		s_rsStep = 1;
+		s_rsAt   = now + 400;
 	}
 
 	sint32 const    round   = CurrentRound();
