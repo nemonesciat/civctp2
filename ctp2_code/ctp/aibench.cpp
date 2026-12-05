@@ -65,8 +65,14 @@
 #include "SlicSymbol.h"
 #include "Unit.h"
 #include "UnitDynArr.h"
+#include "c3ui.h"                   // g_c3ui (frame dumps)
+#include "maputils.h"
+#include "radarmap.h"               // g_radarMap
+#include "tiledmap.h"               // g_tiledMap
+#include "World.h"                  // g_theWorld
 
 extern BOOL             gDone;
+extern C3UI *           g_c3ui;
 extern CivApp *         g_civApp;
 extern sint32           g_oldRandSeed;
 extern sint32           g_modalWindow;
@@ -75,6 +81,10 @@ extern MBCHAR           g_slic_filename[_MAX_PATH];
 
 bool g_aiBenchAutoplay  = false;
 int  g_windowDisplay    = -1;
+int  g_windowWidth      = 0;
+int  g_windowHeight     = 0;
+char g_frameDumpPrefix[_MAX_PATH] = "";
+bool g_mapShots         = false;
 char g_cursorDumpFolder[_MAX_PATH] = "";
 
 namespace
@@ -111,6 +121,7 @@ namespace
 	FILE *          s_log           = NULL;
 
 	sint32          s_startRound    = 0;
+	sint32          s_roundsEnded   = 0;        // aibench_NewYear calls since the start
 	uint32          s_roundStart    = 0;        // ticks at the start of the round
 	uint32          s_benchStart    = 0;
 
@@ -426,6 +437,27 @@ STDEHANDLER(AiBench_KillUnitEvent)
 	return GEV_HD_Continue;
 }
 
+// Logs a player leaving the game (Player::StartDeath).
+STDEHANDLER(AiBench_KillPlayerEvent)
+{
+	sint32  player;
+	sint32  reason;
+	sint32  killer;
+
+	if (!args->GetPlayer(0, player))
+		return GEV_HD_Continue;
+	if (!args->GetInt(0, reason))
+		reason = -1;
+	if (!args->GetPlayer(1, killer))
+		killer = -1;
+
+	Log("player %d is out of the game (round %d, game over reason %d, by player %d)%s",
+	    player, CurrentRound(), reason, killer,
+	    (player == g_selected_item->GetVisiblePlayer()) ? ", the player on screen" : "");
+
+	return GEV_HD_Continue;
+}
+
 namespace
 {
 	void StartAutoplay()
@@ -450,6 +482,7 @@ namespace
 		}
 
 		g_gevManager->AddCallback(GEV_KillUnit, GEV_PRI_Pre, &s_AiBench_KillUnitEvent);
+		g_gevManager->AddCallback(GEV_KillPlayer, GEV_PRI_Pre, &s_AiBench_KillPlayerEvent);
 
 		s_startRound   = CurrentRound();
 		s_roundStart   = GetTickCount();
@@ -538,6 +571,21 @@ void aibench_ParseCommandLine(const char * cmdLine)
 		strncpy(g_cursorDumpFolder, value, sizeof(g_cursorDumpFolder) - 1);
 	}
 
+	if (GetOption(cmdLine, "windowsize:", value, sizeof(value)))
+	{
+		sscanf(value, "%dx%d", &g_windowWidth, &g_windowHeight);
+	}
+
+	if (GetOption(cmdLine, "framedump:", value, sizeof(value)) && value[0])
+	{
+		strncpy(g_frameDumpPrefix, value, sizeof(g_frameDumpPrefix) - 1);
+	}
+
+	if (GetOption(cmdLine, "mapshots", value, sizeof(value)))
+	{
+		g_mapShots = true;
+	}
+
 	if (GetOption(cmdLine, "aibench:", value, sizeof(value)))
 	{
 		s_turns   = atoi(value);
@@ -620,9 +668,195 @@ void aibench_PrepareNewGame()
 	g_theProfileDB->SetIsScenario(FALSE);
 }
 
+//----------------------------------------------------------------------------
+// mapshots (with framedump:<prefix>): a scripted look at the map for testing
+// its drawing (doc/HIGHRES.md, HD terrain). Once a game is loaded it centres
+// the map on the visible player's first city, steps through every view zoom
+// level (a frame dump each, and a check that the centre of every tile in view
+// is picked as that tile, through logical pixels as the mouse is), pans the
+// map at the default level timing the frames, highlights a tile, and quits.
+// Results go to <prefix>log.txt.
+//----------------------------------------------------------------------------
+namespace
+{
+	FILE *   s_msLog      = NULL;
+	sint32   s_msStep     = 0;
+	sint32   s_msWait     = 0;
+	sint32   s_msLevel    = 0;
+	sint32   s_msDefault  = 0;
+	sint32   s_msPanFrame = 0;
+	uint32   s_msPanStart = 0;
+	MapPoint s_msCity;
+
+	void MsLog(char const * format, ...)
+	{
+		if (!s_msLog) return;
+		va_list args;
+		va_start(args, format);
+		vfprintf(s_msLog, format, args);
+		va_end(args);
+		fputc('\n', s_msLog);
+		fflush(s_msLog);
+	}
+
+	void MsDump(char const * what)
+	{
+		MsLog("frame %s: view zoom %d, tile %d map pixels, display factor %d, art scale %d",
+		      what, g_tiledMap->GetViewZoomLevel(), g_tiledMap->GetZoomTilePixelWidth(),
+		      g_tiledMap->GetDisplayFactor(), g_tileArtScale);
+		if (g_c3ui) g_c3ui->RequestFrameDump();
+	}
+
+	// Every tile in view: is its diamond's centre, as a logical mouse
+	// position, picked as that tile?
+	void MsPickTest()
+	{
+		RECT const & view = g_tiledMap->GetMapViewRect();
+		sint32 tested = 0, right = 0;
+		for (sint32 y = 0; y < g_theWorld->GetYHeight(); ++y)
+		{
+			for (sint32 x = 0; x < g_theWorld->GetXWidth(); ++x)
+			{
+				MapPoint pos(x, y);
+				if (!g_tiledMap->TileIsVisible(x, y)) continue;
+				if (!g_tiledMap->TileIsCompletelyVisible(x, y)) continue;
+
+				sint32 px, py;
+				maputils_MapXY2PixelXY(x, y, &px, &py);
+				POINT centre = { px + g_tiledMap->GetZoomTilePixelWidth() / 2,
+				                 py + g_tiledMap->GetZoomTileHeadroom() + g_tiledMap->GetZoomTilePixelHeight() / 2 };
+				// through logical pixels, as the mouse is
+				POINT point = { g_tiledMap->LogicalToMap(g_tiledMap->MapToLogical(centre.x)),
+				                g_tiledMap->LogicalToMap(g_tiledMap->MapToLogical(centre.y)) };
+				MapPoint picked;
+				++tested;
+				if (g_tiledMap->MousePointToTilePos(point, picked) && picked == pos)
+				{
+					++right;
+				}
+			}
+		}
+		MsLog("pick test: %d of %d tiles in view picked right (view %d,%d-%d,%d)",
+		      right, tested, view.left, view.top, view.right, view.bottom);
+	}
+}
+
+void mapshots_Frame()
+{
+	if (!g_mapShots || !g_frameDumpPrefix[0]) return;
+	if (!g_civApp || !g_civApp->IsGameLoaded() || !g_tiledMap || !g_radarMap || !g_selected_item) return;
+
+	if (s_msWait > 0)
+	{
+		--s_msWait;
+		return;
+	}
+
+	switch (s_msStep)
+	{
+	case 0:
+	{
+		char path[_MAX_PATH];
+		snprintf(path, sizeof(path), "%slog.txt", g_frameDumpPrefix);
+		s_msLog = fopen(path, "w");
+		s_msDefault = g_tiledMap->GetViewZoomLevel();
+		MsLog("mapshots: HD tileset %s, default view zoom %d",
+		      g_tiledMap->HasHDTileSet() ? "loaded" : "not loaded", s_msDefault);
+
+		Player * player = g_player[g_selected_item->GetVisiblePlayer()];
+		if (player && player->m_all_cities && player->m_all_cities->Num() > 0)
+		{
+			player->m_all_cities->Access(0).GetPos(s_msCity);
+		}
+		g_radarMap->CenterMap(s_msCity);
+		g_tiledMap->Refresh();
+		g_tiledMap->InvalidateMap();
+		MsLog("centred on %d,%d", s_msCity.x, s_msCity.y);
+		while (g_tiledMap->ZoomOut()) {}
+		g_radarMap->CenterMap(s_msCity);
+		g_tiledMap->Refresh();
+		g_tiledMap->InvalidateMap();
+		s_msLevel = 0;
+		s_msWait  = 40;
+		s_msStep  = 1;
+		break;
+	}
+	case 1:
+	{
+		char name[32];
+		snprintf(name, sizeof(name), "zoom%02d", g_tiledMap->GetViewZoomLevel());
+		MsDump(name);
+		MsPickTest();
+		s_msWait = 10;
+		s_msStep = 2;
+		break;
+	}
+	case 2:
+		if (g_tiledMap->ZoomIn())
+		{
+			s_msWait = 30;
+			s_msStep = 1;
+		}
+		else
+		{
+			while (g_tiledMap->GetViewZoomLevel() > s_msDefault && g_tiledMap->ZoomOut()) {}
+			g_radarMap->CenterMap(s_msCity);
+			g_tiledMap->Refresh();
+			g_tiledMap->InvalidateMap();
+			s_msWait = 40;
+			s_msStep = 3;
+		}
+		break;
+	case 3:
+		// Pan right and down at a steady rate, timing the frames.
+		if (s_msPanFrame == 0)
+		{
+			s_msPanStart = SDL_GetTicks();
+		}
+		g_tiledMap->PanView(6, 2);
+		if (++s_msPanFrame >= 240)
+		{
+			uint32 const ms = SDL_GetTicks() - s_msPanStart;
+			MsLog("pan: %d frames in %u ms, %.1f ms a frame", s_msPanFrame, ms, (double)ms / s_msPanFrame);
+			s_msWait = 20;
+			s_msStep = 4;
+		}
+		break;
+	case 4:
+		MsDump("pan");
+		MsPickTest();
+		g_radarMap->CenterMap(s_msCity);
+		g_tiledMap->Refresh();
+		g_tiledMap->InvalidateMap();
+		{
+			MapPoint hilite(s_msCity.x + 1, s_msCity.y + 1);
+			g_tiledMap->SetHiliteMouseTile(hilite);
+			g_tiledMap->DrawHilite(TRUE);
+			MsLog("highlighted %d,%d", hilite.x, hilite.y);
+		}
+		s_msWait = 40;
+		s_msStep = 5;
+		break;
+	case 5:
+		MsDump("hilite");
+		s_msWait = 20;
+		s_msStep = 6;
+		break;
+	case 6:
+		MsLog("done");
+		if (s_msLog) fclose(s_msLog);
+		s_msLog = NULL;
+		gDone = TRUE;
+		s_msStep = 7;
+		break;
+	default:
+		break;
+	}
+}
+
 void aibench_Frame()
 {
-	if (!s_enabled || s_finished) return;
+	mapshots_Frame();	if (!s_enabled || s_finished) return;
 	if (!g_civApp || !g_civApp->IsGameLoaded() || !g_gevManager || !g_director || !g_selected_item)
 		return;
 
@@ -793,7 +1027,12 @@ void aibench_NewYear()
 	s_roundStart            = now;
 
 	sint32 const    round   = CurrentRound();
-	sint32 const    rel     = round - s_startRound;  // rounds ended since the start
+	// Rounds ended since the start: counted, not taken from CurrentRound().
+	// In a loaded game the players after the former human one count one
+	// round more; when such a player is out of the game, or one dies in
+	// its own turn, CurrentRound() stays the same for a round and TestTurn
+	// came twice with the same number.
+	sint32 const    rel     = ++s_roundsEnded;
 
 	if (s_csv)
 	{
@@ -847,7 +1086,11 @@ void aibench_NewYear()
 		fflush(s_csv);
 	}
 
-	if (rel % 10 == 0)
+	if (s_testFile[0])
+	{
+		Log("new round %d (%d played) after player %d's turn", round, rel, s_lastPlayer);
+	}
+	else if (rel % 10 == 0)
 	{
 		Log("round %d (%d played), last round %u ms", round, rel, turnMs);
 	}

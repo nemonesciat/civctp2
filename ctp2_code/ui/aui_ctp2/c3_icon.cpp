@@ -101,7 +101,7 @@ AUI_ERRCODE c3_Icon::DrawThis(
 	if (m_mapIcon != MAPICON_MAX) {
 		if (m_color != COLOR_MAX) {
 			POINT where;
-			TileSet		*tileSet = g_tiledMap->GetTileSet();
+			TileSet		*tileSet = g_tiledMap->GetBaseTileSet();
 			POINT iconDim = tileSet->GetMapIconDimensions( m_mapIcon );
 
 			where.x = ( m_width - iconDim.x ) / 2;

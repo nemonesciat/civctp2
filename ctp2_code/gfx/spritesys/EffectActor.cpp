@@ -156,24 +156,24 @@ void EffectActor::Draw(const POINT & pos) const
 {
 	uint16  flags   = k_DRAWFLAGS_NORMAL;
 	Pixel16 color   = 0x0000;
-	sint32  xoffset = (sint32)((double)k_ACTOR_CENTER_OFFSET_X * g_tiledMap->GetScale());
-	sint32  yoffset = (sint32)((double)k_ACTOR_CENTER_OFFSET_Y * g_tiledMap->GetScale());
+	sint32  xoffset = (sint32)((double)k_ACTOR_CENTER_OFFSET_X * g_tiledMap->GetSpriteScale());
+	sint32  yoffset = (sint32)((double)k_ACTOR_CENTER_OFFSET_Y * g_tiledMap->GetSpriteScale());
 
 	m_effectSpriteGroup->Draw(m_curEffectAction, m_frame, pos.x+xoffset, pos.y+yoffset,
-			pos.x+xoffset, pos.y+yoffset, m_facing, g_tiledMap->GetScale(), m_transparency, color, flags);
+			pos.x+xoffset, pos.y+yoffset, m_facing, g_tiledMap->GetSpriteScale(), m_transparency, color, flags);
 }
 
 void EffectActor::DrawDirectWithFlags(aui_Surface * surf, uint16 flags) const
 {
 	Pixel16 color = 0;
-	sint32  xoffset = (sint32)((double)k_ACTOR_CENTER_OFFSET_X * g_tiledMap->GetScale());
-	sint32  yoffset = (sint32)((double)k_ACTOR_CENTER_OFFSET_Y * g_tiledMap->GetScale());
+	sint32  xoffset = (sint32)((double)k_ACTOR_CENTER_OFFSET_X * g_tiledMap->GetSpriteScale());
+	sint32  yoffset = (sint32)((double)k_ACTOR_CENTER_OFFSET_Y * g_tiledMap->GetSpriteScale());
 
 	if (m_transparency < 15) {
 		flags |= k_BIT_DRAWFLAGS_TRANSPARENCY;
 	}
 	m_effectSpriteGroup->DrawDirect(surf, m_curEffectAction, m_frame, m_x + xoffset, m_y + yoffset,
-			m_x + xoffset, m_y + yoffset, m_facing, g_tiledMap->GetScale(), m_transparency, color, flags);
+			m_x + xoffset, m_y + yoffset, m_facing, g_tiledMap->GetSpriteScale(), m_transparency, color, flags);
 }
 
 void EffectActor::DrawText(sint32 x, sint32 y, MBCHAR * effectText) const
@@ -219,7 +219,7 @@ void EffectActor::GetBoundingRect(RECT * rect, const POINT & pos) const
 	}
 
 	POINT  hotPoint = m_effectSpriteGroup->GetHotPoint(m_curEffectAction, m_facing);
-	double scale = g_tiledMap->GetScale();
+	double scale = g_tiledMap->GetSpriteScale();
 	sint32 xoffset = (sint32)((double)(k_ACTOR_CENTER_OFFSET_X - hotPoint.x) * scale);
 	sint32 yoffset = (sint32)((double)(k_ACTOR_CENTER_OFFSET_Y - hotPoint.y) * scale);
 

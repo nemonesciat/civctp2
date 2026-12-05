@@ -343,10 +343,10 @@ void GoodActor::DrawSelectionBrackets() const
 	SetRect(&rect, 0, 0, 1, 1);
 
 	OffsetRect(&rect,
-			m_x + (sint32)(k_TILE_PIXEL_WIDTH * g_tiledMap->GetScale())/2,
-			m_y + (sint32)(k_TILE_GRID_HEIGHT * g_tiledMap->GetScale())/2);
+			m_x + (sint32)(k_TILE_PIXEL_WIDTH_1X * g_tiledMap->GetSpriteScale())/2,
+			m_y + (sint32)(k_TILE_GRID_HEIGHT_1X * g_tiledMap->GetSpriteScale())/2);
 
-	InflateRect(&rect, 25, 25);
+	InflateRect(&rect, 25 * g_tileArtScale, 25 * g_tileArtScale);
 
 	g_tiledMap->AddDirtyRectToMix(rect);
 
@@ -387,8 +387,8 @@ bool GoodActor::Draw(bool fogged) const
 	uint16  flags = k_DRAWFLAGS_NORMAL;
 	Pixel16 color = 0x0000;
 
-	sint32  xoffset = (sint32)((double)k_ACTOR_CENTER_OFFSET_X * g_tiledMap->GetScale());
-	sint32  yoffset = (sint32)((double)k_ACTOR_CENTER_OFFSET_Y * g_tiledMap->GetScale());
+	sint32  xoffset = (sint32)((double)k_ACTOR_CENTER_OFFSET_X * g_tiledMap->GetSpriteScale());
+	sint32  yoffset = (sint32)((double)k_ACTOR_CENTER_OFFSET_Y * g_tiledMap->GetSpriteScale());
 
 #ifdef _ACTOR_DRAW_OPTIMIZATION
 	if ((m_frame == m_oldFrame) && (m_x + xoffset == m_oldOffsetX) && (m_y + yoffset == m_oldOffsetY)) {
@@ -410,7 +410,7 @@ bool GoodActor::Draw(bool fogged) const
 	}
 
 	m_goodSpriteGroup->Draw(m_curGoodAction, m_frame, m_x+xoffset, m_y+yoffset, m_facing,
-							g_tiledMap->GetScale(), m_transparency, color, flags);
+							g_tiledMap->GetSpriteScale(), m_transparency, color, flags);
 
 	if (g_selected_item->GetState() == SELECT_TYPE_GOOD)
 	{
@@ -483,7 +483,7 @@ void GoodActor::GetBoundingRect(RECT * rect) const
 	}
 
 	POINT  hotPoint = m_goodSpriteGroup->GetHotPoint(m_curGoodAction);
-	double scale = g_tiledMap->GetScale();
+	double scale = g_tiledMap->GetSpriteScale();
 	sint32 xoff = (sint32)((double)(k_ACTOR_CENTER_OFFSET_X - hotPoint.x) * scale);
 	sint32 yoff = (sint32)((double)(k_ACTOR_CENTER_OFFSET_Y - hotPoint.y) * scale);
 

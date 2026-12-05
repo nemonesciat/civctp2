@@ -21,8 +21,8 @@
 // Both players are human (DetachRobot): nothing else moves. Orders are given
 // in player 1's move phase (StartMovePhase), when they are carried out.
 // Player 1 has no city of its own until it captures one, so its units need
-// no support. (The cities have 3 pop: capturing a city of 1 pop ended the
-// game with exit code -1 here, a separate problem.)
+// no support. (The cities have 3 pop: a captured city of 1 pop is
+// destroyed, see one_pop_capture and cityless_capture.)
 
 int_t P;                // the attacker
 int_t E;                // the defender

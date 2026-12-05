@@ -218,7 +218,7 @@ extern sint32           g_logCrashes;
 
 #define k_SMOOTH_PIX_SEC_PER_SEC    8.0f
 #define k_SMOOTH_MIN_VELOCITY       4.0f
-#define k_SMOOTH_MAX_VELOCITY       (k_TILE_PIXEL_HEIGHT>>1)
+#define k_SMOOTH_MAX_VELOCITY       (k_TILE_PIXEL_HEIGHT_1X>>1)
 #define k_SMOOTH_START_TIME         (int)(1000.0f*(float)sqrt(k_SMOOTH_MIN_VELOCITY*2.0f/k_SMOOTH_PIX_SEC_PER_SEC))
 #define k_SMOOTH_SLOW_TIME          (int)(500.0f*(float)sqrt(k_SMOOTH_MAX_VELOCITY*2.0f/k_SMOOTH_PIX_SEC_PER_SEC))
 
@@ -1295,6 +1295,10 @@ void ParseCommandLine(PSTR szCmdLine)
 	}
 }
 
+#if defined(_MSC_VER) && defined(_M_X64)
+static LONG WINAPI main_LastChanceCrashReport(EXCEPTION_POINTERS * info);
+#endif
+
 #if defined(_MSC_VER)
 static LONG _cdecl main_CivExceptionHandler(LPEXCEPTION_POINTERS pException)
 {
@@ -1334,6 +1338,13 @@ static LONG _cdecl main_CivExceptionHandler(LPEXCEPTION_POINTERS pException)
 	return EXCEPTION_CONTINUE_SEARCH;
 
 #else // _DEBUG
+
+#if defined(_M_X64)
+	// The crash is handled here (the game ends with exit code -1), so the
+	// last-chance report would not see it: write crash.dmp and
+	// crash-stack.txt here as well.
+	main_LastChanceCrashReport(pException);
+#endif
 
 #if defined(_BFR_)
 	if (g_logCrashes)
@@ -2110,6 +2121,13 @@ int WINAPI CivMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLine,
 			}
 			if(SDL_QUIT == event.type) {
 				gDone = TRUE;
+			}
+
+			// framedump:<prefix> (testing): Pause saves the next frame.
+			if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_PAUSE && g_frameDumpPrefix[0] && g_c3ui)
+			{
+				g_c3ui->RequestFrameDump();
+				continue;
 			}
 
 			// If a keyboard event then we must reenqueue it so that aui_sdlkeyboard has a chance to look at it

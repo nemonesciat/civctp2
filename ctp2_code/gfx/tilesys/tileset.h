@@ -60,12 +60,33 @@ class TileSet;
 #define k_16_BIT_COLORIZE_PIXEL		0x03FF
 #define k_16_BIT_RGB_MASK			0x7FFF
 
-#define k_TILE_GRID_HEIGHT		72
-#define k_TILE_GRID_WIDTH		94
+// The size of the tileset's art (base tiles, hats, transitions, rivers, tile
+// improvements). The original tileset is 94 x 48 diamonds in a 94 x 72 grid,
+// at a tile pitch of 96 x 24. The HD tileset (generated with tools/hdui,
+// loaded from hd2x/ at UIScale 2, see doc/HIGHRES.md) has twice the size at
+// twice the pitch: 190 x 96 diamonds (2 x 96 - 2) in a 190 x 144 grid.
+// g_tileArtScale is the scale of the tileset the map draws from right now: 2
+// at the zoom levels drawn from the HD tileset, else 1. TiledMap::SetArtScale
+// switches it; code that draws tiles at their original size (the city work
+// map, tile controls) uses TiledMap::OriginalTileArt. Code that needs the
+// original sizes whatever the map draws uses the _1X values.
+extern sint32 g_tileArtScale;
 
-#define k_TILE_PIXEL_WIDTH		94
-#define k_TILE_PIXEL_HEIGHT		48
-#define k_TILE_PIXEL_HEADROOM	24
+#define k_TILE_GRID_HEIGHT_1X	72
+#define k_TILE_GRID_WIDTH_1X	94
+#define k_TILE_PIXEL_WIDTH_1X	94
+#define k_TILE_PIXEL_HEIGHT_1X	48
+#define k_TILE_PIXEL_HEADROOM_1X	24
+
+#define k_MAX_TILE_ART_SCALE	2
+#define k_TILE_GRID_HEIGHT_MAX	(k_TILE_GRID_HEIGHT_1X * k_MAX_TILE_ART_SCALE)
+
+#define k_TILE_GRID_HEIGHT		(k_TILE_GRID_HEIGHT_1X * g_tileArtScale)
+#define k_TILE_GRID_WIDTH		((k_TILE_GRID_WIDTH_1X + 2) * g_tileArtScale - 2)
+
+#define k_TILE_PIXEL_WIDTH		((k_TILE_PIXEL_WIDTH_1X + 2) * g_tileArtScale - 2)
+#define k_TILE_PIXEL_HEIGHT		(k_TILE_PIXEL_HEIGHT_1X * g_tileArtScale)
+#define k_TILE_PIXEL_HEADROOM	(k_TILE_PIXEL_HEADROOM_1X * g_tileArtScale)
 
 #define k_MAX_TRANSFORMS		300
 
@@ -376,10 +397,20 @@ public:
 
 	void			QuickLoad(void);
 	void			QuickLoadMapped(void);
+	// Loads the tileset file at path, art at artScale times the original
+	// size (2: the HD tileset). Map icons are art of the original size; at
+	// art scale 2 they are enlarged to match the tiles. Returns false (and
+	// leaves the tileset empty) when the file is missing or does not parse.
+	bool			QuickLoadMappedFile(MBCHAR const * path, sint32 artScale, bool fatal);
+	// Whether other is the same tileset (transforms, tile numbers,
+	// transitions), so that the map's tile numbers mean the same in both.
+	bool			Matches(TileSet const & other) const;
+	sint32			GetArtScale(void) const { return m_artScale; }
 
 	BOOL			QuickLoaded(void) { return m_quick; }
 
 private:
+	sint32			m_artScale;
 	uint16			m_numTransforms;
 	sint16			**m_transforms;
 
