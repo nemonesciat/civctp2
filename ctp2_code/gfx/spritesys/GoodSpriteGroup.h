@@ -98,6 +98,9 @@ public:
 
 
 	sint32			Parse(uint16 id,GROUPTYPE group);
+
+protected:
+	virtual SpriteGroup *	NewEmpty(void) const { return new GoodSpriteGroup(GetType()); }
 };
 
 #endif

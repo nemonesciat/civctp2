@@ -43,6 +43,13 @@
 void EffectSpriteGroup::Draw(EFFECTACTION action, sint32 frame, sint32 drawX, sint32 drawY, sint32 SdrawX, sint32 SdrawY,
 		sint32 facing, double scale, uint16 transparency, Pixel16 outlineColor, uint16 flags)
 {
+	// Drawn larger than the art: the HD version at half the scale, if any.
+	if (EffectSpriteGroup * hd = static_cast<EffectSpriteGroup *>(GetHD(scale)))
+	{
+		hd->Draw(action, frame, drawX, drawY, SdrawX, SdrawY, facing, scale / 2.0, transparency, outlineColor, flags);
+		return;
+	}
+
 	Assert(action > EFFECTACTION_NONE &&
 			action < EFFECTACTION_MAX);
 
@@ -70,6 +77,13 @@ void EffectSpriteGroup::DrawDirect(aui_Surface *surf, EFFECTACTION action, sint3
 		sint32 SdrawX, sint32 SdrawY, sint32 facing, double scale, uint16 transparency, Pixel16 outlineColor,
 		uint16 flags)
 {
+	if (EffectSpriteGroup * hd = static_cast<EffectSpriteGroup *>(GetHD(scale)))
+	{
+		hd->DrawDirect(surf, action, frame, drawX, drawY, SdrawX, SdrawY, facing, scale / 2.0, transparency,
+		               outlineColor, flags);
+		return;
+	}
+
 	Assert(action > EFFECTACTION_NONE &&
 			action < EFFECTACTION_MAX);
 

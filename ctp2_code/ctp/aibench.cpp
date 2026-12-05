@@ -70,6 +70,8 @@
 #include "radarmap.h"               // g_radarMap
 #include "tiledmap.h"               // g_tiledMap
 #include "World.h"                  // g_theWorld
+#include "SpriteGroup.h"            // SpriteGroup::s_hdEnabled
+#include "UnitActor.h"
 
 extern BOOL             gDone;
 extern C3UI *           g_c3ui;
@@ -645,7 +647,9 @@ void aibench_PrepareNewGame()
 // its drawing (doc/HIGHRES.md, HD terrain). Once a game is loaded it centres
 // the map on the visible player's first city, steps through every view zoom
 // level (a frame dump each, and a check that the centre of every tile in view
-// is picked as that tile, through logical pixels as the mouse is), pans the
+// is picked as that tile, through logical pixels as the mouse is), compares
+// the units' sprite hit tests with HD sprites and with the original art at
+// the default level and one level out (doc/HIGHRES.md, HD sprites), pans the
 // map at the default level timing the frames, highlights a tile, and quits.
 // Results go to <prefix>log.txt.
 //----------------------------------------------------------------------------
@@ -710,6 +714,44 @@ namespace
 		}
 		MsLog("pick test: %d of %d tiles in view picked right (view %d,%d-%d,%d)",
 		      right, tested, view.left, view.top, view.right, view.bottom);
+	}
+
+	// Units in view: where does the sprite hit test (which moves a click to
+	// a unit whose sprite rises over the tile above) say yes, with HD sprites
+	// and with the original art? Points every 2 map pixels around each unit.
+	void MsSpritePickTest()
+	{
+		double const scale = g_tiledMap->GetSpriteScale();
+		sint32 units = 0, hd = 0, orig = 0, both = 0;
+		for (sint32 y = 0; y < g_theWorld->GetYHeight(); ++y)
+		{
+			for (sint32 x = 0; x < g_theWorld->GetXWidth(); ++x)
+			{
+				if (!g_tiledMap->TileIsCompletelyVisible(x, y)) continue;
+				Unit top;
+				if (!g_theWorld->GetTopVisibleUnit(MapPoint(x, y), top) || !top.GetActor()) continue;
+				UnitActor * actor = top.GetActor();
+				++units;
+				sint32 const x0 = actor->GetX() - (sint32)(48 * scale), x1 = actor->GetX() + (sint32)(144 * scale);
+				sint32 const y0 = actor->GetY() - (sint32)(72 * scale), y1 = actor->GetY() + (sint32)(96 * scale);
+				for (sint32 py = y0; py < y1; py += 2)
+				{
+					for (sint32 px = x0; px < x1; px += 2)
+					{
+						POINT const point = { px, py };
+						SpriteGroup::s_hdEnabled = true;
+						bool const a = actor->HitTest(point);
+						SpriteGroup::s_hdEnabled = false;
+						bool const b = actor->HitTest(point);
+						SpriteGroup::s_hdEnabled = true;
+						hd += a; orig += b; both += (a && b);
+					}
+				}
+			}
+		}
+		sint32 const either = hd + orig - both;
+		MsLog("sprite pick test: %d units, points hit: HD %d, original %d, both %d (%.1f%% of either)",
+		      units, hd, orig, both, either ? 100.0 * both / either : 100.0);
 	}
 }
 
@@ -776,8 +818,30 @@ void mapshots_Frame()
 			g_tiledMap->Refresh();
 			g_tiledMap->InvalidateMap();
 			s_msWait = 40;
-			s_msStep = 3;
+			s_msStep = 10;
 		}
+		break;
+	case 10:
+		// The sprite pick test (slow, so after the zoom tour): at the
+		// default level and one level out.
+		MsLog("sprite pick test at view zoom %d, sprite scale %.2f", g_tiledMap->GetViewZoomLevel(), g_tiledMap->GetSpriteScale());
+		MsSpritePickTest();
+		g_tiledMap->ZoomOut();
+		g_radarMap->CenterMap(s_msCity);
+		g_tiledMap->Refresh();
+		g_tiledMap->InvalidateMap();
+		s_msWait = 40;
+		s_msStep = 11;
+		break;
+	case 11:
+		MsLog("sprite pick test at view zoom %d, sprite scale %.2f", g_tiledMap->GetViewZoomLevel(), g_tiledMap->GetSpriteScale());
+		MsSpritePickTest();
+		while (g_tiledMap->GetViewZoomLevel() < s_msDefault && g_tiledMap->ZoomIn()) {}
+		g_radarMap->CenterMap(s_msCity);
+		g_tiledMap->Refresh();
+		g_tiledMap->InvalidateMap();
+		s_msWait = 40;
+		s_msStep = 3;
 		break;
 	case 3:
 		// Pan right and down at a steady rate, timing the frames.

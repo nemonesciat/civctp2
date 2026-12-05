@@ -59,6 +59,9 @@ public:
 
 	sint32			Parse(uint16 id,GROUPTYPE group);
 	POINT			GetHotPoint(EFFECTACTION action, sint32 facing);
+
+protected:
+	virtual SpriteGroup *	NewEmpty(void) const { return new EffectSpriteGroup(GetType()); }
 };
 
 #endif
