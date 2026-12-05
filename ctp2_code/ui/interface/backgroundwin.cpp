@@ -81,13 +81,13 @@ sint32 backgroundWin_Initialize(bool fullscreen)
 
 	// Plus room to move the window by a pending smooth scroll offset, see
 	// TiledMap::PanView.
-	sint32 backgroundWidth = g_ScreenWidth + 5 * k_TILE_GRID_WIDTH / 2 + k_MAP_PAN_MARGIN_WIDTH;
+	sint32 backgroundWidth = g_ScreenWidth + 5 * k_TILE_GRID_WIDTH_1X / 2 + k_MAP_PAN_MARGIN_WIDTH;
 
-	sint32 backgroundHeight = g_ScreenHeight  + 2 * k_TILE_GRID_HEIGHT + k_MAP_PAN_MARGIN_HEIGHT;
+	sint32 backgroundHeight = g_ScreenHeight  + 2 * k_TILE_GRID_HEIGHT_1X + k_MAP_PAN_MARGIN_HEIGHT;
 
-	sint32 backgroundX = 0 - k_TILE_GRID_WIDTH;
+	sint32 backgroundX = 0 - k_TILE_GRID_WIDTH_1X;
 
-	sint32 backgroundY = 0 - k_TILE_GRID_HEIGHT;
+	sint32 backgroundY = 0 - k_TILE_GRID_HEIGHT_1X;
 
 	sint32 widthAdjust = 0;
 	sint32 heightAdjust = 0;
@@ -106,10 +106,10 @@ sint32 backgroundWin_Initialize(bool fullscreen)
 
 	SetRect(
 		&g_backgroundViewport,
-		k_TILE_GRID_WIDTH,
-		k_TILE_GRID_HEIGHT,
-		backgroundWidth - widthAdjust - 3 * k_TILE_GRID_WIDTH / 2 - k_MAP_PAN_MARGIN_WIDTH,
-		backgroundHeight - heightAdjust - k_TILE_GRID_HEIGHT - k_MAP_PAN_MARGIN_HEIGHT );
+		k_TILE_GRID_WIDTH_1X,
+		k_TILE_GRID_HEIGHT_1X,
+		backgroundWidth - widthAdjust - 3 * k_TILE_GRID_WIDTH_1X / 2 - k_MAP_PAN_MARGIN_WIDTH,
+		backgroundHeight - heightAdjust - k_TILE_GRID_HEIGHT_1X - k_MAP_PAN_MARGIN_HEIGHT );
 
 	g_background = new Background(
 		&errcode,

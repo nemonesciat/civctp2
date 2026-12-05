@@ -30,6 +30,11 @@
 //   aibenchwatch           Do not fast-forward the director (unit animations
 //                          play as in a normal game; slower).
 //   windowdisplay:<n>      Open the window on display <n> (0-based SDL index).
+//   windowsize:<w>x<h>     Window size (the frame is scaled into it).
+//   framedump:<prefix>     The Pause key saves the frame as <prefix>NNN.bmp.
+//   mapshots               With framedump: a scripted tour of the map's zoom
+//                          levels with frame dumps, a picking check and a pan
+//                          timing, then quit (aibench.cpp, mapshots_Frame).
 //
 // Scenario tests (see tools/scentest/README.md), with a save given by -l:
 //
@@ -58,6 +63,13 @@ extern bool g_aiBenchAutoplay;
 
 // Display index for the game window, -1 for the default placement.
 extern int  g_windowDisplay;
+// windowsize:<w>x<h>: the window's size, when the game's real resolution does
+// not fit the display (the frame is scaled to it). framedump:<prefix>: the
+// Pause key saves the frame at its real resolution as <prefix>NNN.bmp.
+extern int  g_windowWidth;
+extern int  g_windowHeight;
+extern char g_frameDumpPrefix[];
+extern bool g_mapShots;
 
 void aibench_ParseCommandLine(const char * cmdLine);
 bool aibench_IsEnabled();

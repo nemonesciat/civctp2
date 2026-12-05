@@ -748,8 +748,8 @@ void tileutils_DecodeToBuffer(Pixel16 *data, int width, int height)
 	}
 }
 
-Pixel16 g_offsets[k_TILE_PIXEL_HEIGHT*32*sizeof(Pixel16)];
-uint32 g_bitsTable[k_TILE_PIXEL_HEIGHT];
+Pixel16 g_offsets[k_TILE_PIXEL_HEIGHT_1X*32*sizeof(Pixel16)];
+uint32 g_bitsTable[k_TILE_PIXEL_HEIGHT_1X];
 uint16 g_stencilSize = 0;
 
 sint32 tileutils_EncodeStencil(MBCHAR *filename)
@@ -759,12 +759,12 @@ sint32 tileutils_EncodeStencil(MBCHAR *filename)
 	Assert(tif != NULL);
 	if (tif == NULL) exit(-1);
 
-	if (height != k_TILE_PIXEL_HEIGHT) {
-		printf("\nImage height is %d and should be %d.\n", height, k_TILE_PIXEL_HEIGHT);
+	if (height != k_TILE_PIXEL_HEIGHT_1X) {
+		printf("\nImage height is %d and should be %d.\n", height, k_TILE_PIXEL_HEIGHT_1X);
 		exit(-1);
 	}
-	if (width != k_TILE_PIXEL_WIDTH) {
-		printf("\nImage width is %d and should be %d.\n", width, k_TILE_PIXEL_WIDTH);
+	if (width != k_TILE_PIXEL_WIDTH_1X) {
+		printf("\nImage width is %d and should be %d.\n", width, k_TILE_PIXEL_WIDTH_1X);
 		exit(-1);
 	}
 
@@ -798,8 +798,8 @@ sint32 tileutils_EncodeStencil(MBCHAR *filename)
 	uint32 accum = 0;
 //	sint32 counter = 0;
 
-    std::fill(g_bitsTable, g_bitsTable + k_TILE_PIXEL_HEIGHT, 0);
-    std::fill(g_offsets, g_offsets + k_TILE_PIXEL_HEIGHT * 32, (Pixel16) 0xFFFF);
+    std::fill(g_bitsTable, g_bitsTable + k_TILE_PIXEL_HEIGHT_1X, 0);
+    std::fill(g_offsets, g_offsets + k_TILE_PIXEL_HEIGHT_1X * 32, (Pixel16) 0xFFFF);
 	uint32	bit;
 
 	uint16	index=0;
@@ -830,14 +830,14 @@ sint32 tileutils_EncodeStencil(MBCHAR *filename)
 
 	g_stencilSize = index;
 
-	uint16 tableHeight = k_TILE_PIXEL_HEIGHT;
+	uint16 tableHeight = k_TILE_PIXEL_HEIGHT_1X;
 
 	FILE *  file = fopen("source" FILE_SEP "stencil" FILE_SEP "stencil.bin", "wb");
 	if (file != NULL) {
 		fwrite((void *)&tableHeight, 1, sizeof(uint16), file);
-		fwrite((void *)g_bitsTable, 1, sizeof(sint32) * k_TILE_PIXEL_HEIGHT, file);
+		fwrite((void *)g_bitsTable, 1, sizeof(sint32) * k_TILE_PIXEL_HEIGHT_1X, file);
 		fwrite((void *)&index, 1, sizeof(index), file);
-		fwrite((void *)g_offsets, 1, 32 * k_TILE_PIXEL_HEIGHT * sizeof(Pixel16), file);
+		fwrite((void *)g_offsets, 1, 32 * k_TILE_PIXEL_HEIGHT_1X * sizeof(Pixel16), file);
 		fclose(file);
 	}
 
@@ -867,7 +867,7 @@ void tileutils_DumpStencil(MBCHAR *filename)
 		fprintf(file,"\n");
 	}
 
-	for (i=0; i<k_TILE_PIXEL_HEIGHT; i++) {
+	for (i=0; i<k_TILE_PIXEL_HEIGHT_1X; i++) {
 		for (j=0; j<32; j++) {
 			fprintf(file, "\t%d", g_offsets[i*32+j]);
 		}
@@ -885,13 +885,13 @@ void tileutils_LoadStencil(void)
 	    uint16		tableHeight = 0;
 		fread((void *)&tableHeight, 1, sizeof(uint16), file);
 
-		fread((void *)g_bitsTable, 1, sizeof(sint32) * k_TILE_PIXEL_HEIGHT, file);
+		fread((void *)g_bitsTable, 1, sizeof(sint32) * k_TILE_PIXEL_HEIGHT_1X, file);
 
 	    uint16		stencilLen = 0;
 		fread((void *)&stencilLen, 1, sizeof(stencilLen), file);
 		g_stencilSize = stencilLen;
 
-		fread((void *)g_offsets, 1, 32 * k_TILE_PIXEL_HEIGHT * sizeof(Pixel16), file);
+		fread((void *)g_offsets, 1, 32 * k_TILE_PIXEL_HEIGHT_1X * sizeof(Pixel16), file);
 
 		fclose(file);
 	}
@@ -907,7 +907,7 @@ Pixel16 *tileutils_CreateBorkBork(void)
 
 	memset(bork, 0xFF, sizeof(Pixel16)*48*94);
 
-	for (i=0; i<k_TILE_PIXEL_HEIGHT; i++) {
+	for (i=0; i<k_TILE_PIXEL_HEIGHT_1X; i++) {
 		if (i<=23) {
 			pixelX = (23-i)*2;
 		} else {
@@ -918,13 +918,13 @@ Pixel16 *tileutils_CreateBorkBork(void)
 		for (j=0; j<32; j++) {
 			if (accum & 0x00000001) {
 
-				bork[i * k_TILE_PIXEL_WIDTH + pixelX] = 0;
+				bork[i * k_TILE_PIXEL_WIDTH_1X + pixelX] = 0;
 
-				bork[(k_TILE_PIXEL_HEIGHT - 1 - i) * k_TILE_PIXEL_WIDTH + pixelX] = 1;
+				bork[(k_TILE_PIXEL_HEIGHT_1X - 1 - i) * k_TILE_PIXEL_WIDTH_1X + pixelX] = 1;
 
-				bork[(k_TILE_PIXEL_HEIGHT - 1 - i) * k_TILE_PIXEL_WIDTH + (k_TILE_PIXEL_WIDTH - 1 - pixelX)] = 2;
+				bork[(k_TILE_PIXEL_HEIGHT_1X - 1 - i) * k_TILE_PIXEL_WIDTH_1X + (k_TILE_PIXEL_WIDTH_1X - 1 - pixelX)] = 2;
 
-				bork[i * k_TILE_PIXEL_WIDTH + (k_TILE_PIXEL_WIDTH - 1 - pixelX)] = 3;
+				bork[i * k_TILE_PIXEL_WIDTH_1X + (k_TILE_PIXEL_WIDTH_1X - 1 - pixelX)] = 3;
 			}
 			accum >>= 1;
 			pixelX++;
@@ -963,12 +963,12 @@ Pixel16 *tileutils_ExtractUpperRight(char *tif, uint16 width, uint16 height, sin
 	uint8		alpha;
 	sint32		row;
 
-	for (i=0; i<k_TILE_PIXEL_HEIGHT; i++) {
-		row = y+(k_TILE_PIXEL_HEIGHT-1)-i;
+	for (i=0; i<k_TILE_PIXEL_HEIGHT_1X; i++) {
+		row = y+(k_TILE_PIXEL_HEIGHT_1X-1)-i;
 		if (i<=23) {
-			pixelX = (x + k_TILE_PIXEL_WIDTH) - (23-i)*2-1;
+			pixelX = (x + k_TILE_PIXEL_WIDTH_1X) - (23-i)*2-1;
 		} else {
-			pixelX = (x + k_TILE_PIXEL_WIDTH) - (i-24)*2-1;
+			pixelX = (x + k_TILE_PIXEL_WIDTH_1X) - (i-24)*2-1;
 		}
 
 		accum = g_bitsTable[i];
@@ -1003,7 +1003,7 @@ Pixel16 *tileutils_ExtractLowerLeft(char *tif, uint16 width, uint16 height, sint
 	uint8		alpha;
 	sint32		row;
 
-	for (i=0; i<k_TILE_PIXEL_HEIGHT; i++) {
+	for (i=0; i<k_TILE_PIXEL_HEIGHT_1X; i++) {
 		row = (y + i);
 		if (i<=23) {
 			pixelX = (x + (23-i)*2);
@@ -1054,9 +1054,9 @@ Pixel16 *tileutils_MakeTransition1(Pixel16 *sourceStencil)
 
 	Pixel16 *   data    = new Pixel16[g_stencilSize];
 	Pixel16 *   dataPtr = data;
-	sint32      bottom  = k_TILE_PIXEL_HEIGHT-1;
+	sint32      bottom  = k_TILE_PIXEL_HEIGHT_1X-1;
 
-	for (i=0; i<k_TILE_PIXEL_HEIGHT; i++) {
+	for (i=0; i<k_TILE_PIXEL_HEIGHT_1X; i++) {
 		accum = g_bitsTable[bottom-i];
 		rowIndex = 0;
 		for(j=0; j<32; j++) {
@@ -1086,9 +1086,9 @@ Pixel16 *tileutils_MakeTransition2(Pixel16 *sourceStencil)
 
 	Pixel16	*   data    = new Pixel16[g_stencilSize];
 	Pixel16 *   dataPtr = data;
-	sint32      bottom  = k_TILE_PIXEL_HEIGHT-1;
+	sint32      bottom  = k_TILE_PIXEL_HEIGHT_1X-1;
 
-	for (i=0; i<k_TILE_PIXEL_HEIGHT; i++) {
+	for (i=0; i<k_TILE_PIXEL_HEIGHT_1X; i++) {
 		accum = g_bitsTable[bottom-i];
 
 		for(k=0; k<32; k++) {
@@ -1127,7 +1127,7 @@ Pixel16 *tileutils_MakeTransition3(Pixel16 *sourceStencil)
 	Pixel16 *   data    = new Pixel16[g_stencilSize];
 	Pixel16 *   dataPtr = data;
 
-	for (i=0; i<k_TILE_PIXEL_HEIGHT; i++) {
+	for (i=0; i<k_TILE_PIXEL_HEIGHT_1X; i++) {
 		accum = g_bitsTable[i];
 
 		for(k=0; k<32; k++) {
@@ -1361,18 +1361,18 @@ void tileutils_BorkifyTile(uint16 tileNum, MBCHAR ageChar, uint16 baseType, BOOL
 
 	Pixel16 *   tileImage = RGB32ToRGB16(tif, width, height);
 
-	uint32      tileDataLen = (k_TILE_PIXEL_WIDTH * k_TILE_PIXEL_HEIGHT)/2 + k_TILE_PIXEL_HEIGHT;
+	uint32      tileDataLen = (k_TILE_PIXEL_WIDTH_1X * k_TILE_PIXEL_HEIGHT_1X)/2 + k_TILE_PIXEL_HEIGHT_1X;
 	Pixel16 *   tileData    = new Pixel16[tileDataLen];
 	Pixel16 *   tileDataPtr = tileData;
 
 	sint32 len = 0;
-	for (y=0; y<k_TILE_PIXEL_HEIGHT; y++) {
+	for (y=0; y<k_TILE_PIXEL_HEIGHT_1X; y++) {
 		if (y<=23) {
 			startX = (23-y)*2;
-			endX = k_TILE_PIXEL_WIDTH - startX;
+			endX = k_TILE_PIXEL_WIDTH_1X - startX;
 		} else {
 			startX = (y-24)*2;
-			endX = k_TILE_PIXEL_WIDTH - startX;
+			endX = k_TILE_PIXEL_WIDTH_1X - startX;
 		}
 
 		accum = 0;
@@ -1381,7 +1381,7 @@ void tileutils_BorkifyTile(uint16 tileNum, MBCHAR ageChar, uint16 baseType, BOOL
 		for (x = startX; x < endX; x++) {
 
 			accum >>= 1;
-			borkPix = bork[y*k_TILE_PIXEL_WIDTH+x];
+			borkPix = bork[y*k_TILE_PIXEL_WIDTH_1X+x];
 
 			switch (borkPix) {
 			case 0: if (!useT0)
@@ -1400,7 +1400,7 @@ void tileutils_BorkifyTile(uint16 tileNum, MBCHAR ageChar, uint16 baseType, BOOL
 
 			if (borkPix == 0xFFFF) {
 
-				Pixel16 pix = tileImage[(y+yoffset)*k_TILE_PIXEL_WIDTH+x];
+				Pixel16 pix = tileImage[(y+yoffset)*k_TILE_PIXEL_WIDTH_1X+x];
 
 
 				if (pix == 0x0000 || pix == 0x0001 || pix == 0x0002 || pix == 0x0003) {
@@ -1456,7 +1456,7 @@ void tileutils_BorkifyTile(uint16 tileNum, MBCHAR ageChar, uint16 baseType, BOOL
 
 
 	uint16		*waterTable;
-	uint32		waterTableLen = k_TILE_PIXEL_HEIGHT * 2 * sizeof(uint16);
+	uint32		waterTableLen = k_TILE_PIXEL_HEIGHT_1X * 2 * sizeof(uint16);
 
 	if (baseType == TERRAIN_WATER_BEACH) {
 

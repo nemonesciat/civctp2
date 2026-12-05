@@ -19,6 +19,9 @@ turn, and compares two sets of games, so that AI changes can be measured.
   | `aibenchsave:<file>` | with `aibenchnew`: save at the first turn and exit (start positions) |
   | `aibenchwatch` | play animations instead of fast-forwarding (slower) |
   | `windowdisplay:<n>` | open the window on SDL display `<n>` (works without the benchmark too) |
+  | `windowsize:<w>x<h>` | window size, the frame scaled into it (e.g. a 4K game on a smaller display) |
+  | `framedump:<prefix>` | the Pause key saves the frame at its real resolution as `<prefix>NNN.bmp` |
+  | `mapshots` | with `framedump`: a scripted tour of the map (every zoom level dumped, a tile picking check, a pan timing), then quit; log in `<prefix>log.txt` (see doc/HIGHRES.md, HD terrain) |
 
   The game finds `-l` and `-s` anywhere in its command line, so no other argument may
   contain them (the scripts check this). Use relative paths without spaces.

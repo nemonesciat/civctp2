@@ -883,11 +883,11 @@ bool UnitActor::Draw(bool fogged)
 			m_y = current.y;
 		}
 
-		sint32 xoffset = (sint32)(k_ACTOR_CENTER_OFFSET_X * g_tiledMap->GetScale());
-		sint32 yoffset = (sint32)(k_ACTOR_CENTER_OFFSET_Y * g_tiledMap->GetScale());
+		sint32 xoffset = (sint32)(k_ACTOR_CENTER_OFFSET_X * g_tiledMap->GetSpriteScale());
+		sint32 yoffset = (sint32)(k_ACTOR_CENTER_OFFSET_Y * g_tiledMap->GetSpriteScale());
 
-		sint32 nudgeX = (sint32)((k_ACTOR_CENTER_OFFSET_X - 48) * g_tiledMap->GetScale());
-		sint32 nudgeY = (sint32)((k_ACTOR_CENTER_OFFSET_Y - 48) * g_tiledMap->GetScale());
+		sint32 nudgeX = (sint32)((k_ACTOR_CENTER_OFFSET_X - 48) * g_tiledMap->GetSpriteScale());
+		sint32 nudgeY = (sint32)((k_ACTOR_CENTER_OFFSET_Y - 48) * g_tiledMap->GetSpriteScale());
 
 		if (m_unitID.IsValid() && m_unitID.IsCity()) {//emod - 3-10-2007
 			DrawCityImprovements(nudgeX, nudgeY, fogged);
@@ -911,7 +911,7 @@ bool UnitActor::Draw(bool fogged)
 
 		Pixel16 color = 0x0000;
 		m_unitSpriteGroup->Draw(m_curUnitAction, m_frame, m_x+xoffset, m_y+yoffset, m_facing,
-				g_tiledMap->GetScale(), transparency, color, flags, directionAttack);
+				g_tiledMap->GetSpriteScale(), transparency, color, flags, directionAttack);
 
 		bool forcefieldsEverywhere = false;
 		if (g_player[m_playerNum])
@@ -990,20 +990,23 @@ void UnitActor::DrawShield() const
 
 	drawRect = DrawSpecialIndicators(drawRect, stackSize);
 
+	// In map pixels: twice as many with the HD tileset (g_tileArtScale).
+	sint32 const s = g_tileArtScale;
+
 	RECT dirtyRect = drawRect;
-	InflateRect(&dirtyRect, 2, 2);
-	dirtyRect.top -= 8;
+	InflateRect(&dirtyRect, 2 * s, 2 * s);
+	dirtyRect.top -= 8 * s;
 	g_tiledMap->AddDirtyRectToMix(dirtyRect);
 
 	RECT healthBarRect = drawRect;
 	if (g_theProfileDB->GetShowEnemyHealth() || m_playerNum == g_selected_item->GetVisiblePlayer())
 	{
-		healthBarRect.bottom = healthBarRect.top + 4;
+		healthBarRect.bottom = healthBarRect.top + 4 * s;
 		if (!IsRectCompletelyOnScreen(healthBarRect)) {
 			return;
 		}
-		drawRect.top += 3;
-		drawRect.bottom += 4; // one extra to disconnect other elements
+		drawRect.top += 3 * s;
+		drawRect.bottom += 4 * s; // one extra to disconnect other elements
 	}
 
 	drawRect = DrawStackingIndicator(drawRect, stackSize);
@@ -1059,8 +1062,10 @@ RECT UnitActor::DrawStackingIndicator(const RECT & rect, sint32 stack) const
 		sprintf(stackString, "%i", stack);
 
 		COLOR color = ColorSet::UseDarkFontColor(displayedColor) ? COLOR_BLACK : COLOR_WHITE;
-		RECT textRect = { rect.left + (stack < 10 ? 5 : 1), rect.top + (stack < 10 ? 0 : -1),
-					rect.left + (stack < 10 ? 12 : 14), rect.top + (stack < 10 ? 12 : 11) };
+		// Placed in the herald, which is twice the size with the HD tileset.
+		sint32 const s = g_tileArtScale;
+		RECT textRect = { rect.left + (stack < 10 ? 5 : 1) * s, rect.top + (stack < 10 ? 0 : -1) * s,
+					rect.left + (stack < 10 ? 12 : 14) * s, rect.top + (stack < 10 ? 12 : 11) * s };
 
 		aui_Surface * surf = g_screenManager->GetSurface();
 		RECT clipRect = primitives_GetScreenAdjustedRectCopy(surf, textRect);
@@ -1217,10 +1222,10 @@ void UnitActor::DrawSelectionBrackets() const
 	SetRect(&rect, 0, 0, 1, 1);
 
 	OffsetRect(&rect,
-			m_x + (sint32)(k_TILE_PIXEL_WIDTH * g_tiledMap->GetScale())/2,
-			m_y + (sint32)(k_TILE_GRID_HEIGHT * g_tiledMap->GetScale())/2);
+			m_x + (sint32)(k_TILE_PIXEL_WIDTH_1X * g_tiledMap->GetSpriteScale())/2,
+			m_y + (sint32)(k_TILE_GRID_HEIGHT_1X * g_tiledMap->GetSpriteScale())/2);
 
-	InflateRect(&rect, 25, 25);
+	InflateRect(&rect, 25 * g_tileArtScale, 25 * g_tileArtScale);
 
 	g_tiledMap->AddDirtyRectToMix(rect);
 
@@ -1314,7 +1319,7 @@ void UnitActor::GetBoundingRect(RECT *rect) const
 	}
 
 	POINT  hotPoint = m_unitSpriteGroup->GetHotPoint(m_curUnitAction, m_facing);
-	double scale = g_tiledMap->GetScale();
+	double scale = g_tiledMap->GetSpriteScale();
 
 	sint32 x = m_x;
 	if (Sprite::IsReversedFacing(m_facing)) {
@@ -1522,13 +1527,13 @@ void UnitActor::DumpFullLoad()
 bool UnitActor::HitTest(const POINT & mousePoint) const
 {
 	bool    isDirectionAttack = m_directionalAttack && (m_curUnitAction == UNITACTION_ATTACK);
-	sint32  xoffset           = (sint32)(k_ACTOR_CENTER_OFFSET_X * g_tiledMap->GetScale());
-	sint32  yoffset           = (sint32)(k_ACTOR_CENTER_OFFSET_Y * g_tiledMap->GetScale());
+	sint32  xoffset           = (sint32)(k_ACTOR_CENTER_OFFSET_X * g_tiledMap->GetSpriteScale());
+	sint32  yoffset           = (sint32)(k_ACTOR_CENTER_OFFSET_Y * g_tiledMap->GetSpriteScale());
 	Pixel16 color             = COLOR_WHITE;
 	uint16  flags             = 0;
 
 	return m_unitSpriteGroup->HitTest(mousePoint, m_curUnitAction, m_frame, m_x+xoffset, m_y+yoffset,
-			m_facing, g_tiledMap->GetScale(), m_transparency, color, flags,isDirectionAttack);
+			m_facing, g_tiledMap->GetSpriteScale(), m_transparency, color, flags,isDirectionAttack);
 }
 
 //----------------------------------------------------------------------------
@@ -1639,8 +1644,8 @@ RECT UnitActor::DetermineShieldRect() const
 	{
 		POINT * shieldPoint = m_unitSpriteGroup->GetShieldPoints(UNITACTION_MOVE);
 		OffsetRect(&iconRect,
-				   m_x + (sint32)((double)(shieldPoint->x) * g_tiledMap->GetScale()),
-				   m_y + (sint32)((double)(shieldPoint->y) * g_tiledMap->GetScale()));
+				   m_x + (sint32)((double)(shieldPoint->x) * g_tiledMap->GetSpriteScale()),
+				   m_y + (sint32)((double)(shieldPoint->y) * g_tiledMap->GetSpriteScale()));
 	}
 	else
 	{
@@ -1648,13 +1653,13 @@ RECT UnitActor::DetermineShieldRect() const
 		{
 			POINT * shieldPoint = m_unitSpriteGroup->GetShieldPoints(unitAction);
 			OffsetRect(&iconRect,
-					   m_x + (sint32)((double)(shieldPoint->x) * g_tiledMap->GetScale()),
-					   m_y + (sint32)((double)(shieldPoint->y) * g_tiledMap->GetScale()));
+					   m_x + (sint32)((double)(shieldPoint->x) * g_tiledMap->GetSpriteScale()),
+					   m_y + (sint32)((double)(shieldPoint->y) * g_tiledMap->GetSpriteScale()));
 		}
 		else
 		{
 			sint32 top = m_y;
-			sint32 middle = m_x + (sint32)((k_TILE_PIXEL_WIDTH) * g_tiledMap->GetScale())/2;
+			sint32 middle = m_x + (sint32)((k_TILE_PIXEL_WIDTH_1X) * g_tiledMap->GetSpriteScale())/2;
 			OffsetRect(&iconRect, middle - iconDimensions.x / 2, top - iconDimensions.y);
 		}
 	}
@@ -1753,10 +1758,14 @@ void UnitActor::DrawHealthBar(const RECT & rect, sint32 stackSize) const
 		black = 0x0001;
 	}
 
-	// Draw background
-	primitives_FrameRect16(g_screenManager->GetSurface(), &healthBarRect, black);
+	// Draw background: a frame as thick as one pixel of the original art
+	if (g_tileArtScale > 1) {
+		primitives_PaintRect16(g_screenManager->GetSurface(), &healthBarRect, black);
+	} else {
+		primitives_FrameRect16(g_screenManager->GetSurface(), &healthBarRect, black);
+	}
 
-	InflateRect(&healthBarRect, -1, -1);
+	InflateRect(&healthBarRect, -g_tileArtScale, -g_tileArtScale);
 
 	double healthPercentage = CalculateHealthPercentage(stackSize);
 	sint32 healthBarLength = healthBarRect.right - healthBarRect.left;

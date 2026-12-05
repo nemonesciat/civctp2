@@ -158,6 +158,9 @@ void ResourceMap::InitCommonLdl(const MBCHAR *ldlBlock)
 
 void ResourceMap::InitCommon( sint32 scale)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	AUI_ERRCODE			errcode;
 
 	m_scale = scale;
@@ -224,6 +227,9 @@ void ResourceMap::MouseLGrabInside( aui_MouseEvent *mouseData )
 void ResourceMap::MouseMoveInside(aui_MouseEvent *data)
 
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	if (IsDisabled()) return;
 
 	if (GetWhichSeesMouse() && GetWhichSeesMouse() != this) return;
@@ -276,6 +282,9 @@ void ResourceMap::NotifyPopChanged()
 
 sint32 ResourceMap::DrawSurface(void)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	sint32 width = m_surface->Width();
 	sint32 height = m_surface->Height();
 
@@ -335,6 +344,9 @@ sint32 ResourceMap::DrawSurface(void)
 
 sint32 ResourceMap::DrawSpaceImprovements( aui_Surface *pSurface, sint32 xOff, sint32 yOff )
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	MapPoint pos;
 
 	if (m_unit.m_id)
@@ -430,6 +442,9 @@ sint32 ResourceMap::DrawSpaceImprovements( aui_Surface *pSurface, sint32 xOff, s
 
 BOOL ResourceMap::DrawACity(aui_Surface *pSurface, MapPoint const & pos, void *context)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	Unit		city = g_theWorld->GetCell(pos)->GetCity();
 	if (city.m_id == 0) return FALSE;
 
@@ -463,6 +478,9 @@ BOOL ResourceMap::DrawACity(aui_Surface *pSurface, MapPoint const & pos, void *c
 
 BOOL ResourceMap::DrawALandCity(aui_Surface *pSurface, MapPoint const & pos, void *context)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	Unit		city = g_theWorld->GetCell(pos)->GetCity();
 	if (city.m_id == 0) return FALSE;
 
@@ -496,6 +514,9 @@ BOOL ResourceMap::DrawALandCity(aui_Surface *pSurface, MapPoint const & pos, voi
 
 BOOL ResourceMap::DrawAGood(aui_Surface *pSurface, MapPoint const & pos, void *context)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 
 	TileInfo *curTileInfo = g_tiledMap->GetTileInfo(pos);
 	Assert(curTileInfo != NULL);
@@ -530,6 +551,9 @@ BOOL ResourceMap::DrawAGood(aui_Surface *pSurface, MapPoint const & pos, void *c
 
 BOOL ResourceMap::DrawATile(aui_Surface *pSurface, MapPoint const & pos, void *context)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	sint32		mapWidth, mapHeight;
 	g_tiledMap->GetMapMetrics(&mapWidth,&mapHeight);
 
@@ -604,6 +628,9 @@ BOOL ResourceMap::DrawATile(aui_Surface *pSurface, MapPoint const & pos, void *c
 // the city radius are collected whether the tile is worked or not.
 BOOL ResourceMap::DrawWorkShade(aui_Surface *pSurface, MapPoint const & pos, void *context)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	ResourceMap * resourceMap = (ResourceMap *)context;
 
 	Unit city;
@@ -647,6 +674,9 @@ BOOL ResourceMap::DrawWorkShade(aui_Surface *pSurface, MapPoint const & pos, voi
 
 BOOL ResourceMap::DrawResourceMapThing(aui_Surface *pSurface, ResourceMapDrawFunc *func)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	MapPoint	pos = m_unit.RetPos();
 
 	sint32 zoomLevel = g_tiledMap->GetZoomLevel();
@@ -709,6 +739,9 @@ sint32 ResourceMap::CalculateWrap(
 			sint32 y
 			)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	maputils_WrapPoint(j,i,&j,&i);
 
 	sint32 k = maputils_TileX2MapX(j,i);
@@ -763,6 +796,9 @@ sint32 ResourceMap::DrawImprovements(
 			sint32 y
 			)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	maputils_WrapPoint(j,i,&j,&i);
 
 	sint32 k = maputils_TileX2MapX(j,i);
@@ -776,6 +812,9 @@ sint32 ResourceMap::DrawImprovements(
 
 void ResourceMap::DrawCityName(aui_Surface *surface, sint32 x, sint32 y, const Unit &unit)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	Assert(unit.IsCity());
 	if (!unit.IsCity()) return;
 
@@ -866,6 +905,9 @@ void ResourceMap::Click(aui_MouseEvent *data)
 
 BOOL ResourceMap::PointInMask(POINT hitPt)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	double const scale = (m_scale) ? 0.5 : 1.0;
 	sint32 const x = (sint32)((double)hitPt.x / scale);
 	sint32 const y = (sint32)(((double)hitPt.y / scale) + k_TILE_PIXEL_HEADROOM);
@@ -877,6 +919,9 @@ BOOL ResourceMap::PointInMask(POINT hitPt)
 
 BOOL ResourceMap::MousePointToTilePos(POINT point, MapPoint &tilePos)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	double const scale = (m_scale) ? 0.5 : 1.0;
 	sint32	headroom = (sint32)(k_TILE_PIXEL_HEADROOM * scale);
 	sint32 width = (sint32)(k_TILE_GRID_WIDTH * scale);
@@ -992,6 +1037,9 @@ void ResourceMap::SetHiliteMouseTile(MapPoint &pos)
 
 void ResourceMap::DrawHiliteMouseTile(aui_Surface *destSurf, RECT *destRect)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	sint32 zoomLevel = g_tiledMap->GetZoomLevel();
 	double scale = g_tiledMap->GetScale();
 
@@ -1010,6 +1058,9 @@ void ResourceMap::DrawHiliteMouseTile(aui_Surface *destSurf, RECT *destRect)
 
 void ResourceMap::HandlePop( MapPoint point )
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	MapPoint mp;
 	m_unit.GetData()->GetPos(mp);
 

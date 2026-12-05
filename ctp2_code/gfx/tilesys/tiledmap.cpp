@@ -210,6 +210,8 @@ TiledMap::TiledMap(MapPoint &size)
 	m_overlayPos            (),
 	m_overlayColor          (0),
 	m_tileSet               (NULL),
+	m_baseTileSet           (NULL),
+	m_hdTileSet             (NULL),
     m_hiliteMouseTile       (),
 	m_drawHilite            (false),
 #ifdef __USING_SPANS__
@@ -237,6 +239,9 @@ TiledMap::TiledMap(MapPoint &size)
 	m_boxSelecting          (false),
 	m_boxStart              ()
 {
+	// Draws from the game's tileset until LoadTileset finds an HD one.
+	g_tileArtScale = 1;
+
     std::fill(m_fortifyString, m_fortifyString + 4, 0);
     std::copy(s_zoomTilePixelWidth, s_zoomTilePixelWidth + k_MAX_ZOOM_LEVELS,
               m_zoomTilePixelWidth
@@ -297,7 +302,13 @@ TiledMap::~TiledMap()
 	delete m_mixDirtyList;
 	delete m_oldMixDirtyList;
 	delete m_mapDirtyList;
-	delete m_tileSet;
+	if (m_tileSet != m_baseTileSet && m_tileSet != m_hdTileSet)
+	{
+		delete m_tileSet;
+	}
+	delete m_baseTileSet;
+	delete m_hdTileSet;
+	g_tileArtScale = 1;
 	// m_localVision    not deleted: reference only
 	// m_surface        not deleted: reference only
 	// m_surfBase       not deleted: reference only
@@ -312,8 +323,10 @@ sint32 TiledMap::Initialize(RECT *viewRect)
 	// sized from it for the display factor (MapSurfaceWidth); at display
 	// factor 1 and UIScale 1 they are the window's size, as they always were.
 	// The window also has the smooth scrolling room, k_MAP_PAN_MARGIN_*.
-	m_viewLogicalWidth  = (viewRect->right - viewRect->left) - 5 * k_TILE_GRID_WIDTH / 2 - k_MAP_PAN_MARGIN_WIDTH;
-	m_viewLogicalHeight = (viewRect->bottom - viewRect->top) - 2 * k_TILE_GRID_HEIGHT - k_MAP_PAN_MARGIN_HEIGHT;
+	// The window's margins are in logical pixels, sized for the original
+	// tiles whatever tileset the map draws from.
+	m_viewLogicalWidth  = (viewRect->right - viewRect->left) - 5 * k_TILE_GRID_WIDTH_1X / 2 - k_MAP_PAN_MARGIN_WIDTH;
+	m_viewLogicalHeight = (viewRect->bottom - viewRect->top) - 2 * k_TILE_GRID_HEIGHT_1X - k_MAP_PAN_MARGIN_HEIGHT;
 
 	AUI_ERRCODE errcode = AllocateMapSurfaces();
 	if (errcode != AUI_ERRCODE_OK) return errcode;
@@ -351,6 +364,12 @@ void TiledMap::BuildViewZoomTable()
 	{
 		sint32 const realWidth = s_viewZoomTileWidth[i] * m_uiScale;
 
+		// The HD tileset where the screen shows tiles larger than the
+		// original art: there its map pixel grid is twice as fine, so the
+		// levels that enlarged the original art draw HD art instead.
+		sint32 const artScale =
+			(m_hdTileSet && realWidth > s_zoomTilePixelWidth[k_ZOOM_LARGEST]) ? 2 : 1;
+
 		// The smallest display factor whose map tile is one the art can be
 		// drawn at: the most detail the screen can show.
 		for (sint32 factor = 1; factor <= 4; factor *= 2)
@@ -361,7 +380,7 @@ void TiledMap::BuildViewZoomTable()
 			sint32 level = -1;
 			for (sint32 r = k_ZOOM_SMALLEST; r <= k_ZOOM_LARGEST; ++r)
 			{
-				if (s_zoomTilePixelWidth[r] == mapWidth) level = r;
+				if (s_zoomTilePixelWidth[r] * artScale == mapWidth) level = r;
 			}
 			if (level < 0) continue;
 
@@ -373,6 +392,7 @@ void TiledMap::BuildViewZoomTable()
 				}
 				m_viewZoom[m_numViewZooms].renderLevel   = level;
 				m_viewZoom[m_numViewZooms].displayFactor = factor;
+				m_viewZoom[m_numViewZooms].artScale      = artScale;
 				++m_numViewZooms;
 			}
 			break;
@@ -384,7 +404,60 @@ void TiledMap::BuildViewZoomTable()
 	{
 		m_viewZoom[0].renderLevel   = k_ZOOM_NORMAL;
 		m_viewZoom[0].displayFactor = 1;
+		m_viewZoom[0].artScale      = 1;
 		m_numViewZooms = 1;
+	}
+}
+
+void TiledMap::ApplyViewZoom()
+{
+	ViewZoom const & zoom = m_viewZoom[m_viewZoomLevel];
+	m_displayFactor = zoom.displayFactor;
+	SetArtScale(zoom.artScale);
+	SetZoomLevel(zoom.renderLevel);
+	ZoomHitMask();
+}
+
+void TiledMap::SetArtScale(sint32 artScale)
+{
+	if (artScale != 2 || !m_hdTileSet)
+	{
+		artScale = 1;
+	}
+
+	g_tileArtScale = artScale;
+	if (m_baseTileSet)
+	{
+		m_tileSet = (artScale == 2) ? m_hdTileSet : m_baseTileSet;
+	}
+
+	for (sint32 i = 0; i < k_MAX_ZOOM_LEVELS; ++i)
+	{
+		m_zoomTilePixelWidth[i]  = s_zoomTilePixelWidth[i]  * artScale;
+		m_zoomTilePixelHeight[i] = s_zoomTilePixelHeight[i] * artScale;
+		m_zoomTileGridHeight[i]  = s_zoomTileGridHeight[i]  * artScale;
+		m_zoomTileHeadroom[i]    = s_zoomTileHeadroom[i]    * artScale;
+	}
+
+	GenerateHitMask();
+	ZoomHitMask();
+}
+
+TiledMap::OriginalTileArt::OriginalTileArt()
+:
+	m_previous(g_tileArtScale)
+{
+	if (m_previous != 1 && g_tiledMap)
+	{
+		g_tiledMap->SetArtScale(1);
+	}
+}
+
+TiledMap::OriginalTileArt::~OriginalTileArt()
+{
+	if (m_previous != 1 && g_tiledMap)
+	{
+		g_tiledMap->SetArtScale(m_previous);
 	}
 }
 
@@ -1395,10 +1468,49 @@ void TiledMap::UpdateMixFromMap(aui_Surface *mixSurf)
 
 void TiledMap::LoadTileset(void)
 {
+	bool const hadHD = (m_hdTileSet != NULL);
+	if (hadHD) SetArtScale(1);
+
 	TileSet *tileSet = new TileSet;
 	tileSet->QuickLoadMapped();
-	delete m_tileSet;
-	m_tileSet = tileSet;
+	if (m_tileSet != m_baseTileSet && m_tileSet != m_hdTileSet)
+	{
+		delete m_tileSet;
+	}
+	delete m_baseTileSet;
+	delete m_hdTileSet;
+	m_hdTileSet   = NULL;
+	m_baseTileSet = tileSet;
+	m_tileSet     = tileSet;
+
+	// The HD tileset (tools/hdui/terrain.py, doc/HIGHRES.md): the same tiles
+	// at twice the size, for the zoom levels that show tiles larger than the
+	// original art at UIScale 2. Only if it is this tileset's HD version.
+	if (m_uiScale >= 2 && g_civPaths)
+	{
+		MBCHAR root[_MAX_PATH];
+		MBCHAR path[_MAX_PATH];
+		g_civPaths->GetDataRootPath(root);
+		snprintf(path, sizeof(path), "%s%shd2x%s%s", root, FILE_SEP, FILE_SEP,
+		         g_is565Format ? "gtset565.til" : "gtset555.til");
+
+		TileSet * hd = new TileSet;
+		if (hd->QuickLoadMappedFile(path, 2, false) && hd->Matches(*tileSet))
+		{
+			m_hdTileSet = hd;
+		}
+		else
+		{
+			delete hd;
+		}
+	}
+
+	// The view zoom levels depend on it.
+	if (m_hdTileSet || hadHD)
+	{
+		BuildViewZoomTable();
+		ApplyViewZoom();
+	}
 }
 
 sint16 TiledMap::TryRiver(BOOL bc, BOOL bn, BOOL bne, BOOL be, BOOL bse, BOOL bs, BOOL bsw, BOOL bw, BOOL bnw, BOOL cwater)
@@ -3806,10 +3918,10 @@ if (y >= surface->Height() - k_TILE_PIXEL_HEIGHT) return 0;
 	Pixel16 pixelColor   = g_colorSet->GetColor(color);
 
 	for(sint32 j=0; j<k_TILE_PIXEL_HEIGHT; j++) {
-		if (j<=23) {
-			startX = (23-j)*2;
+		if (j < k_TILE_PIXEL_HEADROOM) {
+			startX = (k_TILE_PIXEL_HEADROOM-1-j)*2;
 		} else {
-			startX = (j-24)*2;
+			startX = (j-k_TILE_PIXEL_HEADROOM)*2;
 		}
 		endX = k_TILE_PIXEL_WIDTH - startX;
 
@@ -5854,7 +5966,7 @@ TiledMap::DrawTransitionTileClipped(aui_Surface *surface, MapPoint &pos, sint32 
 
 	for (sint32 y = 0; y < k_TILE_PIXEL_HEIGHT; ++y)
 	{
-		sint32 const startX  = (y <= 23) ? (23-y)*2 : (y-24)*2;
+		sint32 const startX  = (y < k_TILE_PIXEL_HEADROOM) ? (k_TILE_PIXEL_HEADROOM-1-y)*2 : (y-k_TILE_PIXEL_HEADROOM)*2;
 		sint32 const endX    = k_TILE_PIXEL_WIDTH - startX;
 
 		for (sint32 x = startX; x < endX; ++x)
@@ -6034,9 +6146,14 @@ void TiledMap::ZoomUpdate(sint32 viewZoomLevel)
 	// Text remembered for the window is in the old level's map pixels.
 	m_postTexts.clear();
 
-	if (zoom.displayFactor != m_displayFactor)
+	if (zoom.displayFactor != m_displayFactor || zoom.artScale != g_tileArtScale)
 	{
+		// The map surfaces are sized in map pixels, which depend on both.
 		m_displayFactor = zoom.displayFactor;
+		if (zoom.artScale != g_tileArtScale)
+		{
+			SetArtScale(zoom.artScale);
+		}
 		AllocateMapSurfaces();
 	}
 

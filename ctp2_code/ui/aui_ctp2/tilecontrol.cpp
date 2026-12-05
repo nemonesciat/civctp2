@@ -112,13 +112,16 @@ AUI_ERRCODE TileControl::DrawThis(aui_Surface * surface, sint32 x, sint32 y)
 		surface = m_window->TheSurface();
 	}
 
+	// The tile at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	RECT rect = { 0, 0, m_width, m_height };
 	OffsetRect(&rect, m_x + x, m_y + y);
 	ToWindow(&rect);
 	primitives_PaintRect16(surface, &rect, g_colorSet->GetColor(COLOR_BLACK));
 
-	sint32 tileX = m_x + (m_width / 2) - (k_TILE_PIXEL_WIDTH / 2);
-	sint32 tileY = m_y - k_TILE_PIXEL_HEADROOM + (m_height / 2) - (k_TILE_PIXEL_HEIGHT / 2);
+	sint32 tileX = m_x + (m_width / 2) - (k_TILE_PIXEL_WIDTH_1X / 2);
+	sint32 tileY = m_y - k_TILE_PIXEL_HEADROOM_1X + (m_height / 2) - (k_TILE_PIXEL_HEIGHT_1X / 2);
 	if (!DrawTile(surface, tileX, tileY)) {
 		return AUI_ERRCODE(-1);
 	}

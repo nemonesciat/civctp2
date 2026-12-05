@@ -443,7 +443,37 @@ public:
 	TileInfo   *GetTileInfo(const MapPoint &pos);
 	const RECT & GetMapViewRect(void) { return m_mapViewRect; }
 
+	// The tileset the map draws from: the HD tileset at the zoom levels that
+	// use it (g_tileArtScale 2), else the game's. Map icons in it are at its
+	// scale, for drawing into the map; interface code (labels, icons in
+	// windows) uses GetBaseTileSet.
 	TileSet		*GetTileSet(void) { return m_tileSet; }
+	TileSet		*GetBaseTileSet(void) { return m_baseTileSet ? m_baseTileSet : m_tileSet; }
+	bool		HasHDTileSet(void) const { return m_hdTileSet != NULL; }
+
+	// The scale of sprites (units, cities, goods, effects) and other art of
+	// the original size drawn into the map: map pixels per art pixel. The
+	// render zoom's scale (GetScale) times the tileset's art scale: 1.0 to 2.0
+	// when the map draws from the HD tileset.
+	double		GetSpriteScale(void) const { return m_scale * g_tileArtScale; }
+
+	// Switches the map to the tileset at artScale (1: the game's, 2: HD, if
+	// loaded): the tile constants (g_tileArtScale), the render zoom levels'
+	// tile sizes and the hit mask follow. See doc/HIGHRES.md, HD terrain.
+	void		SetArtScale(sint32 artScale);
+
+	// Draws with the game's own tileset at its original size while it
+	// exists, whatever the map draws from: for the city work map, the
+	// resource map and tile controls, which draw tiles into their own
+	// surfaces.
+	class OriginalTileArt
+	{
+	public:
+		OriginalTileArt();
+		~OriginalTileArt();
+	private:
+		sint32 m_previous;
+	};
 
 	void		DrawLabel(aui_Surface *surface, sint32 color, sint32 x, sint32 y);
 
@@ -616,8 +646,10 @@ protected:
 	{
 		sint32  renderLevel;    // k_ZOOM_SMALLEST .. k_ZOOM_LARGEST
 		sint32  displayFactor;  // real pixels per map pixel
+		sint32  artScale;       // 2: drawn from the HD tileset, see SetArtScale
 	};
 	void     BuildViewZoomTable();
+	void     ApplyViewZoom();     // m_viewZoomLevel's display factor, art scale and render level
 	void     CalculateViewRectangle(sint32 renderLevel, sint32 width, sint32 height, RECT &rectangle) const;
 	sint32   MapSurfaceWidth(sint32 displayFactor) const;
 	sint32   MapSurfaceHeight(sint32 displayFactor) const;
@@ -717,9 +749,11 @@ protected:
 	MapPoint					m_overlayPos;
 	Pixel16						m_overlayColor;
 
-	TILEHITMASK		m_tileHitMask[k_TILE_GRID_HEIGHT];
+	TILEHITMASK		m_tileHitMask[k_TILE_GRID_HEIGHT_MAX];
 
-	TileSet			*m_tileSet;
+	TileSet			*m_tileSet;          // the tileset drawn from: one of these two
+	TileSet			*m_baseTileSet;      // the game's tileset
+	TileSet			*m_hdTileSet;        // its HD version (hd2x/), or NULL
 
 	MapPoint		m_hiliteMouseTile;
 	BOOL			m_drawHilite;

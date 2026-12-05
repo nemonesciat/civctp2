@@ -77,11 +77,15 @@ public:
 	void ApplyScalingOptions(void);
 
 	virtual AUI_ERRCODE SDLDrawScreen( void );
+	// framedump:<prefix> (testing): save the next frame drawn, see aibench.h.
+	void RequestFrameDump() { m_frameDumpRequested = true; }
 
 protected:
 	SDL_Window *m_SDLWindow;
 	SDL_Renderer *m_SDLRenderer;
 	SDL_Texture *m_SDLTexture;
+	bool         m_frameDumpRequested = false;
+	void         DumpFrame();
 };
 
 typedef aui_SDLUI aui_NativeUI;

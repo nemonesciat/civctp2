@@ -218,7 +218,7 @@ extern sint32           g_logCrashes;
 
 #define k_SMOOTH_PIX_SEC_PER_SEC    8.0f
 #define k_SMOOTH_MIN_VELOCITY       4.0f
-#define k_SMOOTH_MAX_VELOCITY       (k_TILE_PIXEL_HEIGHT>>1)
+#define k_SMOOTH_MAX_VELOCITY       (k_TILE_PIXEL_HEIGHT_1X>>1)
 #define k_SMOOTH_START_TIME         (int)(1000.0f*(float)sqrt(k_SMOOTH_MIN_VELOCITY*2.0f/k_SMOOTH_PIX_SEC_PER_SEC))
 #define k_SMOOTH_SLOW_TIME          (int)(500.0f*(float)sqrt(k_SMOOTH_MAX_VELOCITY*2.0f/k_SMOOTH_PIX_SEC_PER_SEC))
 
@@ -2110,6 +2110,13 @@ int WINAPI CivMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLine,
 			}
 			if(SDL_QUIT == event.type) {
 				gDone = TRUE;
+			}
+
+			// framedump:<prefix> (testing): Pause saves the next frame.
+			if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_PAUSE && g_frameDumpPrefix[0] && g_c3ui)
+			{
+				g_c3ui->RequestFrameDump();
+				continue;
 			}
 
 			// If a keyboard event then we must reenqueue it so that aui_sdlkeyboard has a chance to look at it
