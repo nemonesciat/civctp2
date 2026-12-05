@@ -48,6 +48,7 @@
 #endif
 
 #include "aui.h"
+#include "aui_cursor.h"
 #include "aui_image.h"
 #include "aui_surface.h"
 
@@ -105,10 +106,12 @@ AUI_ERRCODE TiffImageFormat::Load(MBCHAR const * filename, aui_Image *image )
 // With UIScale 2, interface images get their HD version (art at twice the
 // size, generated on the player's machine with tools/hdui) as a companion
 // surface, used when they are drawn on 2x surfaces. See doc/HIGHRES.md.
+// Mouse cursors get it at every UIScale, since their size can be set on its
+// own (CursorScale).
 AUI_ERRCODE TargaImageFormat::Load(MBCHAR const * filename, aui_Image *image)
 {
 	AUI_ERRCODE errcode = LoadOriginal(filename, image);
-	if (errcode == AUI_ERRCODE_OK && g_uiScale == 2)
+	if (errcode == AUI_ERRCODE_OK && (g_uiScale == 2 || dynamic_cast<aui_Cursor *>(image)))
 	{
 		AttachHDVersion(filename, image);
 	}

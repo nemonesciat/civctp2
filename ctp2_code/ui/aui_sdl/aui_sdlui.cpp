@@ -139,8 +139,9 @@ AUI_ERRCODE aui_SDLUI::CreateNativeScreen( BOOL useExclusiveMode )
 		windowPos = SDL_WINDOWPOS_CENTERED_DISPLAY(g_windowDisplay);
 	}
 
-	// A benchmark game runs next to other work: do not take the keyboard focus.
-	if (aibench_IsEnabled() || g_mapShots)
+	// A benchmark game (or a map tour or cursor check) runs next to other
+	// work: do not take the keyboard focus.
+	if (aibench_IsEnabled() || g_mapShots || g_cursorDumpFolder[0])
 	{
 		SDL_SetHint(SDL_HINT_WINDOW_NO_ACTIVATION_WHEN_SHOWN, "1");
 	}

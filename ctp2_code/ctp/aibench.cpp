@@ -85,6 +85,7 @@ int  g_windowWidth      = 0;
 int  g_windowHeight     = 0;
 char g_frameDumpPrefix[_MAX_PATH] = "";
 bool g_mapShots         = false;
+char g_cursorDumpFolder[_MAX_PATH] = "";
 
 namespace
 {
@@ -564,6 +565,10 @@ void aibench_ParseCommandLine(const char * cmdLine)
 	if (GetOption(cmdLine, "windowdisplay:", value, sizeof(value)))
 	{
 		g_windowDisplay = atoi(value);
+	}
+	if (GetOption(cmdLine, "cursordump:", value, sizeof(value)) && value[0])
+	{
+		strncpy(g_cursorDumpFolder, value, sizeof(g_cursorDumpFolder) - 1);
 	}
 
 	if (GetOption(cmdLine, "windowsize:", value, sizeof(value)))

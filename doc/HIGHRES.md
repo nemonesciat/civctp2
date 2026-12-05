@@ -91,6 +91,11 @@ Design:
 - **`UIScale`** in `userprofile.txt` (1 or 2; default 1, which changes nothing).
   `ScreenResWidth`/`Height` become the real render size; `g_ScreenWidth`/`Height`
   and the UI's size are the logical size, real size / `UIScale`.
+- **`CursorScale`** in `userprofile.txt`: the mouse cursor's size in percent of its
+  art, apart from the interface's: 100 normal (the default, also at `UIScale=2`, where
+  it looks right with the 2x interface), 75 smaller, 150 larger; any other value is
+  normal. Also a switch on the Graphics options screen ("Cursor: Normal" / "Smaller" /
+  "Larger"), applied at once. See "The mouse cursor" below.
 - **Surfaces carry a scale** (`aui_Surface::Scale()`, real pixels per logical pixel).
   Their buffer, `Width()`, `Height()` and `Pitch()` stay in real pixels.
 - **The blitter takes logical rectangles** and converts them with each surface's
@@ -128,7 +133,25 @@ Increments, each safe to merge because `UIScale=1` behaves exactly as before:
 
 Risks: some direct pixel code will only show up as glitches in testing. Known gaps:
 the text on the startup splash screen; movies inside windows (wonder movies) may be
-placed wrongly; the cursor is the original art, enlarged.
+placed wrongly.
+
+### The mouse cursor
+
+SDL draws the cursor (a hardware cursor where the system has one), made in
+`aui_SDLMouse::ActivateCursor` (`ui/aui_sdl/aui_sdlmouse.cpp`) at the size `CursorScale`
+asks for:
+- Normal (100): the original art as it is, at every `UIScale`.
+- Smaller (75) and larger (150): resampled from the HD cursor (2x) when it is
+  installed, otherwise from the original, by area averaging weighted by opacity:
+  each new pixel is the mean of the part of the art it covers, so the edges come out
+  anti-aliased without darkening, and no pixel is wider than its neighbours. From the
+  HD art both sizes are reductions (by 0.375 and 0.75), so they stay sharp.
+- The hotspot is the pixel under the centre of the original hotspot pixel, scaled.
+
+Cursors get their HD art at every `UIScale` (other images only at `UIScale=2`), so the
+size can change at once without a restart. To check the art, `cursordump:<folder>` on
+the command line saves every cursor at every size as a BMP with alpha, named
+`<art>_p<percent>_ui<UIScale>_hs<hotspot x>-<hotspot y>.bmp`.
 
 **Trying it:** set the resolution to the screen's (for example `ScreenResWidth=3840`,
 `ScreenResHeight=2160`) and `UIScale=2` in `userprofile.txt`, and install the HD art
@@ -401,7 +424,7 @@ machine from their own copy of the game**, with the tools in [`tools/hdui/`](../
 | `mock_window.py` | A mock window built from the real art, today vs HD, with labels centred in their buttons. |
 | `remaster.py` | Redraws the standard button frame (`b1_*_nodule`) from a model of the original, crisp at any size, in its normal, highlighted and pressed states. |
 | `preview_page.py` | An HTML preview page of all of the above. |
-| `install.py` | Writes the HD art to `ctp2_data/hd2x/` as 16-bit Targa files, where the game loads it with `UIScale=2`. Git-ignored. |
+| `install.py` | Writes the HD art to `ctp2_data/hd2x/` as 16-bit Targa files, where the game loads it with `UIScale=2` (the mouse cursors' at every `UIScale`, see `CursorScale`). Git-ignored. |
 | `terrain.py` | The map's terrain tileset at 2x (see "HD terrain" above): `build`, `install`, `preview`. |
 | `sprites.py` | The map's sprite files at 2x (see "HD sprites" above): `build`, `install`, `roundtrip`, `info`, `dump`. |
 

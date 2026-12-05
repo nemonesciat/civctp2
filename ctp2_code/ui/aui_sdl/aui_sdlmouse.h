@@ -31,6 +31,9 @@ public:
 	virtual sint32 ManipulateInputs(aui_MouseEvent *data, BOOL add);
 	virtual void GetInput(SDL_Event* event);
 
+	// Makes the current cursor again, for example at a new size (CursorScale).
+	void RefreshCursor();
+
 protected:
 	aui_SDLMouse() {}
 

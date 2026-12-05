@@ -428,6 +428,9 @@ private:
     /// leaving a border if the screen is not an exact multiple
     sint32 m_integerScaling;
     sint32 m_uiScale;
+    /// Size of the mouse cursor in percent of its art: 75 smaller, 100 normal
+    /// (the default), 150 larger; any other value is normal
+    sint32 m_cursorScale;
 
     PointerList<ProfileVar> *m_vars;
     BOOL m_loadedFromTutorial;
@@ -635,6 +638,7 @@ public:
     void SetSharpScaling(BOOL val)                      { m_sharpScaling = val; }
     void SetIntegerScaling(BOOL val)                    { m_integerScaling = val; }
     void SetUIScale(sint32 val)                         { m_uiScale = val; }
+    void SetCursorScale(sint32 val)                     { m_cursorScale = val; }
 
     sint32      GetNPlayers() const             { return m_nPlayers; }
 
@@ -900,6 +904,7 @@ public:
     BOOL    IsSharpScaling() const              { return m_sharpScaling; }
     BOOL    IsIntegerScaling() const            { return m_integerScaling; }
     sint32  GetUIScale() const                  { return m_uiScale; }
+    sint32  GetCursorScale() const              { return m_cursorScale; }
 };
 
 extern ProfileDB *g_theProfileDB;

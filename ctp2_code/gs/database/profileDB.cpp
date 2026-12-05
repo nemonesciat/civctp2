@@ -270,6 +270,7 @@ ProfileDB::ProfileDB()
     m_sharpScaling                      (FALSE),
     m_integerScaling                    (FALSE),
     m_uiScale                           (1),
+    m_cursorScale                       (100),
     // Add above this line new profile options
     m_vars                              (new PointerList<ProfileVar>),
     m_loadedFromTutorial                (FALSE),
@@ -495,11 +496,14 @@ ProfileDB::ProfileDB()
 	// Real pixels per interface pixel: 2 draws the interface at twice the size,
 	// at the full ScreenResWidth x ScreenResHeight resolution
 	Var("UIScale"                    , PV_NUM   , &m_uiScale                    , NULL);
+	// Size of the mouse cursor in percent: 75 smaller, 100 normal, 150 larger
+	Var("CursorScale"                , PV_NUM   , &m_cursorScale                , NULL);
 #else
 	Var("WindowedMode"               , PV_BOOL  , &m_windowedMode               , NULL, false);
 	Var("SharpScaling"               , PV_BOOL  , &m_sharpScaling               , NULL, false);
 	Var("IntegerScaling"             , PV_BOOL  , &m_integerScaling             , NULL, false);
 	Var("UIScale"                    , PV_NUM   , &m_uiScale                    , NULL, false);
+	Var("CursorScale"                , PV_NUM   , &m_cursorScale                , NULL, false);
 #endif
 
 	Var("SleepingUnitsBoard"          , PV_BOOL  , &m_sleepingUnitsBoard         , NULL);
