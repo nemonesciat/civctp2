@@ -93,6 +93,7 @@ int  g_windowHeight     = 0;
 char g_frameDumpPrefix[_MAX_PATH] = "";
 bool g_mapShots         = false;
 bool g_uiShots          = false;
+bool g_hiddenWindow     = false;
 char g_cursorDumpFolder[_MAX_PATH] = "";
 
 namespace
@@ -650,6 +651,15 @@ void aibench_ParseCommandLine(const char * cmdLine)
 	{
 		strcpy(s_testOut, value);
 	}
+
+	// Automated runs (benchmarks, scenario tests, frame dumps, map and UI
+	// tours, cursor dumps) keep their window hidden: they run next to the
+	// player's own work and must not flash windows on the screen. A game
+	// meant to be watched (aibenchwatch) or "showwindow" stays visible.
+	bool const automated = s_enabled || g_mapShots || g_uiShots
+	                    || g_cursorDumpFolder[0] || g_frameDumpPrefix[0]
+	                    || strstr(cmdLine, "shots") != NULL;
+	g_hiddenWindow = automated && !s_watch && strstr(cmdLine, "showwindow") == NULL;
 }
 
 bool aibench_IsEnabled()
