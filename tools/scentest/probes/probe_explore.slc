@@ -1,0 +1,36 @@
+// Probe (not a test): how much land each AI civilisation has explored, how
+// many city sites it knows (settle targets), its cities and settlers, every
+// 5 rounds for the first 60, then every 15. Run on a benchmark start save:
+//   run.py probes/probe_explore.slc --save start1_medium8 --turns 100
+
+int_t NEXT_LOG;
+
+void_f TestSetup()
+{
+	NEXT_LOG = 0;
+	TestLog("probe start: player, explored land tiles, settle targets, cities, settlers, units");
+}
+
+void_f TestTurn(int_t round)
+{
+	int_t p;
+
+	if (round >= NEXT_LOG) {
+		if (round < 60) {
+			NEXT_LOG = round + 5;
+		} else {
+			NEXT_LOG = round + 15;
+		}
+		for (p = 1; p < 8; p = p + 1) {
+			if (IsPlayerAlive(p)) {
+				TestLog("round %d player %d: explored %d, targets %d, cities %d, settlers %d, units %d",
+				        round, p, TestPlayerInfo(p, 9), TestPlayerInfo(p, 10), TestPlayerInfo(p, 8),
+				        TestPlayerInfo(p, 5), TestPlayerInfo(p, 2));
+			}
+		}
+	}
+	if (round >= 100) {
+		TestCheck(1, "probe done");
+		TestFinish();
+	}
+}

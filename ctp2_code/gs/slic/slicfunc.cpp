@@ -182,6 +182,7 @@ bool g_forceTurnDisplay = false;
 
 #include "TerrImprove.h"
 #include "CTP2Combat.h"
+#include "settlemap.h"                // TestSettleValue, TestPlayerInfo
 
 extern CivApp		*g_civApp;
 extern FilenameDB	*g_theMessageIconFileDB;
@@ -8180,7 +8181,6 @@ SFN_ERROR Slic_TestAgreementTargets::Call(SlicArgList *args)
 }
 
 #include "AchievementTracker.h"
-#include "settlemap.h"                // TestSettleValue
 
 // TestAchievement(which, reload): 1 if the achievement (ACHIEVE_UNDERSEA_CITY
 // 0, ACHIEVE_SPACE_CITY 1) has been reached, else 0. reload 1: first replace
@@ -8252,7 +8252,9 @@ SFN_ERROR Slic_TestTraderUnits::Call(SlicArgList *args)
 // 0 the advance researched, 1 the science tax in percent, 2 units,
 // 3 military readiness level, 4 stored public works, 5 settler units (units
 // whose type can settle), 6 trade routes from its cities, 7 gold income of
-// the last turn, 8 cities.
+// the last turn, 8 cities, 9 land tiles it has explored, 10 land sites it
+// knows worth settling (SettleMap::CountSettleTargets; without the spacing
+// between sites, so nearby tiles of one site count each).
 SFN_ERROR Slic_TestPlayerInfo::Call(SlicArgList *args)
 {
 	if (args->Count() != 2)
@@ -8315,6 +8317,24 @@ SFN_ERROR Slic_TestPlayerInfo::Call(SlicArgList *args)
 	case 8:
 		value = p->m_all_cities->Num();
 		break;
+	case 9:
+	{
+		MapPoint pos;
+		for (pos.x = 0; pos.x < g_theWorld->GetWidth(); ++pos.x)
+		{
+			for (pos.y = 0; pos.y < g_theWorld->GetHeight(); ++pos.y)
+			{
+				if (!g_theWorld->IsWater(pos) && p->IsExplored(pos))
+					++value;
+			}
+		}
+		break;
+	}
+	case 10:
+	{
+		value = SettleMap::s_settleMap.CountSettleTargets(player, false, 10000);
+		break;
+	}
 	default:
 		return SFN_ERROR_OUT_OF_RANGE;
 	}
@@ -8360,18 +8380,27 @@ SFN_ERROR Slic_TestCityInfo::Call(SlicArgList *args)
 	return SFN_ERROR_OK;
 }
 
-// TestSettleValue(location): the AI's settle value of a city site there,
-// computed now from the map (SettleMap::ComputeSiteValue), rounded.
+// TestSettleValue(location[, player]): the AI's settle value of a city site
+// there, computed now from the map (SettleMap::ComputeSiteValue), rounded;
+// with a player as that player knows it (0 if it has not explored the site,
+// unexplored tiles count k_unknown_tile_value).
 SFN_ERROR Slic_TestSettleValue::Call(SlicArgList *args)
 {
-	if (args->Count() != 1)
+	if (args->Count() != 1 && args->Count() != 2)
 		return SFN_ERROR_NUM_ARGS;
 
 	MapPoint pos;
 	if (!args->GetPos(0, pos))
 		return SFN_ERROR_TYPE_ARGS;
 
-	m_result.m_int = static_cast<sint32>(SettleMap::s_settleMap.ComputeSiteValue(pos) + 0.5);
+	sint32 player = -1;
+	if (args->Count() == 2 && !args->GetPlayer(1, player))
+		return SFN_ERROR_TYPE_ARGS;
+
+	double const value = (player >= 0)
+	                   ? SettleMap::s_settleMap.ComputeSiteValue(pos, player)
+	                   : SettleMap::s_settleMap.ComputeSiteValue(pos);
+	m_result.m_int = static_cast<sint32>(value + 0.5);
 	return SFN_ERROR_OK;
 }
 

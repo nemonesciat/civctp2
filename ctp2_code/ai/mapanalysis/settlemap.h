@@ -46,6 +46,9 @@ class SettleMap;
 sint32 const    k_minimum_settle_city_size  = 2;
 sint16 const    k_targets_per_continent     = 25;
 size_t const    k_settle_best_tiles         = 8;    // tiles a young city works
+// What a tile the player has not explored counts for in a site's value:
+// about average good land (60 was tried too: fewer cities still).
+double const    k_unknown_tile_value        = 90.0;
 
 #include "mapgrid.h"
 #include "MapPoint.h"
@@ -82,22 +85,35 @@ public:
 	                      SettleMap::SettleTargetList & targets) const;
 
 	bool HasSettleTargets(const PLAYER_INDEX &player, bool isWater) const;
+	/// Settle targets the player knows (land or water), up to maxCount.
+	sint32 CountSettleTargets(const PLAYER_INDEX &player, bool isWater, sint32 maxCount) const;
 
 	bool CanSettlePos(const MapPoint & rc_pos) const;
 
 	double GetValue(const MapPoint & rc_pos) const;
 
+	/// The value of a site as the player knows it: 0 if the player has not
+	/// explored the site itself, tiles it has not explored count
+	/// k_unknown_tile_value. The AI uses this one, so it does not see land
+	/// it has not explored.
+	double GetValue(const MapPoint & rc_pos, const PLAYER_INDEX & player) const;
+
 	/// The settle value of a site computed now from the map (not the stored
 	/// one), for scenario tests (TestSettleValue).
 	double ComputeSiteValue(const MapPoint & pos) const { return ComputeSettleValue(pos, Unit()); }
+	/// The same as a player knows it (see GetValue).
+	double ComputeSiteValue(const MapPoint & pos, const PLAYER_INDEX & player) const;
 
 	/// What one tile is worth to a city founded nearby (see settlemap.cpp).
 	static double TileValue(const MapPoint & pos);
 
+	/// A tile next to the site (or the site) is explored by the player.
+	static bool IsNextToExplored(const MapPoint & pos, Player const * player_ptr);
+
 private:
 	SettleMap();
 
-	double ComputeSettleValue(const MapPoint & pos, const Unit &city) const;
+	double ComputeSettleValue(const MapPoint & pos, const Unit &city, PLAYER_INDEX player = -1) const;
 	void CanUnitRecordSettle(const UnitRecord* rec, bool* settleTerrainTypes, bool &noSettleUnits) const;
 	bool HasCityInSettleDistance(const MapPoint & pos, sint32 min_settle_distance) const;
 

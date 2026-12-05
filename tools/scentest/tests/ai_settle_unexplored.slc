@@ -1,0 +1,66 @@
+// AI: settlers do not see land the AI has not explored (SettleMap::GetValue
+// with a player, ai/mapanalysis/settlemap.cpp). At the start of the small
+// test map player 1 and player 2 start far apart and have explored only the
+// land around their own units.
+// A rich site is made next to player 2's start: grassland all round with
+// three goods. Checks:
+//   - the site is rich (its value from the whole map is high), and player 2,
+//     who has explored it, sees a value above zero;
+//   - player 1, who has not explored it, gets 0 for it: it is not one of
+//     player 1's settle targets. Before, every player saw the whole map.
+//   - player 1 still sees the land around its own start (value above zero).
+
+location_t RICH;
+
+void_f MakeRich(location_t centre)
+{
+	location_t l;
+	int_t dx;
+	int_t dy;
+
+	for (dx = -3; dx <= 3; dx = dx + 1) {
+		for (dy = -3; dy <= 3; dy = dy + 1) {
+			MakeLocation(l, centre.x + dx, centre.y + dy);
+			if (SquaredDistance(l, centre) <= 4) {
+				Terraform(l, TerrainDB(TERRAIN_GRASSLAND));
+				RemoveGood(l);
+			}
+		}
+	}
+	PlantSpecificGood(centre, 1);
+	MakeLocation(l, centre.x + 1, centre.y);
+	PlantSpecificGood(l, 2);
+	MakeLocation(l, centre.x, centre.y + 1);
+	PlantSpecificGood(l, 1);
+}
+
+void_f TestSetup()
+{
+	unit_t u1;
+	unit_t u2;
+	int_t truth;
+	int_t seen1;
+	int_t seen2;
+	int_t home1;
+	location_t home;
+
+	GetUnitByIndex(1, 0, u1);
+	GetUnitByIndex(2, 0, u2);
+	RICH = u2.location;
+	home = u1.location;
+	MakeRich(RICH);
+
+	truth = TestSettleValue(RICH);
+	seen1 = TestSettleValue(RICH, 1);
+	seen2 = TestSettleValue(RICH, 2);
+	home1 = TestSettleValue(home, 1);
+	TestLog("rich site at (%d,%d): map value %d, player 1 sees %d, player 2 sees %d; player 1's start (%d,%d) %d",
+	        RICH.x, RICH.y, truth, seen1, seen2, home.x, home.y, home1);
+
+	TestCheck(SquaredDistance(home, RICH) > 64, "setup: the starts are far apart (%d)", SquaredDistance(home, RICH));
+	TestCheck(truth >= 1500, "setup: the site is rich (%d)", truth);
+	TestCheck(seen2 > 0, "player 2, who explored it, sees the site (%d)", seen2);
+	TestCheck(seen1 == 0, "player 1, who did not explore it, does not see it (%d)", seen1);
+	TestCheck(home1 > 0, "player 1 sees the land at its own start (%d)", home1);
+	TestFinish();
+}
