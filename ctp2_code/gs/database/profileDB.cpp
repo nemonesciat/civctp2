@@ -272,6 +272,7 @@ ProfileDB::ProfileDB()
     m_uiScale                           (1),
     m_cursorScale                       (100),
     m_spectatorDelay                    (500),
+    m_playIntroMovie                    (TRUE),
     // Add above this line new profile options
     m_vars                              (new PointerList<ProfileVar>),
     m_loadedFromTutorial                (FALSE),
@@ -511,6 +512,9 @@ ProfileDB::ProfileDB()
 	// Spectator mode (the AI plays the player's civilisation): milliseconds
 	// each new round is held
 	Var("SpectatorDelay"             , PV_NUM   , &m_spectatorDelay             , NULL);
+	// Play the intro movie at startup (the nointromovie command line option
+	// skips it too)
+	Var("PlayIntroMovie"             , PV_BOOL  , &m_playIntroMovie             , NULL);
 }
 
 void ProfileDB::DefaultSettings(void)

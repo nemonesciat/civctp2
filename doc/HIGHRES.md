@@ -96,6 +96,10 @@ Design:
   it looks right with the 2x interface), 75 smaller, 150 larger; any other value is
   normal. Also a switch on the Graphics options screen ("Cursor: Normal" / "Smaller" /
   "Larger"), applied at once. See "The mouse cursor" below.
+- **`PlayIntroMovie`** in `userprofile.txt` (Yes/No; default Yes): No skips the intro
+  movie at startup and goes straight to the main menu, as the `nointromovie` command
+  line option does. Also a switch on the Graphics options screen ("Play Intro Movie:
+  On" / "Off"); saved when the window closes, it takes effect at the next start.
 - **Surfaces carry a scale** (`aui_Surface::Scale()`, real pixels per logical pixel).
   Their buffer, `Width()`, `Height()` and `Pitch()` stay in real pixels.
 - **The blitter takes logical rectangles** and converts them with each surface's

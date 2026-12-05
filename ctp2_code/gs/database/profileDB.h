@@ -433,6 +433,9 @@ private:
     sint32 m_cursorScale;
     /// Spectator mode: milliseconds each new round is held (spectator.h)
     sint32 m_spectatorDelay;
+    /// Play the intro movie at startup (the nointromovie command line
+    /// option skips it too)
+    sint32 m_playIntroMovie;
 
     PointerList<ProfileVar> *m_vars;
     BOOL m_loadedFromTutorial;
@@ -642,6 +645,7 @@ public:
     void SetUIScale(sint32 val)                         { m_uiScale = val; }
     void SetCursorScale(sint32 val)                     { m_cursorScale = val; }
     void SetSpectatorDelay(sint32 val)                  { m_spectatorDelay = val; }
+    void SetPlayIntroMovie(BOOL val)                    { m_playIntroMovie = val; }
 
     sint32      GetNPlayers() const             { return m_nPlayers; }
 
@@ -909,6 +913,7 @@ public:
     sint32  GetUIScale() const                  { return m_uiScale; }
     sint32  GetCursorScale() const              { return m_cursorScale; }
     sint32  GetSpectatorDelay() const           { return m_spectatorDelay; }
+    BOOL    IsPlayIntroMovie() const            { return m_playIntroMovie; }
 };
 
 extern ProfileDB *g_theProfileDB;
