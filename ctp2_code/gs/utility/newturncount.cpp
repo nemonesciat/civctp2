@@ -39,6 +39,7 @@
 
 #include "newturncount.h"
 #include "aibench.h"
+#include "spectator.h"
 #include "GameEventManager.h"
 
 #include "c3errors.h"
@@ -266,6 +267,7 @@ void NewTurnCount::ChooseNextActivePlayer()
 void NewTurnCount::StartNewYear()
 {
 	aibench_NewYear();
+	spectator_NewYear();
 
 	Barbarians::BeginYear();
 

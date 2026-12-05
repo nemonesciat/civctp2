@@ -96,6 +96,7 @@
 #include "c3window.h"
 #include "c3windows.h"
 #include "aibench.h"
+#include "spectator.h"
 #include "civapp.h"
 #include "CivPaths.h"                   // g_civPaths
 #include "civscenarios.h"               // g_civScenarios
@@ -1276,6 +1277,13 @@ void ParseCommandLine(PSTR szCmdLine)
 
 	// AI benchmark mode (see aibench.h)
 	aibench_ParseCommandLine(szCmdLine);
+	spectator_ParseCommandLine(szCmdLine);
+	if (spectator_IsTesting())
+	{
+		g_runInBackground = TRUE;
+		g_noAssertDialogs = TRUE;
+		g_useIntroMovie   = FALSE;
+	}
 	if (aibench_IsEnabled())
 	{
 		g_runInBackground = TRUE;
@@ -2064,6 +2072,7 @@ int WINAPI CivMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLine,
 		uint32 frameStartTick = GetTickCount();
 		g_civApp->Process();
 		aibench_Frame();
+		spectator_Frame();
 		if (g_c3ui && g_c3ui->TheMouse())
 		{
 			g_c3ui->TheMouse()->ProcessAnimation();
@@ -2172,7 +2181,7 @@ int WINAPI CivMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLine,
 
 #if defined(__AUI_USE_SDL__)
 	// 0 unless a scenario test failed (see aibench.h)
-	return aibench_ExitCode();
+	return spectator_IsTesting() ? spectator_ExitCode() : aibench_ExitCode();
 #else
 	return msg.wParam;
 #endif

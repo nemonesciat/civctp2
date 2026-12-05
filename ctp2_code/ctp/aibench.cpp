@@ -688,7 +688,8 @@ void aibench_ParseCommandLine(const char * cmdLine)
 	// meant to be watched (aibenchwatch) or "showwindow" stays visible.
 	bool const automated = s_enabled || g_mapShots || g_uiShots
 	                    || g_cursorDumpFolder[0] || g_frameDumpPrefix[0]
-	                    || strstr(cmdLine, "shots") != NULL;
+	                    || strstr(cmdLine, "shots") != NULL
+	                    || strstr(cmdLine, "spectatortest:") != NULL;
 	g_hiddenWindow = automated && !s_watch && strstr(cmdLine, "showwindow") == NULL;
 }
 

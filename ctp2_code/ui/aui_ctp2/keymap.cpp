@@ -159,7 +159,9 @@ static FUNC_TABLE func2key[] = {
 	{ 0, KEY_FUNCTION_OPEN_CITY_VIEW, "OPEN_CITY_VIEW"},
 	{ 0, KEY_FUNCTION_CONTROL_BUILD, "CONTROL_BUILD"},
 	{ 0, KEY_FUNCTION_CONTROL_NEXT, "CONTROL_NEXT"},
-	{ 0, KEY_FUNCTION_CONTROL_PREV, "CONTROL_PREV"}
+	{ 0, KEY_FUNCTION_CONTROL_PREV, "CONTROL_PREV"},
+	{ 0, KEY_FUNCTION_SPECTATOR, "SPECTATOR"},
+	{ 0, KEY_FUNCTION_SPECTATOR_SPEED, "SPECTATOR_SPEED"}
 };
 
 KEYMAP::KEYMAP(BOOL useDefault)
@@ -180,6 +182,7 @@ KEYMAP::KEYMAP(BOOL useDefault)
 	FILE *fin = NULL;
 	if(!useDefault)
 		fin = c3files_fopen(C3DIR_APPBASE, "userkeymap.txt", "r");
+	bool const user = (fin != NULL);
 	if(!fin)
 		fin = c3files_fopen(C3DIR_UIDATA, "keymap.txt", "r");
 
@@ -188,6 +191,27 @@ KEYMAP::KEYMAP(BOOL useDefault)
 		c3errors_FatalDialog ("keymap.txt", "Could not open keymap.txt or userkeymap.txt");
 	}
 
+	Load(fin, false);
+	fclose(fin);
+
+	// A userkeymap.txt saved by an older version lacks the functions added
+	// since: they get their default key, if that key is still free.
+	if (user)
+	{
+		fin = c3files_fopen(C3DIR_UIDATA, "keymap.txt", "r");
+		if (fin)
+		{
+			Load(fin, true);
+			fclose(fin);
+		}
+	}
+}
+
+// Reads key assignments ("<key> <FUNCTION>" lines). onlyMissing: only for
+// functions without a key, and only keys without a function.
+void KEYMAP::Load(FILE * fin, bool onlyMissing)
+{
+	sint32 i;
 	sint32 k, old;
 	char funcstr[80];
 	char keystr[80];
@@ -198,7 +222,6 @@ KEYMAP::KEYMAP(BOOL useDefault)
 	{
 		if(!fgets(line, 1023, fin))
 		{
-			fclose(fin);
 			return;
 		}
 
@@ -277,6 +300,12 @@ KEYMAP::KEYMAP(BOOL useDefault)
 		{
 			if (strcmp(funcstr, func2key[i].str) == 0)
 			{
+				if (onlyMissing && (func2key[i].keycode != 0 || get_function(val) != KEY_FUNCTION_NOOP))
+				{
+					searching = FALSE;
+					break;
+				}
+
 				do
 				{
 					if (key2func[k].function == KEY_FUNCTION_NOOP)
@@ -300,7 +329,6 @@ KEYMAP::KEYMAP(BOOL useDefault)
 		Assert (!searching);
 	}
 	while (!feof(fin));
-	fclose(fin);
 }
 
 uint32 KEYMAP::hash_32to16(unsigned long val)

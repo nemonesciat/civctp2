@@ -205,6 +205,7 @@ extern DebugWindow		*g_debugWindow;
 extern BattleViewWindow *g_battleViewWindow;
 
 #include "spriteeditor.h"  // g_spriteEditWindow
+#include "spectator.h"      // spectator_Toggle
 extern SpriteEditWindow     *g_spriteEditWindow;
 
 PointerList<KeyboardHandler> g_keyboardHandlers;
@@ -1102,6 +1103,16 @@ sint32 ui_HandleKeypress(WPARAM wParam, LPARAM lParam)
 
 	case KEY_FUNCTION_TOGGLE_TRADE_ROUTES:
 		g_theProfileDB->SetShowTradeRoutes(!g_theProfileDB->GetShowTradeRoutes());
+		break;
+
+	case KEY_FUNCTION_SPECTATOR:
+		// The AI plays the player's civilisation, or the player takes it
+		// back at the next round (spectator.h)
+		spectator_Toggle();
+		break;
+
+	case KEY_FUNCTION_SPECTATOR_SPEED:
+		spectator_CycleSpeed();
 		break;
 //#if 0
 //	case KEY_FUNCTION_TOGGLE_ARMY_NAMES: //emod

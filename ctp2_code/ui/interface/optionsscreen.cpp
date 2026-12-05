@@ -75,6 +75,7 @@
 #include "MessageBoxDialog.h"
 #include "StrDB.h"
 #include "profileDB.h"
+#include "spectator.h"
 
 extern C3UI					*g_c3ui;
 extern c3_PopupWindow		*g_scorewarn;
@@ -140,6 +141,16 @@ sint32	optionsscreen_displayMyWindow( sint32 from )
 	g_optionsWindow->NewGameButton()->Enable(
 		from
 		);
+
+	// Spectator mode: the AI plays the player's civilisation (spectator.h)
+	if (g_optionsWindow->SpectatorButton())
+	{
+		g_optionsWindow->SpectatorButton()->Enable(from && spectator_IsAvailable());
+		char const * text = !spectator_IsActive()    ? "str_ldl_SPECTATE"
+		                  : spectator_StopRequested() ? "str_ldl_SPECTATE_RESUME"
+		                  :                             "str_ldl_SPECTATE_STOP";
+		g_optionsWindow->SpectatorButton()->SetText(g_theStringDB->GetNameStr(text));
+	}
 
 	if ( !from )
 		g_optionsWindow->RemoveQuitToWindowsButton();
@@ -366,4 +377,13 @@ void optionsscreen_languagePress(aui_Control *control, uint32 action, uint32 dat
 	if ( action != (uint32)AUI_BUTTON_ACTION_EXECUTE ) return;
 
 	open_LanguageScreen();
+}
+
+// Hands the civilisation to the AI, or takes it back at the next round
+void optionsscreen_spectatorPress(aui_Control *control, uint32 action, uint32 data, Cookie cookie )
+{
+	if ( action != (uint32)AUI_BUTTON_ACTION_EXECUTE ) return;
+
+	optionsscreen_removeMyWindow(action);
+	spectator_Toggle();
 }

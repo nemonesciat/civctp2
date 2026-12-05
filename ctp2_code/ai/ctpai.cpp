@@ -88,6 +88,7 @@
 
 #include "ctpai.h"
 #include "aibench.h"              // g_aiBenchAutoplay
+#include "spectator.h"            // spectator_IsActive
 
 #include "profileai.h"
 #include "gfx_options.h"
@@ -718,8 +719,9 @@ STDEHANDLER(CtpAi_ProcessMatchesEvent)
 			}
 		}
 
-		// In the AI benchmark the stop player is an AI too and ends its turn.
-		if (playerId != NewTurnCount::GetStopPlayer() || g_aiBenchAutoplay)
+		// In the AI benchmark and in spectator mode the stop player is an AI
+		// too and ends its turn.
+		if (playerId != NewTurnCount::GetStopPlayer() || g_aiBenchAutoplay || spectator_IsActive())
 		{
 			Assert(playerId == g_selected_item->GetCurPlayer());
 			if (playerId == g_selected_item->GetCurPlayer())

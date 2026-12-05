@@ -29,6 +29,7 @@ void optionsscreen_gameplayPress(aui_Control *control, uint32 action, uint32 dat
 void optionsscreen_mapeditorPress(aui_Control *control, uint32 action, uint32 data, Cookie cookie );
 void optionsscreen_keyboardPress(aui_Control *control, uint32 action, uint32 data, Cookie cookie );
 void optionsscreen_languagePress(aui_Control *control, uint32 action, uint32 data, Cookie cookie );
+void optionsscreen_spectatorPress(aui_Control *control, uint32 action, uint32 data, Cookie cookie );
 void optionsscreen_quitToShellPress(aui_Control *control, uint32 action, uint32 data, Cookie cookie );
 
 class OptionsWindow : public c3_PopupWindow
@@ -62,6 +63,7 @@ public:
 	ctp2_Button *MapEditorButton() const { return m_mapeditor; }
 	ctp2_Button *KeyboardButton() const { return m_keyboard; }
 	ctp2_Button *LanguageButton() const { return m_language; }
+	ctp2_Button *SpectatorButton() const { return m_spectator; }
 
 private:
 
@@ -76,6 +78,7 @@ private:
 					*m_mapeditor,
 					*m_keyboard,
 					*m_language,
+					*m_spectator,
 					*m_quittoshell;
 
 	c3_Static		*m_configHeader;

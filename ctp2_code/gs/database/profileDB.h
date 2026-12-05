@@ -431,6 +431,8 @@ private:
     /// Size of the mouse cursor in percent of its art: 75 smaller, 100 normal
     /// (the default), 150 larger; any other value is normal
     sint32 m_cursorScale;
+    /// Spectator mode: milliseconds each new round is held (spectator.h)
+    sint32 m_spectatorDelay;
 
     PointerList<ProfileVar> *m_vars;
     BOOL m_loadedFromTutorial;
@@ -639,6 +641,7 @@ public:
     void SetIntegerScaling(BOOL val)                    { m_integerScaling = val; }
     void SetUIScale(sint32 val)                         { m_uiScale = val; }
     void SetCursorScale(sint32 val)                     { m_cursorScale = val; }
+    void SetSpectatorDelay(sint32 val)                  { m_spectatorDelay = val; }
 
     sint32      GetNPlayers() const             { return m_nPlayers; }
 
@@ -905,6 +908,7 @@ public:
     BOOL    IsIntegerScaling() const            { return m_integerScaling; }
     sint32  GetUIScale() const                  { return m_uiScale; }
     sint32  GetCursorScale() const              { return m_cursorScale; }
+    sint32  GetSpectatorDelay() const           { return m_spectatorDelay; }
 };
 
 extern ProfileDB *g_theProfileDB;
