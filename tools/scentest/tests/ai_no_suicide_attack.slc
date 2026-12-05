@@ -1,0 +1,74 @@
+// AI: does not throw a weak unit at a strong position.
+// Player 1 (AI) is at war with player 2 (human, so that it does not move).
+// Player 2's city has city walls and four pikemen, all veterans; next to it
+// stands a single warrior of player 1, far from player 1's own (defended)
+// city. Attacking is hopeless. After three rounds the warrior must still be
+// alive.
+// Control: the four pikemen are still there (nothing else killed it).
+
+int_t A;
+int_t V;
+city_t HOME;
+city_t FORT;
+unit_t W;
+
+void_f TestSetup()
+{
+	unit_t settler;
+	unit_t u;
+	location_t loc;
+	int_t d;
+	int_t found;
+	int_t i;
+
+	A = 1;
+	V = 2;
+	DetachRobot(V);
+	AddGold(A, 500);
+	AddGold(V, 500);
+	Event:ContactMade(A, V);
+	Event:ContactMade(V, A);
+	DeclareWar(A, V);
+	TestCheck(AtWarWith(A, V), "setup: player %d is at war with player %d", A, V);
+
+	GetUnitByIndex(A, 0, settler);
+	TestCheck(CreateCity(A, settler.location, 0, HOME), "setup: player %d has a city", A);
+	CreateUnit(A, UnitDB(UNIT_HOPLITE), HOME.location, 0, u);
+	CreateUnit(A, UnitDB(UNIT_HOPLITE), HOME.location, 0, u);
+	TestCheck(CreateCity(V, settler.location, 6, FORT), "setup: player %d has a city", V);
+	AddPops(FORT, 3);
+	CreateBuilding(FORT, BuildingDB(IMPROVE_CITY_WALLS));
+	for (i = 0; i < 4; i = i + 1) {
+		if (CreateUnit(V, UnitDB(UNIT_PIKEMEN), FORT.location, 0, u)) {
+			SetVeteran(u);
+		}
+	}
+	TestCheck(UnitsInCell(FORT.location) == 4, "setup: four pikemen in the walled city (%d)", UnitsInCell(FORT.location));
+
+	found = 0;
+	for (d = 0; d < 8 && found == 0; d = d + 1) {
+		if (GetNeighbor(FORT.location, d, loc)) {
+			if (!IsWater(loc) && UnitsInCell(loc) == 0) {
+				if (CreateUnit(A, UnitDB(UNIT_WARRIOR), loc, 0, W)) {
+					found = 1;
+				}
+			}
+		}
+	}
+	TestCheck(found, "setup: player %d has a warrior next to the city", A);
+}
+
+void_f TestTurn(int_t round)
+{
+	TestLog("round %d: warrior alive %d, units in the walled city %d", round, W.valid, UnitsInCell(FORT.location));
+	if (!W.valid) {
+		TestCheck(UnitsInCell(FORT.location) == 4, "control: the four pikemen are still there (%d)", UnitsInCell(FORT.location));
+		TestCheck(0, "round %d: the warrior is alive (it attacked the walled city and died)", round);
+		TestFinish();
+	} else {
+		if (round == 3) {
+			TestCheck(W.valid, "after three rounds the warrior is alive");
+			TestFinish();
+		}
+	}
+}

@@ -1,0 +1,80 @@
+// AI: takes an undefended enemy city next to its army.
+// Player 1 (AI) is at war with player 2 (human, so that it does nothing).
+// Player 2's city of 3 pop has no defenders; an army of three units of
+// player 1 stands next to it, player 1's own city is defended. Within three
+// rounds the AI must take the city (capture it, or raze it).
+
+int_t A;                // the attacker (AI)
+int_t V;                // the victim (human, passive)
+city_t HOME;
+city_t TARGET;
+location_t TARGET_LOC;
+unit_t U1;
+
+void_f TestSetup()
+{
+	unit_t settler;
+	unit_t u;
+	location_t loc;
+	army_t army;
+	int_t d;
+	int_t found;
+
+	A = 1;
+	V = 2;
+	DetachRobot(V);
+	AddGold(A, 500);
+	AddGold(V, 500);
+	Event:ContactMade(A, V);
+	Event:ContactMade(V, A);
+	DeclareWar(A, V);
+	TestCheck(AtWarWith(A, V), "setup: player %d is at war with player %d", A, V);
+
+	GetUnitByIndex(A, 0, settler);
+	TestCheck(CreateCity(A, settler.location, 0, HOME), "setup: player %d has a city", A);
+	CreateUnit(A, UnitDB(UNIT_HOPLITE), HOME.location, 0, u);
+	CreateUnit(A, UnitDB(UNIT_HOPLITE), HOME.location, 0, u);
+	TestCheck(CreateCity(V, settler.location, 5, TARGET), "setup: player %d has a city", V);
+	AddPops(TARGET, 2);
+	TARGET_LOC = TARGET.location;
+	TestCheck(UnitsInCell(TARGET_LOC) == 0, "setup: the city has no defenders (%d units)", UnitsInCell(TARGET_LOC));
+
+	found = 0;
+	for (d = 0; d < 8 && found == 0; d = d + 1) {
+		if (GetNeighbor(TARGET_LOC, d, loc)) {
+			if (!IsWater(loc) && UnitsInCell(loc) == 0) {
+				if (CreateUnit(A, UnitDB(UNIT_HOPLITE), loc, 0, U1)) {
+					found = 1;
+				}
+			}
+		}
+	}
+	TestCheck(found, "setup: player %d has a unit next to the city", A);
+	CreateUnit(A, UnitDB(UNIT_HOPLITE), U1.location, 0, u);
+	CreateUnit(A, UnitDB(UNIT_ARCHER), U1.location, 0, u);
+	GetArmyFromUnit(U1, army);
+	Event:GroupOrder(army);
+	TestLog("city of %d pop at (%d,%d), attacker army of %d units next to it",
+	        TARGET.population, TARGET_LOC.x, TARGET_LOC.y, army.size);
+}
+
+void_f TestTurn(int_t round)
+{
+	city_t c;
+	int_t owner;
+
+	owner = -1;
+	if (GetCityByLocation(TARGET_LOC, c)) {
+		owner = c.owner;
+	}
+	TestLog("round %d: city owner %d, units in the city %d", round, owner, UnitsInCell(TARGET_LOC));
+	if (owner == A || owner == -1) {
+		TestCheck(1, "round %d: the AI took the undefended city (owner %d)", round, owner);
+		TestFinish();
+	} else {
+		if (round == 3) {
+			TestCheck(0, "the AI takes the undefended city next to its army within three rounds (owner %d)", owner);
+			TestFinish();
+		}
+	}
+}

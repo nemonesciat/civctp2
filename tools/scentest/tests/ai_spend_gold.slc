@@ -1,0 +1,42 @@
+// AI: puts a large treasury to use.
+// Player 1 (AI) has two cities of 4 pop and 5000 gold early in the game,
+// with nothing to save for. Within three rounds it should spend a good part
+// of it (rush buying, CtpAi::SpendGoldToRushBuy) instead of sitting on it:
+// at least 500 gold less than at the start (its income in three rounds is
+// far less than that).
+
+int_t P;
+city_t CITY_A;
+city_t CITY_B;
+int_t GOLD0;
+int_t GOLD1;
+
+void_f TestSetup()
+{
+	unit_t settler;
+
+	P = 1;
+	GetUnitByIndex(P, 0, settler);
+	TestCheck(CreateCity(P, settler.location, 0, CITY_A), "setup: city A");
+	TestCheck(CreateCity(P, settler.location, 4, CITY_B), "setup: city B");
+	AddPops(CITY_A, 3);
+	AddPops(CITY_B, 3);
+	AddGold(P, 5000 - PlayerGold(P));
+	GOLD0 = PlayerGold(P);
+	TestLog("player %d has %d gold", P, GOLD0);
+}
+
+void_f TestTurn(int_t round)
+{
+	TestLog("round %d: gold %d, city A builds %d (queue %d), city B builds %d (queue %d)", round, PlayerGold(P),
+	        CITY_A.buildingtime, CITY_A.buildqueuelength, CITY_B.buildingtime, CITY_B.buildqueuelength);
+	if (round == 1) {
+		GOLD1 = PlayerGold(P);
+	}
+	if (round == 4) {
+		TestCheck(PlayerGold(P) <= GOLD0 - 500,
+		          "the AI spends at least 500 of its 5000 gold within three rounds (%d left, %d after round 1)",
+		          PlayerGold(P), GOLD1);
+		TestFinish();
+	}
+}

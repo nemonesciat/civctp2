@@ -1,0 +1,47 @@
+// Probe (not a test): logs what the AI civilisations do, every few rounds:
+// cities, their size, production, food, gold, science and build queue head,
+// settlers, research, science tax, public works.
+// Run on a benchmark start save, e.g.
+//   run.py probes/probe_early_game.slc --save start1_medium8 --turns 62
+
+int_t NEXT_LOG;
+
+void_f TestSetup()
+{
+	NEXT_LOG = 1;
+	TestLog("probe start");
+}
+
+void_f TestTurn(int_t round)
+{
+	int_t p;
+	int_t i;
+	int_t n;
+	city_t c;
+
+	if (round >= NEXT_LOG) {
+		if (round < 10) {
+			NEXT_LOG = round + 3;
+		} else {
+			NEXT_LOG = round + 10;
+		}
+		for (p = 1; p < 8; p = p + 1) {
+			if (IsPlayerAlive(p)) {
+				n = TestPlayerInfo(p, 8);
+				TestLog("round %d player %d: %d cities, %d units, %d settlers, gold %d (income %d), researching %d, science %d%%, PW %d, readiness %d, routes %d",
+				        round, p, n, TestPlayerInfo(p, 2), TestPlayerInfo(p, 5), PlayerGold(p), TestPlayerInfo(p, 7),
+				        TestPlayerInfo(p, 0), TestPlayerInfo(p, 1), TestPlayerInfo(p, 4), TestPlayerInfo(p, 3), TestPlayerInfo(p, 6));
+				for (i = 0; i < n; i = i + 1) {
+					GetCityByIndex(p, i, c);
+					TestLog("    city %d: pop %d, prod %d, food %d, gold %d, sci %d, head %d:%d (%d turns)",
+					        i, TestCityInfo(c, 6), TestCityInfo(c, 2), TestCityInfo(c, 3), TestCityInfo(c, 4),
+					        TestCityInfo(c, 5), TestCityInfo(c, 0), TestCityInfo(c, 1), c.buildingtime);
+				}
+			}
+		}
+	}
+	if (round >= 100) {
+		TestCheck(1, "probe done");
+		TestFinish();
+	}
+}

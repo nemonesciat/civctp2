@@ -130,6 +130,8 @@ Test functions:
 | `TestTradeRoute(city, index, what)` | the index-th trade route from the city: what 0 its cost, 1 the player pirating it (-1: none), 2 the tiles of its path; -1 if there is no such route |
 | `TestTradeRouteTile(city, index, n, location)` | sets location to the n-th tile of the route's path (0: the source city); 1 on success |
 | `TestTradeRouteCancel(city, index)` | the owner cancels the route, as in the trade manager; 1 on success |
+| `TestPlayerInfo(player, what)` | a value of the player, for AI tests: 0 the advance researched, 1 science tax in percent, 2 units, 3 military readiness, 4 stored public works, 5 settler units, 6 trade routes, 7 gold income of the last turn, 8 cities (`player[0].researching` has no number) |
+| `TestCityInfo(city, what)` | a value of the city: 0 category of the build queue head (-1 empty, 1 unit, 3 building, 9 wonder), 1 its type, 2 net production, 3 food surplus, 4 net gold, 5 science, 6 citizens |
 
 The result file has one line per log, check and error, with the round:
 
@@ -160,5 +162,22 @@ item does). Things to keep in mind:
 - `player[0] = <index>;` selects a player for the `player[0].cities`,
   `player[0].units`, `player[0].govttype` builtins. Database values are
   available as `GovernmentDB(gov).WarDiscontentPerUnit` (decimals times 100).
+- SLIC has no `else if`: write `} else { if (...) { ... } }`.
 - A test should prove itself: check the setup (`setup: ...` checks) and, where
   possible, a control case that works, so that a failure points at the bug.
+
+## AI tests
+
+The `ai_*` tests check AI decisions with a clear right answer, set up so that
+the map does not matter: the AI trades with few goods, takes an undefended
+city next to its army, defends a threatened city, settles its settlers, puts
+a big treasury and public works to use, does not attack a fortress with a
+warrior, puts a full treasury into research, and ends piracy on its routes.
+A FAIL is a gap of the AI, not of the harness: on the overhaul of December
+2026, `ai_trade_route_few_goods`, `ai_science_rich` and
+`ai_settle_second_city` fail (the first two have fixes on their own
+branches). `probes/probe_early_game.slc`
+is not a test: run on a benchmark start save, it logs every few rounds what
+each AI civilisation builds, produces and researches:
+
+    py -3.13 -I tools/scentest/run.py tools/scentest/probes/probe_early_game.slc --save start1_medium8 --turns 102

@@ -1,0 +1,47 @@
+// AI: uses its public works on tile improvements.
+// Player 1 (AI) has two cities of 3 pop and 2000 public works (materials),
+// enough for several improvements. Within three rounds it should spend some
+// of them on tile improvements around its cities (CtpAi::BeginTurn,
+// terrain improvement goals): its stored public works drop.
+
+int_t P;
+city_t CITY_A;
+city_t CITY_B;
+int_t PW0;
+
+int_f StoredPW()
+{
+	player[0] = P;
+	return player[0].publicworkslevel;
+}
+
+void_f TestSetup()
+{
+	unit_t settler;
+
+	P = 1;
+	AddGold(P, 500);
+	GetUnitByIndex(P, 0, settler);
+	TestCheck(CreateCity(P, settler.location, 0, CITY_A), "setup: city A");
+	TestCheck(CreateCity(P, settler.location, 4, CITY_B), "setup: city B");
+	AddPops(CITY_A, 2);
+	AddPops(CITY_B, 2);
+	AddPW(P, 2000);
+	PW0 = StoredPW();
+	TestLog("player %d has %d public works", P, PW0);
+	TestCheck(PW0 >= 2000, "setup: player %d has 2000 public works (%d)", P, PW0);
+}
+
+void_f TestTurn(int_t round)
+{
+	TestLog("round %d: public works %d", round, StoredPW());
+	if (StoredPW() < PW0 - 50) {
+		TestCheck(1, "round %d: the AI spent public works on tile improvements (%d of %d left)", round, StoredPW(), PW0);
+		TestFinish();
+	} else {
+		if (round == 3) {
+			TestCheck(0, "the AI spends public works on tile improvements within three rounds (%d of %d left)", StoredPW(), PW0);
+			TestFinish();
+		}
+	}
+}
