@@ -22,7 +22,8 @@ turn, and compares two sets of games, so that AI changes can be measured.
   | `windowsize:<w>x<h>` | window size, the frame scaled into it (e.g. a 4K game on a smaller display) |
   | `framedump:<prefix>` | the Pause key saves the frame at its real resolution as `<prefix>NNN.bmp` |
   | `mapshots` | with `framedump`: a scripted tour of the map (every zoom level dumped, a tile picking check, a pan timing), then quit; log in `<prefix>log.txt` (see doc/HIGHRES.md, HD terrain) |
-  | `uishots` | with `framedump`: frame dumps of the control panel with a unit selected and of Great Library pages (the unit, a building, a wonder, an advance), then quit; log in `<prefix>log.txt` (see doc/HIGHRES.md, HD map icons) |
+  | `uishots` | with `framedump`: frame dumps of the control panel with a unit selected and of Great Library pages (the unit, a building, a wonder, an advance), the city window and a message box, then quit; log in `<prefix>log.txt` (see doc/HIGHRES.md, HD map icons) |
+  | `menushots` | with `framedump`: frame dumps of the main menu and of a message box over it, then quit (no save needed; add `nointromovie`); see doc/HIGHRES.md, Text |
   | `cursordump:<folder>` | save every mouse cursor at every size (`CursorScale` 75, 100, 150) as a BMP to `<folder>` (works without the benchmark too; see `doc/HIGHRES.md`) |
 
   The game finds `-l` and `-s` anywhere in its command line, so no other argument may

@@ -45,7 +45,7 @@
 // Library dependencies
 //----------------------------------------------------------------------------
 
-// #include <>
+#include <vector>
 
 //----------------------------------------------------------------------------
 // Export overview
@@ -214,22 +214,9 @@ public:
 	// UI scale (see aui_Surface::Scale); created on first use.
 	aui_BitmapFont *ScaledFont( sint32 scale );
 
-	AUI_ERRCODE RenderScaledGlyph(
-		aui_Surface *destSurf,
-		RECT *clipRect,
-		POINT *penPos,
-		GlyphInfo *gi,
-		COLORREF color,
-		sint32 underline,
-		sint32 scale );
-
-	AUI_ERRCODE RenderGlyph(
-		aui_Surface *destSurf,
-		RECT *clipRect,
-		POINT *penPos,
-		GlyphInfo *gi,
-		COLORREF color = RGB(255,255,255),
-		sint32 underline = 0);
+	// Kerning between two characters at this font's size, in pixels (0 if
+	// the font has no kerning for the pair).
+	sint32 Kerning( MBCHAR left, MBCHAR right ) const;
 
 	bool TruncateString( MBCHAR *name, sint32 width );
 
@@ -248,6 +235,36 @@ public:
 		COLORREF color = RGB(255,255,255) );
 
 protected:
+
+	// The font text is laid out with, and its scale: at UIScale S > 1 the
+	// font at S x the point size, so that lines are laid out in real pixels
+	// with the advances and kerning of the glyphs actually drawn; otherwise
+	// this font. Measuring and drawing both use it, so they agree.
+	aui_BitmapFont *LayoutFont( sint32 *scale );
+
+	// Draws glyph c with its pen at layoutX (layout pixels, scale layoutScale)
+	// and the baseline at penY (logical pixels), from the font matching the
+	// surface's scale. gi and lgi: c's glyph in this font and in the layout
+	// font. advance: layout pixels the glyph takes (underline, selection).
+	AUI_ERRCODE DrawGlyph(
+		aui_Surface *destSurf,
+		RECT *clipRect,
+		sint32 layoutX,
+		sint32 layoutScale,
+		sint32 penY,
+		MBCHAR c,
+		GlyphInfo *gi,
+		GlyphInfo *lgi,
+		aui_BitmapFont *layoutFont,
+		sint32 advance,
+		COLORREF color,
+		sint32 underline );
+
+	// Renders the loaded glyph into gi's place in the glyph cache,
+	// anti-aliased from an oversampled rendering of its hinted outline.
+	bool RasterizeGlyph( TT_Glyph ttGlyph, GlyphInfo *gi );
+
+	void LoadKerning( void );
 
 #if !defined(_JAPANESE)
 	bool IsCached( MBCHAR c ) const
@@ -276,6 +293,8 @@ protected:
 #endif
 
 	sint32 m_curOffset;
+	sint32 m_cellPad;   // rows of the glyph cache above and below the line
+	sint32 m_ppem;      // pixels per em if set (scaled fonts), else from the point size
 	sint32 m_maxHeight;
 	sint32 m_baseLine;
 	sint32 m_lineSkip;
@@ -292,6 +311,17 @@ protected:
 
 	enum { k_MAX_SCALED_FONTS = 5 };
 	aui_BitmapFont *	m_scaledFonts[ k_MAX_SCALED_FONTS ];
+
+	// Kerning pairs: (left << 8 | right) character codes and pixels at this
+	// size, sorted by pair; only pairs that move by at least one pixel.
+	struct KernPair
+	{
+		uint16	pair;
+		sint16	pixels;
+		bool operator<( const KernPair &other ) const { return pair < other.pair; }
+	};
+	std::vector<KernPair>	m_kerning;
+	uint8					m_kernLeft[ 32 ];   // bit set: a pair starts with the character
 };
 
 #endif

@@ -184,9 +184,9 @@ InitPlayWindow {
 		int fontcolorblue 0
 
 		string text "str_ldl_Disclaimer1"
-		int xpix 269 
+		int xpix 150
 		int ypix 498
-		int widthpix 260
+		int widthpix 500
 		int heightpix 24
 	}
 	Disclaimer2:CTP2_STATIC_BASE {
@@ -195,9 +195,13 @@ InitPlayWindow {
 		int fontcolorblue 0
 
 		string text "str_ldl_Disclaimer2"
-		int xpix 125 
+		# Lines 2 and 3 meet at x 450 with a gap, whatever the text's width
+		# (it differs between UIScale 1 and 2 and between languages).
+		string just "right"
+		bool vertcenter true
+		int xpix 40
 		int ypix 515
-		int widthpix 260
+		int widthpix 400
 		int heightpix 24
 	}
 	Disclaimer3:CTP2_STATIC_BASE {
@@ -206,9 +210,11 @@ InitPlayWindow {
 		int fontcolorblue 0
 
 		string text "str_ldl_Disclaimer3"
-		int xpix 461 
+		string just "left"
+		bool vertcenter true
+		int xpix 460
 		int ypix 515
-		int widthpix 260
+		int widthpix 320
 		int heightpix 24
 	}
 	Background {
