@@ -335,17 +335,19 @@ On the HD terrain levels the map draws sprites at a sprite scale of 1.17 to 2. W
 enlarging the original art.
 
 **The HD sprite files** (`ctp2_data/hd2x/sprites/G*.SPR`, git-ignored) are the game's
-sprite files (`graphics/sprites/`: `GC` cities so far) at 2x, made on the player's
+sprite files (`graphics/sprites/`: `GU` units, `GC` cities, `GG` goods, `GX` effects) at 2x, made on the player's
 machine by `tools/hdui/sprites.py` from their own game files, in the original format
 (`spritefile.cpp`): frames twice the size, hot points, shield points and animation
 move deltas doubled. The mini frames (half size, for the smallest zoom) of an HD file
 are the original full size frames.
 
-- **Colours**: every animation (all frames of one action and facing) is put on one
-  sheet, each frame filled outward from its visible pixels and padded, and the sheet
+- **Colours**: every frame is filled outward from its visible pixels, padded and
   upscaled with Real-ESRGAN (`realesrgan-x4plus` at 4x, then Lanczos to 2x; without
-  `--esrgan`, Lanczos with light sharpening), so that the frames of an animation are
-  upscaled alike.
+  `--esrgan`, Lanczos with light sharpening). Animations stay steady: on six pilot
+  units (GU005, 008, 014, 017, 028, 041) the HD colours change by 0 to 3.2 (of 255)
+  from frame to frame where the original does not change at all, less than one step
+  of a 5-bit colour (8). `--sheets` upscales all frames of an animation on one sheet
+  instead, which measured slightly less steady (0 to 4.0).
 - **Outline**: the alpha is enlarged bilinearly. Above 235 a pixel is opaque, from 20
   to 235 feathered (the engine blends it with that alpha), below transparent; where
   the art meets its own shadow, art or shadow, whichever covers more. Shadows: the
@@ -356,6 +358,9 @@ are the original full size frames.
   identical (the original tool left a few words of its buffer after most frames;
   these are kept as they are). HD files of version 2.1 store frames uncompressed
   (LZW1 flag 1), which the engine reads as they are.
+- A frame whose rows start beyond word 65534 cannot be written (the row table has
+  16-bit offsets); that file gets no HD version (`<name>.skip` in the work folder).
+  In the game this is `GX05` (a large explosion), which stays original art.
 
 ```powershell
 py -3.13 -I tools/hdui/sprites.py build ctp2_data local/hd-sprites --kinds GC --esrgan <path>\realesrgan-ncnn-vulkan.exe
@@ -363,15 +368,19 @@ py -3.13 -I tools/hdui/sprites.py install local/hd-sprites ctp2_data
 py -3.13 -I tools/hdui/sprites.py roundtrip ctp2_data/default/graphics/sprites
 ```
 
-The 213 city files take 25 seconds with Real-ESRGAN (0.1 megapixels a second
-including the model start, files done are skipped, so a build can be stopped and
-started again); they take 7 MB (the originals 1.8 MB).
+A full build (466 files) takes about 17 minutes with Real-ESRGAN on a recent GPU: the
+158 unit files 15 minutes (about 150 megapixels at 0.16 a second), cities 25 seconds,
+goods and effects 2 minutes. Files done are skipped, so a build can be stopped and
+started again (`--kinds`, `--only` choose files). The HD files take 276 MB (units
+242, effects 15, goods 12, cities 7; the originals 82 MB).
 
 **In the engine** a sprite group (`SpriteGroup::GetHD`) loads its HD version on first
 use at a sprite scale above 1: the file of the same name in `hd2x/sprites/`, with the
 same load type (basic, full, indexed), dropped whenever the group is loaded again.
-`UnitSpriteGroup::Draw`, `HitTest` and `DrawDirect` (units and cities) then draw and
-hit test the HD group at half the scale: 1 at the 192 levels (the HD art pixel for
+`UnitSpriteGroup::Draw`, `HitTest` and `DrawDirect` (units and cities),
+`GoodSpriteGroup::Draw` and `DrawDirect` (goods on the map and on trade routes) and
+`EffectSpriteGroup::Draw` and `DrawDirect` then draw and hit test the HD group at half
+the scale: 1 at the 192 levels (the HD art pixel for
 pixel), 0.58 to 0.92 between (HD art reduced, nearest neighbour, clipped; HD sprites
 are marked `Sprite::IsHDArt`, so `DrawScaledLowAny` sends them to the clipped
 resampler, not to the 565/555 shrinking code). Positions, shield points and the
@@ -384,9 +393,14 @@ without HD terrain) nothing changes.
 
 Checked 2026-12-04 with the `mapshots` tour on a 120-turn game: without HD sprite
 files the frames of the new build are identical to those of origin/overhaul (only the
-blinking End Turn button differs, from run to run); with them, the cities are drawn
-from the HD art at every HD level, at the same places, all tile picks right; the
-96-pixel level (original art) is unchanged.
+blinking End Turn button differs, from run to run); with them, units, cities and goods
+are drawn from the HD art at every HD level, at the same places, all tile picks right;
+the 96-pixel level (original art) is unchanged. The tour's sprite pick test (units'
+sprite hit tests, every 2 map pixels around each unit in view, HD against original):
+the HD sprites are hit at 99.8% of the points where the original art is, plus a thin
+outer edge (smoothed outlines; 8.6% more points in all). Memory at the end of the tour
+9 MB more with HD sprites (308 against 299 MB private); peaks the same. Panning at the
+default level 35 to 37 ms a frame with or without them.
 
 ### HD art
 
