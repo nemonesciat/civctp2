@@ -60,6 +60,15 @@
 
 STRATEGY_DEFAULT {
 
+    // Early expansion (BUILD_LIST_SEQUENCE_EXPANSION): off here (no city
+    // is that small), switched on by the start strategies. A strategy can
+    // only change the build list sequence elements of the base strategy.
+    BuildListSequenceElement {
+        Priority -99999
+        BuildListSequence BUILD_LIST_SEQUENCE_EXPANSION
+        SmallCitiesMaxSize 0
+    }
+
     //
     // POPULATION ASSIGNMENTS
     //
@@ -1112,6 +1121,9 @@ STRATEGY_DEFEND {
 
 STRATEGY_CAREFUL_START {
 
+    // Early tile improvements are few and cheap: keep production for settlers
+    PublicWorksPercent 0
+
     // Percent of civilization support dedicated to units
     UnitSupportPercent 0.30
 
@@ -1135,9 +1147,21 @@ STRATEGY_CAREFUL_START {
         MinTransporters 2
         Advice BUILD_GROWTH_ADVICE
     }
+
+    // While there is land to settle, small cities build settlers before
+    // their first buildings (walls, granary, shrine)
+    BuildListSequenceElement {
+        Priority 12500
+        BuildListSequence BUILD_LIST_SEQUENCE_EXPANSION
+        SmallCitiesMaxSize 6
+        Advice BUILD_GROWTH_ADVICE
+    }
 }
 
 STRATEGY_AGRESSIVE_START {
+
+    // Early tile improvements are few and cheap: keep production for settlers
+    PublicWorksPercent 0
 
     // Percent of civilization support dedicated to units
     UnitSupportPercent 0.30
@@ -1160,6 +1184,15 @@ STRATEGY_AGRESSIVE_START {
         SmallCitiesMaxSize 6
         MinNumUnits 2
         MinTransporters 2
+        Advice BUILD_GROWTH_ADVICE
+    }
+
+    // While there is land to settle, small cities build settlers before
+    // their first buildings (walls, granary, shrine)
+    BuildListSequenceElement {
+        Priority 12500
+        BuildListSequence BUILD_LIST_SEQUENCE_EXPANSION
+        SmallCitiesMaxSize 6
         Advice BUILD_GROWTH_ADVICE
     }
 }
@@ -1337,6 +1370,15 @@ STRATEGY_SETTLE_LARGE {
 ////////////////////////////////////////
 
 STRATEGY_SCIENTIST_DEFAULT {
+
+    // Early expansion (BUILD_LIST_SEQUENCE_EXPANSION): off here (no city
+    // is that small), switched on by the start strategies. A strategy can
+    // only change the build list sequence elements of the base strategy.
+    BuildListSequenceElement {
+        Priority -99999
+        BuildListSequence BUILD_LIST_SEQUENCE_EXPANSION
+        SmallCitiesMaxSize 0
+    }
 
     //
     // POPULATION ASSIGNMENTS
@@ -1930,6 +1972,15 @@ STRATEGY_SCIENTIST_DEFAULT {
 
 STRATEGY_MILITARIST_DEFAULT {
 
+    // Early expansion (BUILD_LIST_SEQUENCE_EXPANSION): off here (no city
+    // is that small), switched on by the start strategies. A strategy can
+    // only change the build list sequence elements of the base strategy.
+    BuildListSequenceElement {
+        Priority -99999
+        BuildListSequence BUILD_LIST_SEQUENCE_EXPANSION
+        SmallCitiesMaxSize 0
+    }
+
     //
     // POPULATION ASSIGNMENTS
     //
@@ -2519,6 +2570,15 @@ STRATEGY_MILITARIST_DEFAULT {
 }
 
 STRATEGY_ECONOMIC_DEFAULT {
+
+    // Early expansion (BUILD_LIST_SEQUENCE_EXPANSION): off here (no city
+    // is that small), switched on by the start strategies. A strategy can
+    // only change the build list sequence elements of the base strategy.
+    BuildListSequenceElement {
+        Priority -99999
+        BuildListSequence BUILD_LIST_SEQUENCE_EXPANSION
+        SmallCitiesMaxSize 0
+    }
 
     //
     // POPULATION ASSIGNMENTS
@@ -3119,6 +3179,15 @@ STRATEGY_ECONOMIC_DEFAULT {
 
 STRATEGY_ECOTOPIAN_DEFAULT {
 
+    // Early expansion (BUILD_LIST_SEQUENCE_EXPANSION): off here (no city
+    // is that small), switched on by the start strategies. A strategy can
+    // only change the build list sequence elements of the base strategy.
+    BuildListSequenceElement {
+        Priority -99999
+        BuildListSequence BUILD_LIST_SEQUENCE_EXPANSION
+        SmallCitiesMaxSize 0
+    }
+
     //
     // POPULATION ASSIGNMENTS
     //
@@ -3711,6 +3780,15 @@ STRATEGY_ECOTOPIAN_DEFAULT {
 }
 
 STRATEGY_DIPLOMATIC_DEFAULT {
+
+    // Early expansion (BUILD_LIST_SEQUENCE_EXPANSION): off here (no city
+    // is that small), switched on by the start strategies. A strategy can
+    // only change the build list sequence elements of the base strategy.
+    BuildListSequenceElement {
+        Priority -99999
+        BuildListSequence BUILD_LIST_SEQUENCE_EXPANSION
+        SmallCitiesMaxSize 0
+    }
 
     //
     // POPULATION ASSIGNMENTS
