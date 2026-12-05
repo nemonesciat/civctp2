@@ -11,6 +11,7 @@
 # - Added Show City Production option (25-Jun-2009 Maq)
 # - Added Sharp Scaling and Whole-Number Scaling options (overhaul, 2026)
 # - Added Cursor Size option (overhaul, 2026)
+# - Added Play Intro Movie option (overhaul, 2026)
 #
 #######################################
 
@@ -220,17 +221,24 @@ GraphicsWindow {
 			string	string2	"str_ldl_Cursor_Scale_Larger"
 		}
 	}
+	PlayIntroMovieButton:GRAPHICS_CHECKBOX {
+		int	xpix	30
+		int	ypix	400
+		stringtable {
+			string	string0	"str_ldl_Play_Intro_Movie_Off"
+			string	string1	"str_ldl_Play_Intro_Movie_On"
+		}
+	}
 
-	#At bottom center
+	#At bottom, beside the Play Intro Movie switch
 	####################################
 	ResolutionButton:SP_BUTTON_SMALL{
 		int	widthpix	150
 		int	heightpix	21
 		int	bevelwidth	0
 		string	imagebltflag	"chromakey"
-#		int xpix	279
-		string	xanchor	"center"
-		int	ypix	410
+		int	xpix	425
+		int	ypix	401
 		string	text	"str_ldl_RES_CHANGE_BUTTON"
 	}
 

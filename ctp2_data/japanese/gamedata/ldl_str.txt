@@ -3389,6 +3389,8 @@ str_ldl_UI_Scale_Large			"Large Interface, 2x (after restart)"
 str_ldl_Cursor_Scale_Normal		"Cursor: Normal"
 str_ldl_Cursor_Scale_Smaller		"Cursor: Smaller"
 str_ldl_Cursor_Scale_Larger		"Cursor: Larger"
+str_ldl_Play_Intro_Movie_Off		"Play Intro Movie: Off"
+str_ldl_Play_Intro_Movie_On		"Play Intro Movie: On"
 
 str_tbl_ldl_AlienLife_Off				"Win without the Gaia Controller"
 str_tbl_ldl_AlienLife_On				"Win with the Gaia Controller"

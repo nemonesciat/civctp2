@@ -431,6 +431,9 @@ private:
     /// Size of the mouse cursor in percent of its art: 75 smaller, 100 normal
     /// (the default), 150 larger; any other value is normal
     sint32 m_cursorScale;
+    /// Play the intro movie at startup (the nointromovie command line
+    /// option skips it too)
+    sint32 m_playIntroMovie;
 
     PointerList<ProfileVar> *m_vars;
     BOOL m_loadedFromTutorial;
@@ -639,6 +642,7 @@ public:
     void SetIntegerScaling(BOOL val)                    { m_integerScaling = val; }
     void SetUIScale(sint32 val)                         { m_uiScale = val; }
     void SetCursorScale(sint32 val)                     { m_cursorScale = val; }
+    void SetPlayIntroMovie(BOOL val)                    { m_playIntroMovie = val; }
 
     sint32      GetNPlayers() const             { return m_nPlayers; }
 
@@ -905,6 +909,7 @@ public:
     BOOL    IsIntegerScaling() const            { return m_integerScaling; }
     sint32  GetUIScale() const                  { return m_uiScale; }
     sint32  GetCursorScale() const              { return m_cursorScale; }
+    BOOL    IsPlayIntroMovie() const            { return m_playIntroMovie; }
 };
 
 extern ProfileDB *g_theProfileDB;
