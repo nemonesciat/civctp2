@@ -106,7 +106,7 @@ SettleMap::SettleMap()
 // Remark(s)  : -
 //
 //----------------------------------------------------------------------------
-double SettleMap::ComputeSettleValue(const MapPoint & pos, const Unit &city) const
+double SettleMap::ComputeSettleValue(const MapPoint & pos, const Unit &city, PLAYER_INDEX player) const
 {
 	// Cannot be settled if this is already claimed by a city
 	if(g_theWorld->GetCell(pos)->GetCityOwner().IsValid()
@@ -142,7 +142,8 @@ double SettleMap::ComputeSettleValue(const MapPoint & pos, const Unit &city) con
 		const Cell * cell = g_theWorld->GetCell(it.Pos());
 		if(!cell->GetCityOwner() || cell->GetCityOwner() == city)
 		{
-			values.push_back(TileValue(it.Pos()));
+			bool const known = (player < 0) || !g_player[player] || g_player[player]->IsExplored(it.Pos());
+			values.push_back(known ? TileValue(it.Pos()) : k_unknown_tile_value);
 		}
 	}
 
@@ -274,6 +275,43 @@ void SettleMap::HandleCityGrowth(const Unit & city, sint32 oldSizeIndex)
 	}
 }
 
+double SettleMap::GetValue(const MapPoint & rc_pos, const PLAYER_INDEX & player) const
+{
+	double const value = m_settleValues.GetGridValue(rc_pos);
+	Player const * player_ptr = (player >= 0) ? g_player[player] : NULL;
+	if (!player_ptr || value <= 0.0)
+	{
+		return value;
+	}
+
+	if (!player_ptr->IsExplored(rc_pos))
+	{
+		return 0.0;
+	}
+
+	// Fully explored: the stored value is what the player knows.
+	RadiusIterator it(rc_pos, k_minimum_settle_city_size);
+	for (it.Start(); !it.End(); it.Next())
+	{
+		if (!player_ptr->IsExplored(it.Pos()))
+		{
+			return ComputeSettleValue(rc_pos, Unit(), player);
+		}
+	}
+
+	return value;
+}
+
+double SettleMap::ComputeSiteValue(const MapPoint & pos, const PLAYER_INDEX & player) const
+{
+	if (player >= 0 && g_player[player] && !g_player[player]->IsExplored(pos))
+	{
+		return 0.0;
+	}
+
+	return ComputeSettleValue(pos, Unit(), player);
+}
+
 bool SettleMap::HasSettleTargets(const PLAYER_INDEX &playerId, bool isWater) const
 {
 	Player *player_ptr = g_player[playerId];
@@ -298,7 +336,7 @@ bool SettleMap::HasSettleTargets(const PLAYER_INDEX &playerId, bool isWater) con
 			if(!CanSettlePos(rc_pos))
 				continue;
 
-			if(m_settleValues.GetGridValue(rc_pos) <= settle_threshold)
+			if(GetValue(rc_pos, playerId) <= settle_threshold)
 			{
 				continue;
 			}
@@ -353,7 +391,7 @@ void SettleMap::GetSettleTargets(const PLAYER_INDEX &playerId,
 	{
 		for(rc_pos.y = 0; rc_pos.y < g_theWorld->GetHeight(); rc_pos.y++)
 		{
-			settle_target.m_value = m_settleValues.GetGridValue(rc_pos);
+			settle_target.m_value = GetValue(rc_pos, playerId);
 			settle_target.m_pos = rc_pos;
 
 			if(g_graphicsOptions->IsCellTextOn())

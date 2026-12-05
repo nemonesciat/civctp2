@@ -8360,18 +8360,27 @@ SFN_ERROR Slic_TestCityInfo::Call(SlicArgList *args)
 	return SFN_ERROR_OK;
 }
 
-// TestSettleValue(location): the AI's settle value of a city site there,
-// computed now from the map (SettleMap::ComputeSiteValue), rounded.
+// TestSettleValue(location[, player]): the AI's settle value of a city site
+// there, computed now from the map (SettleMap::ComputeSiteValue), rounded;
+// with a player as that player knows it (0 if it has not explored the site,
+// unexplored tiles count k_unknown_tile_value).
 SFN_ERROR Slic_TestSettleValue::Call(SlicArgList *args)
 {
-	if (args->Count() != 1)
+	if (args->Count() != 1 && args->Count() != 2)
 		return SFN_ERROR_NUM_ARGS;
 
 	MapPoint pos;
 	if (!args->GetPos(0, pos))
 		return SFN_ERROR_TYPE_ARGS;
 
-	m_result.m_int = static_cast<sint32>(SettleMap::s_settleMap.ComputeSiteValue(pos) + 0.5);
+	sint32 player = -1;
+	if (args->Count() == 2 && !args->GetPlayer(1, player))
+		return SFN_ERROR_TYPE_ARGS;
+
+	double const value = (player >= 0)
+	                   ? SettleMap::s_settleMap.ComputeSiteValue(pos, player)
+	                   : SettleMap::s_settleMap.ComputeSiteValue(pos);
+	m_result.m_int = static_cast<sint32>(value + 0.5);
 	return SFN_ERROR_OK;
 }
 

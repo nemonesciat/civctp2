@@ -2776,7 +2776,7 @@ Utility Goal::Compute_Raw_Priority()
 	if ( goal_rec->GetTargetTypeSettleLand() ||
 		 goal_rec->GetTargetTypeSettleSea() )
 	{
-		cell_value += SettleMap::s_settleMap.GetValue(target_pos);
+		cell_value += SettleMap::s_settleMap.GetValue(target_pos, m_playerId);
 
 #if defined(_DEBUG) || defined(USE_LOGGING)
 		report_cell_Settle    = cell_value - report_cell_lastvalue;
