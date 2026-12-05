@@ -1,0 +1,37 @@
+// civctp2 #231: "Pact agreed target value and count-down not listed any
+// where". Fixed in 6969e49eb: the treaty icons of the diplomacy and
+// intelligence windows get a tooltip with the agreed targets and the turns
+// left until the AI checks them (IntelligenceWindow::GetAgreementTargets).
+//
+// The test checks the tooltip text, not that the tooltip shows up when the
+// mouse is over the icons (it cannot move the mouse). Player 2 asked player 1
+// (the visible player) to reduce its pollution to 4616 and its nuclear
+// weapons by 50%. The checks: without agreements there is no tooltip, with
+// them there is one (its text is in the LOG lines: the values, and 25 turns
+// left for the pollution request, one less each round).
+
+int_t H;
+int_t P;
+
+void_f TestSetup()
+{
+	H = 1;
+	P = 2;
+	Event:ContactMade(H, P);
+	Event:ContactMade(P, H);
+
+	TestCheck(TestAgreementTargets(P, H) == 0, "setup: no tooltip without agreements");
+	TestSetAgreement(P, H, PROPOSAL_REQUEST_REDUCE_POLLUTION, 4616);
+	TestSetAgreement(P, H, PROPOSAL_REQUEST_REDUCE_NUCLEAR_WEAPONS, 50);
+	TestCheck(HasAgreement(P, H, PROPOSAL_REQUEST_REDUCE_POLLUTION), "setup: reduce pollution agreement made");
+	TestCheck(HasAgreement(P, H, PROPOSAL_REQUEST_REDUCE_NUCLEAR_WEAPONS), "setup: reduce nuclear weapons agreement made");
+	TestCheck(TestAgreementTargets(P, H) == 1, "the treaty tooltip lists the agreed targets");
+}
+
+void_f TestTurn(int_t round)
+{
+	TestCheck(TestAgreementTargets(P, H) == 1, "round %d: the treaty tooltip lists the agreed targets", round);
+	if (round == 2) {
+		TestFinish();
+	}
+}

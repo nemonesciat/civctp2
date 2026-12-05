@@ -65,7 +65,7 @@
 
 #include "c3.h"
 #include "SlicEngine.h"
-#include "aibench.h"                // scentest_SlicError
+#include "aibench.h"                // scentest_SlicError, scentest_Message
 
 #include <iterator>
 #include <list>
@@ -521,6 +521,14 @@ void SlicEngine::Execute(SlicObject *obj)
 	   )
 	{
 		obj->Execute();
+
+		if (scentest_IsEnabled())
+		{
+			for (sint32 i = 0; i < obj->GetNumRecipients(); ++i)
+			{
+				scentest_Message(obj->GetSegment()->GetName(), obj->GetRecipient(i));
+			}
+		}
 	}
 
 	if (m_atBreak)
@@ -997,6 +1005,15 @@ void SlicEngine::AddBuiltinFunctions()
 	m_functionHash->Add(new Slic_TestFinish);
 	m_functionHash->Add(new Slic_TestCityHappiness);
 	m_functionHash->Add(new Slic_TestCityHappinessReason);
+	m_functionHash->Add(new Slic_TestMessageCount);
+	m_functionHash->Add(new Slic_TestSetAgreement);
+	m_functionHash->Add(new Slic_TestAgreementTargets);
+	m_functionHash->Add(new Slic_TestAchievement);
+	m_functionHash->Add(new Slic_TestMessages);
+	m_functionHash->Add(new Slic_TestTraderUnits);
+	m_functionHash->Add(new Slic_TestTradeRoute);
+	m_functionHash->Add(new Slic_TestTradeRouteTile);
+	m_functionHash->Add(new Slic_TestTradeRouteCancel);
 
 }
 

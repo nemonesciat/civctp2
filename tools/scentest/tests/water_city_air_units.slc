@@ -1,0 +1,73 @@
+// civctp2 #212: "Water cities can serve as a landing base for air-units".
+// The rules say they should: the Great Library says aerial units must land
+// in a City, Airbase or Aircraft Carrier before their fuel runs out
+// (CONCEPT_FUEL_GAMEPLAY), and that Sea Colonies have all the same aspects
+// as land cities (CONCEPT_SEA_COLONIES_GAMEPLAY). UnitData::CheckForRefuel
+// refuels in any city. This test records that a Fighter can land in a water
+// city, as the rules say.
+//
+// Setup: player 1 (human, nothing else moves its units) founds a city on a
+// water tile W; a Fighter next to it flies into the city (ordered in player
+// 1's move phase, StartMovePhase, when orders are carried out).
+
+int_t P;
+location_t W;
+unit_t FIGHTER;
+int_t DIR;
+int_t ORDER;
+
+HandleEvent(StartMovePhase) 'ScenTestFighterOrder' post {
+	army_t a;
+	int_t who;
+
+	who = player[0];         // the player whose move phase starts
+	if (who == P && ORDER == 1) {
+		ORDER = 0;
+		GetArmyFromUnit(FIGHTER, a);
+		Event:MoveToOrder(a, DIR);
+	}
+}
+
+void_f TestSetup()
+{
+	unit_t u;
+	location_t loc;
+	location_t n;
+	int_t d;
+
+	P = 1;
+	ORDER = 0;
+	DetachRobot(P);
+	GetUnitByIndex(P, 0, u);
+	loc = u.location;
+	GetNearestWater(loc, W);
+	Event:CreateCity(P, W, 11, -1);         // CAUSE_NEW_CITY_SCENARIO
+	TestCheck(CreateUnit(P, UnitDB(UNIT_FIGHTER), W, 1, FIGHTER), "setup: a Fighter next to W");
+
+	// The direction from the Fighter to W
+	DIR = -1;
+	for (d = 0; d < 8; d = d + 1) {
+		GetNeighbor(FIGHTER.location, d, n);
+		if (n.x == W.x && n.y == W.y) {
+			DIR = d;
+		}
+	}
+	TestCheck(DIR >= 0, "setup: the Fighter is next to W (direction %d)", DIR);
+}
+
+void_f TestTurn(int_t round)
+{
+	city_t c;
+	location_t at;
+
+	if (round == 1) {
+		TestCheck(GetCityByLocation(W, c) && IsWater(W), "setup: player %d has a city on a water tile", P);
+		ORDER = 1;
+	}
+	if (round == 2) {
+		at = FIGHTER.location;
+		TestCheck(FIGHTER.valid && at.x == W.x && at.y == W.y,
+		          "the Fighter landed in the water city (at %d,%d, city %d,%d)", at.x, at.y, W.x, W.y);
+		TestFinish();
+	}
+}

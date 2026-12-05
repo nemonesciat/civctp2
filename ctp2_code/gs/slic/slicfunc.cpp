@@ -150,6 +150,12 @@
 #include "SlicStruct.h"
 #include "SpecialEffectRecord.h"
 #include "aibench.h"                // scentest_*
+#include "TradeRoute.h"
+#include "TradeRouteData.h"
+#include "TradePool.h"                // g_theTradePool
+#include "TradeDynArr.h"
+#include "newturncount.h"           // NewTurnCount::GetCurrentRound
+#include "intelligencewindow.h"     // IntelligenceWindow::GetAgreementTargets
 #include "Globals.h"
 #include "wonderutil.h"
 #include "ConstRecord.h"
@@ -8052,5 +8058,292 @@ SFN_ERROR Slic_TestCityHappinessReason::Call(SlicArgList *args)
 		m_result.m_int = listed ? 1 : 0;
 		break;
 	}
+	return SFN_ERROR_OK;
+}
+
+// TestMessageCount(player, "segment"): the number of messages the player has
+// from the SLIC messagebox or alertbox with that name (e.g. "42UnitExpelled").
+// Robot players get no messages, see SlicObject::Execute.
+SFN_ERROR Slic_TestMessageCount::Call(SlicArgList *args)
+{
+	if (args->Count() != 2)
+		return SFN_ERROR_NUM_ARGS;
+
+	PLAYER_INDEX player;
+	if (!args->GetPlayer(0, player))
+		return SFN_ERROR_TYPE_ARGS;
+
+	char * name = NULL;
+	if (!args->GetString(1, name) || !name)
+		return SFN_ERROR_TYPE_ARGS;
+
+	if (player < 0 || player >= k_MAX_PLAYERS || !g_player[player])
+		return SFN_ERROR_DEAD_PLAYER;
+
+	sint32 count = 0;
+	DynamicArray<Message> * messages = g_player[player]->GetMessages();
+	for (sint32 i = 0; messages && i < messages->Num(); i++)
+	{
+		Message message = messages->Access(i);
+		if (!g_theMessagePool->IsValid(message))
+			continue;
+
+		SlicSegment const * segment = message.AccessData()->GetSlicSegment();
+		if (segment && stricmp(segment->GetName(), name) == 0)
+		{
+			count++;
+		}
+	}
+
+	m_result.m_int = count;
+	return SFN_ERROR_OK;
+}
+
+// TestSetAgreement(sender, receiver, PROPOSAL_...[, value]): makes an
+// agreement between the two players as an accepted proposal does
+// (Diplomat::Execute_Agreement), e.g. PROPOSAL_TREATY_TRADE_PACT. Check it
+// with HasAgreement. value: the agreed pollution level, or percent for a
+// weapons reduction.
+SFN_ERROR Slic_TestSetAgreement::Call(SlicArgList *args)
+{
+	if (args->Count() != 3 && args->Count() != 4)
+		return SFN_ERROR_NUM_ARGS;
+
+	PLAYER_INDEX sender;
+	if (!args->GetPlayer(0, sender))
+		return SFN_ERROR_TYPE_ARGS;
+
+	PLAYER_INDEX receiver;
+	if (!args->GetPlayer(1, receiver))
+		return SFN_ERROR_TYPE_ARGS;
+
+	sint32 type;
+	if (!args->GetInt(2, type))
+		return SFN_ERROR_TYPE_ARGS;
+
+	if (type <= PROPOSAL_NONE || type >= PROPOSAL_MAX)
+		return SFN_ERROR_OUT_OF_RANGE;
+
+	if (sender < 0 || sender >= k_MAX_PLAYERS || !g_player[sender]
+	||  receiver < 0 || receiver >= k_MAX_PLAYERS || !g_player[receiver])
+		return SFN_ERROR_DEAD_PLAYER;
+
+	ai::Agreement agreement;
+	agreement.id                  = Diplomat::GetDiplomat(sender).GetNextId();
+	agreement.senderId            = sender;
+	agreement.receiverId          = receiver;
+	agreement.start               = static_cast<sint16>(NewTurnCount::GetCurrentRound());
+	agreement.end                 = -1;
+	agreement.proposal.first_type = static_cast<PROPOSAL_TYPE>(type);
+
+	sint32 value;
+	if (args->Count() > 3)
+	{
+		if (!args->GetInt(3, value))
+			return SFN_ERROR_TYPE_ARGS;
+
+		agreement.proposal.first_arg.pollution = value;
+		agreement.proposal.first_arg.percent   = value / 100.0;
+	}
+
+	if (Diplomat::GetDiplomat(sender).Execute_Agreement(agreement))
+	{
+		AgreementMatrix::s_agreements.SetAgreement(agreement);
+	}
+	return SFN_ERROR_OK;
+}
+
+// TestAgreementTargets(player, visiblePlayer): writes the tooltip of the
+// treaty icons in the diplomacy and intelligence windows (agreed targets and
+// turns left, IntelligenceWindow::GetAgreementTargets) as a LOG line; 1 if
+// there is one, else 0.
+SFN_ERROR Slic_TestAgreementTargets::Call(SlicArgList *args)
+{
+	if (args->Count() != 2)
+		return SFN_ERROR_NUM_ARGS;
+
+	PLAYER_INDEX player;
+	if (!args->GetPlayer(0, player))
+		return SFN_ERROR_TYPE_ARGS;
+
+	PLAYER_INDEX visiblePlayer;
+	if (!args->GetPlayer(1, visiblePlayer))
+		return SFN_ERROR_TYPE_ARGS;
+
+	MBCHAR text[1024];
+	m_result.m_int = IntelligenceWindow::GetAgreementTargets(text, sizeof(text), player, visiblePlayer) ? 1 : 0;
+
+	MBCHAR line[1100];
+	snprintf(line, sizeof(line), "treaty tooltip: \"%s\"", text);
+	scentest_Log(line);
+	return SFN_ERROR_OK;
+}
+
+#include "AchievementTracker.h"
+
+// TestAchievement(which, reload): 1 if the achievement (ACHIEVE_UNDERSEA_CITY
+// 0, ACHIEVE_SPACE_CITY 1) has been reached, else 0. reload 1: first replace
+// the achievements by those of a loaded game, created as gameinit_Initialize
+// does for a saved game (they are not saved since save version 55).
+SFN_ERROR Slic_TestAchievement::Call(SlicArgList *args)
+{
+	if (args->Count() != 2)
+		return SFN_ERROR_NUM_ARGS;
+
+	sint32 which;
+	if (!args->GetInt(0, which))
+		return SFN_ERROR_TYPE_ARGS;
+
+	sint32 reload;
+	if (!args->GetInt(1, reload))
+		return SFN_ERROR_TYPE_ARGS;
+
+	if (which < 0 || which > ACHIEVE_SPACE_CITY)
+		return SFN_ERROR_OUT_OF_RANGE;
+
+	if (reload)
+	{
+		delete g_theAchievementTracker;
+		g_theAchievementTracker = new AchievementTracker();
+	}
+
+	m_result.m_int = g_theAchievementTracker->HasAchieved(which) ? 1 : 0;
+	return SFN_ERROR_OK;
+}
+
+// TestMessages(player, "name"): how often the message (SLIC messagebox)
+// "name" was sent to the player since the test started.
+SFN_ERROR Slic_TestMessages::Call(SlicArgList *args)
+{
+	if (args->Count() != 2)
+		return SFN_ERROR_NUM_ARGS;
+
+	sint32 player;
+	if (!args->GetPlayer(0, player))
+		return SFN_ERROR_TYPE_ARGS;
+
+	char * name = NULL;
+	if (!args->GetString(1, name))
+		return SFN_ERROR_TYPE_ARGS;
+
+	m_result.m_int = scentest_MessageCount(name, player);
+	return SFN_ERROR_OK;
+}
+
+// TestTraderUnits(player): the player's number of trader units (caravans).
+SFN_ERROR Slic_TestTraderUnits::Call(SlicArgList *args)
+{
+	if (args->Count() != 1)
+		return SFN_ERROR_NUM_ARGS;
+
+	sint32 player;
+	if (!args->GetPlayer(0, player))
+		return SFN_ERROR_TYPE_ARGS;
+
+	if (!g_player[player])
+		return SFN_ERROR_DEAD_PLAYER;
+
+	m_result.m_int = g_player[player]->GetTradersList()->Num();
+	return SFN_ERROR_OK;
+}
+
+namespace
+{
+	// The index-th trade route that starts in the city, if any.
+	bool GetTestTradeRoute(SlicArgList * args, TradeRoute & route)
+	{
+		Unit city;
+		sint32 index;
+		if (!args->GetCity(0, city) || !args->GetInt(1, index))
+			return false;
+
+		TradeDynamicArray * routes = city.CD()->GetTradeSourceList();
+		if (index < 0 || index >= routes->Num() || !g_theTradePool->IsValid(routes->Access(index)))
+			return false;
+
+		route = routes->Access(index);
+		return true;
+	}
+}
+
+// TestTradeRoute(city, index, what): about the index-th trade route that
+// starts in the city; what 0: its cost (caravans), 1: the player whose army
+// pirates it (-1: none), 2: the tiles of its path. -1 if there is no such
+// route.
+SFN_ERROR Slic_TestTradeRoute::Call(SlicArgList *args)
+{
+	if (args->Count() != 3)
+		return SFN_ERROR_NUM_ARGS;
+
+	sint32 what;
+	if (!args->GetInt(2, what))
+		return SFN_ERROR_TYPE_ARGS;
+
+	m_result.m_int = -1;
+	TradeRoute route;
+	if (!GetTestTradeRoute(args, route))
+		return SFN_ERROR_OK;
+
+	switch (what)
+	{
+	case 0:
+		m_result.m_int = route->GetCost();
+		break;
+	case 1:
+		m_result.m_int = route->IsBeingPirated() ? route->GetPiratingArmy().GetOwner() : -1;
+		break;
+	default:
+		m_result.m_int = route->GetPath()->Num();
+		break;
+	}
+	return SFN_ERROR_OK;
+}
+
+// TestTradeRouteTile(city, index, n, location): sets location to the n-th
+// tile of the path of the index-th trade route that starts in the city (0 is
+// the city); returns 1, or 0 if there is no such tile.
+SFN_ERROR Slic_TestTradeRouteTile::Call(SlicArgList *args)
+{
+	if (args->Count() != 4)
+		return SFN_ERROR_NUM_ARGS;
+
+	sint32 n;
+	if (!args->GetInt(2, n))
+		return SFN_ERROR_TYPE_ARGS;
+
+	if (args->m_argValue[3].m_type != SA_TYPE_INT_VAR)
+		return SFN_ERROR_TYPE_ARGS;
+
+	m_result.m_int = 0;
+	TradeRoute route;
+	if (!GetTestTradeRoute(args, route) || n < 0 || n >= route->GetPath()->Num())
+		return SFN_ERROR_OK;
+
+	MapPoint pos = route->GetPath()->Get(n);
+	if (!args->m_argValue[3].m_symbol->SetPos(pos))
+		return SFN_ERROR_TYPE_ARGS;
+
+	m_result.m_int = 1;
+	return SFN_ERROR_OK;
+}
+
+// TestTradeRouteCancel(city, index): the owner cancels the index-th trade
+// route that starts in the city, as in the trade manager; returns 1, or 0 if
+// there is no such route.
+SFN_ERROR Slic_TestTradeRouteCancel::Call(SlicArgList *args)
+{
+	if (args->Count() != 2)
+		return SFN_ERROR_NUM_ARGS;
+
+	m_result.m_int = 0;
+	TradeRoute route;
+	if (!GetTestTradeRoute(args, route))
+		return SFN_ERROR_OK;
+
+	g_gevManager->AddEvent(GEV_INSERT_Tail, GEV_KillTradeRoute,
+	                       GEA_TradeRoute, route.m_id,
+	                       GEA_Int, CAUSE_KILL_TRADE_ROUTE_SENDER_KILLED,
+	                       GEA_End);
+	m_result.m_int = 1;
 	return SFN_ERROR_OK;
 }

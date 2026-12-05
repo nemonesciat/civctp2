@@ -5402,16 +5402,15 @@ ORDER_RESULT ArmyData::Pillage(bool test_ownership)
 		if((m_array[j].GetDBRec()->GetCanCaptureTile())
 		&& (g_player[m_owner]->m_gold->GetLevel() > goldcost))
 		{ // && (terrainutil_CanBeCaptured(m_pos))) {
-			if (cellOwner != m_owner)
+			if (cellOwner >= 0 && cellOwner != m_owner)
 			{
-				// ChangeOwner() checks cell->GetOwner() == fromOwner before
-				// doing anything, including syncing any installation on this
-				// tile to the new owner - a direct SetOwner() here first
-				// would make that check see the new owner already and skip
-				// the whole thing, including the installation sync. Let
-				// ChangeOwner() do the assignment itself.
-				g_theWorld->ChangeOwner(pos, cellOwner, m_owner);
-				g_player[cellOwner]->m_gold->AddGold(goldcost); //may crash because of barbs?
+				// Capture this tile only. World::ChangeOwner() would also
+				// give every connected tile of the former owner to the
+				// capturer, its cities included (GitHub #73).
+				cell->SetOwner(m_owner);
+				g_theWorld->SyncInstallationOwners(pos, m_owner);
+				g_network.Enqueue(cell, pos.x, pos.y);
+				g_player[cellOwner]->m_gold->AddGold(goldcost);
 				g_player[m_owner]->m_gold->SubGold(goldcost);
 				return ORDER_RESULT_SUCCEEDED;
 			}
@@ -8968,13 +8967,18 @@ void ArmyData::FinishUnloadOrder(Army &debark, MapPoint &to_pt)
 
 			if(m_pos != to_pt)
 			{
+				// Before InsertUnit below: afterwards the cell holds
+				// debark's own units as well.
+				bool const toForeigner = IsOccupiedByForeigner(to_pt);
+
 				// These units are landing on a genuinely separate,
 				// independently-occupiable tile (unlike the m_pos==to_pt
 				// beach-assault branch below, where a passenger can't
 				// occupy the transport's own tile - see UnloadCargo's own
 				// "Used to call InsertUnit here" comment) - register them
 				// in the world right away instead of relying solely on
-				// their own queued UNIT_ORDER_MOVE_TO below to do it via
+				// their own move below (a queued UNIT_ORDER_MOVE_TO or
+				// GEV_MoveUnits) to do it via
 				// ArmyData::MoveUnits(). That order is only queued, not
 				// executed synchronously - a unit landing next to a
 				// TargetOwner:HotEnemy goal (e.g. GOAL_PARADROP) can be
@@ -9016,7 +9020,32 @@ void ArmyData::FinishUnloadOrder(Army &debark, MapPoint &to_pt)
 						g_director->AddShow(debark[i]);
 					}
 				}
-				debark.AutoAddOrders(UNIT_ORDER_MOVE_TO, NULL, to_pt, 0);
+
+				if(toForeigner)
+				{
+					debark.AutoAddOrders(UNIT_ORDER_MOVE_TO, NULL, to_pt, 0);
+				}
+				else
+				{
+					// The units' position (UnitData::UnloadCargo) and the
+					// army's are to_pt already, so a UNIT_ORDER_MOVE_TO to
+					// to_pt has nothing left to do: it never reached
+					// MoveUnitsEvent, where entering a tile has its
+					// effects - above all capturing an empty enemy city
+					// (a Marine unloaded from a Troop Ship into one stood
+					// in it and the city kept its owner). Send the move
+					// event itself, from the transport's tile, as a move
+					// into to_pt does: MoveUnits() takes the units out of
+					// to_pt's cell and puts them back (they are already
+					// there), then the city, border and goody hut checks
+					// run and the director shows the move from the
+					// transport.
+					g_gevManager->AddEvent(GEV_INSERT_AfterCurrent, GEV_MoveUnits,
+					                       GEA_Army, debark,
+					                       GEA_MapPoint, m_pos,
+					                       GEA_MapPoint, to_pt,
+					                       GEA_End);
+				}
 			}
 			else
 			{

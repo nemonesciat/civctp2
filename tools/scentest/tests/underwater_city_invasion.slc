@@ -1,0 +1,190 @@
+// civctp2 #334: "Underwater cities can currently be invaded from troop ship".
+// The Great Library (UNIT_CRAWLER_GAMEPLAY) says the Crawler is the transport
+// that lets land units attack Undersea Colonies; a Troop Ship can not unload
+// land units into a city on a water tile.
+//
+// Setup: player 2 gets an empty city on a water tile W next to a water tile
+// T. It has Nano-Assembly (needed for water cities in a game), so the city
+// gets an Undersea Tunnel (CityData::SetRoad) and land units can enter it.
+// Player 1 (at war with it) gets a Troop Ship on T and a Marine on a land
+// tile L next to T. The Marine boards the ship and the ship is ordered to
+// unload into W: the city must stay player 2's and the Marine on board. The
+// control: the same with a Crawler instead of the Troop Ship: the Marine
+// captures the city, so the setup can deliver land units into a water city
+// at all. The water city has 3 pop and player 2 has a second city, so that
+// the capture neither destroys the city nor ends player 2's game.
+// Both players are human (DetachRobot): nothing else moves. Orders are given
+// in player 1's move phase (StartMovePhase), when they are carried out.
+
+int_t P;                // the attacker
+int_t E;                // the owner of the water city
+location_t T;           // the transport's tile (water)
+location_t W;           // the city's tile (water, next to T)
+location_t L;           // the Marine's tile (land, next to T)
+unit_t SHIP;
+unit_t CRAWLER;
+unit_t MARINE;
+unit_t TRANSPORT;       // the transport ORDER is for
+int_t ORDER;            // for player 1's next move phase: 1 board, 2 unload
+int_t FOUND;
+int_t STAGE;            // what the next TestTurn does
+
+// L: a land tile next to T where a Marine can be created; MARINE is set
+int_f PlaceMarine()
+{
+	int_t d;
+	location_t n;
+
+	for (d = 0; d < 8; d = d + 1) {
+		GetNeighbor(T, d, n);
+		if (!IsWater(n)) {
+			if (CreateUnit(P, UnitDB(UNIT_MARINE), n, 0, MARINE)) {
+				L = n;
+				return 1;
+			}
+		}
+	}
+	return 0;
+}
+
+// W: a water tile next to T without units or a city
+int_f FindCityTile()
+{
+	int_t d;
+	location_t n;
+	city_t c;
+
+	for (d = 0; d < 8; d = d + 1) {
+		GetNeighbor(T, d, n);
+		if (IsWater(n) && GetUnitsAtLocation(n) == 0 && !GetCityByLocation(n, c)) {
+			W = n;
+			return 1;
+		}
+	}
+	return 0;
+}
+
+int_f CityOwner()
+{
+	city_t c;
+
+	if (GetCityByLocation(W, c)) {
+		return c.owner;
+	}
+	return -1;
+}
+
+int_f Cargo(unit_t transport)
+{
+	if (transport.valid) {
+		return CargoSize(transport);
+	}
+	return -1;
+}
+
+HandleEvent(StartMovePhase) 'ScenTestUnderwaterOrders' post {
+	army_t a;
+	int_t who;
+
+	who = player[0];         // the player whose move phase starts
+	if (who == P && ORDER == 1) {
+		GetArmyFromUnit(MARINE, a);
+		Event:MoveIntoTransport(a, T);
+	}
+	if (who == P && ORDER == 2) {
+		GetArmyFromUnit(TRANSPORT, a);
+		Event:UnloadOrder(a, W);
+	}
+	if (who == P) {
+		ORDER = 0;
+	}
+}
+
+void_f TestSetup()
+{
+	unit_t u;
+	location_t loc;
+	city_t other;
+
+	P = 1;
+	E = 2;
+	ORDER = 0;
+	STAGE = 1;
+	DetachRobot(P);
+	DetachRobot(E);
+	Event:ContactMade(P, E);
+	Event:ContactMade(E, P);
+
+	GetUnitByIndex(P, 0, u);
+	loc = u.location;
+	GetNearestWater(loc, T);
+	FOUND = PlaceMarine() && FindCityTile();
+	TestCheck(FOUND, "setup: a water tile with a land and a water neighbour (T %d,%d)", T.x, T.y);
+	if (FOUND) {
+		TestCheck(CreateUnit(P, UnitDB(UNIT_TROOP_SHIP), T, 0, SHIP), "setup: a Troop Ship on T");
+		GrantAdvance(E, AdvanceDB(ADVANCE_NANO_ASSEMBLY));
+		Event:CreateCity(E, W, 11, -1);     // CAUSE_NEW_CITY_SCENARIO
+		TestCheck(CreateCity(E, loc, 10, other), "setup: player %d has a second city", E);
+		TRANSPORT = SHIP;
+		ORDER = 1;
+		TestLog("T %d,%d  W %d,%d  L %d,%d", T.x, T.y, W.x, W.y, L.x, L.y);
+	} else {
+		TestFinish();
+	}
+}
+
+void_f TestTurn(int_t round)
+{
+	location_t at;
+	city_t c;
+
+	TestLog("round %d: stage %d, city owner %d, at war %d, Troop Ship cargo %d, Crawler cargo %d",
+	        round, STAGE, CityOwner(), AtWarWith(P, E), Cargo(SHIP), Cargo(CRAWLER));
+
+	// Stages, not round numbers: TestTurn can come twice with the same
+	// round (seen after player 1 captured its first city)
+	if (STAGE == 1) {
+		DeclareWar(P, E);
+		if (GetCityByLocation(W, c)) {
+			AddPops(c, 2);
+		}
+		STAGE = 2;
+	} elseif (STAGE == 2) {
+		TestCheck(CityOwner() == E && IsWater(W), "setup: player %d owns a city on the water tile W", E);
+		GetCityByLocation(W, c);
+		TestCheck(c.population >= 3, "setup: the water city has %d pop", c.population);
+		TestCheck(AtWarWith(P, E), "setup: players %d and %d are at war", P, E);
+		TestCheck(Cargo(SHIP) == 1, "setup: the Marine is on the Troop Ship (cargo %d)", Cargo(SHIP));
+		ORDER = 2;
+		STAGE = 3;
+	} elseif (STAGE == 3) {
+		TestCheck(CityOwner() == E,
+		          "a Troop Ship can not unload into the water city: owner %d (player %d attacked)",
+		          CityOwner(), P);
+		TestCheck(Cargo(SHIP) == 1, "the Marine is still on the Troop Ship (cargo %d)", Cargo(SHIP));
+
+		// Control: the same with a Crawler
+		if (CityOwner() == E) {
+			KillUnit(SHIP);
+			CreateUnit(P, UnitDB(UNIT_CRAWLER), T, 0, CRAWLER);
+			CreateUnit(P, UnitDB(UNIT_MARINE), L, 0, MARINE);
+			TRANSPORT = CRAWLER;
+			ORDER = 1;
+			STAGE = 4;
+		} else {
+			TestFinish();
+		}
+	} elseif (STAGE == 4) {
+		TestCheck(Cargo(CRAWLER) == 1, "setup: the Marine is on the Crawler (cargo %d)", Cargo(CRAWLER));
+		ORDER = 2;
+		STAGE = 5;
+	} elseif (STAGE == 5) {
+		at = MARINE.location;
+		TestCheck(MARINE.valid && at.x == W.x && at.y == W.y,
+		          "control: the Crawler unloaded the Marine into the water city (Marine at %d,%d)",
+		          at.x, at.y);
+		TestCheck(CityOwner() == P,
+		          "control: the Marine from the Crawler captures the water city: owner %d", CityOwner());
+		TestFinish();
+	}
+}

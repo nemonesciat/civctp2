@@ -1,0 +1,107 @@
+// civctp2 #221: "No message if pirating an import trade route to own city".
+// Pirating hits every foreign route on the tile, also one that imports a good
+// into one of the pirate's own cities. A human pirate should be told right
+// away (message 045bTradePiratingOwnImport, ArmyData::InterceptTrade).
+//
+// Setup: player 1 sends a good from its city to a city of player 2; an archer
+// of player 2 stands on the route next to player 1's city and gets the pirate
+// order in its owner's turn. Both players are human (DetachRobot): the
+// message is for human players only, and the order of an AI player's army is
+// not taken.
+//
+// Things to know for trade route tests: a route only goes through tiles its
+// owner has explored, a city sends a good only from the turn after it got
+// it, SLIC's CreateUnit cannot place caravans (no movement type) but the
+// CreateUnit event can, and SLIC's && evaluates both sides.
+
+int_t OWNER_P;          // route owner
+int_t PIRATE_P;         // pirate, owner of the destination
+city_t SOURCE;
+city_t DEST;
+unit_t ARCHER;
+army_t PIRATE_ARMY;
+int_t ROUTE_DONE;       // 1: the route and the archer are there, 2: pirate order given
+
+void_f TestSetup()
+{
+	unit_t u;
+	location_t loc;
+	int_t i;
+
+	OWNER_P = 1;
+	PIRATE_P = 2;
+	DetachRobot(OWNER_P);
+	DetachRobot(PIRATE_P);
+	AddGold(OWNER_P, 1000);
+	AddGold(PIRATE_P, 1000);
+
+	GetUnitByIndex(OWNER_P, 0, u);
+	loc = u.location;
+	TestCheck(CreateCity(OWNER_P, loc, 0, SOURCE), "setup: player %d's city", OWNER_P);
+	TestCheck(CreateCity(PIRATE_P, loc, 3, DEST), "setup: player %d's city", PIRATE_P);
+	CreateUnit(OWNER_P, UnitDB(UNIT_WARRIOR), DEST.location, 1, u);    // explores the way
+
+	// A good for the source city, and caravans for the route
+	PlantSpecificGood(SOURCE.location, 1);
+	for (i = 0; i < 10; i = i + 1) {
+		Event:CreateUnit(OWNER_P, SOURCE.location, SOURCE, UnitDB(UNIT_CARAVAN), 5);   // as a city builds one
+	}
+}
+
+// The route is there once the SendGood event is done
+HandleEvent(SendGood) 'TestPirateOwnImport' post
+{
+	location_t tile;
+	int_t len;
+
+	if (city[0].owner == OWNER_P && !ROUTE_DONE) {
+		ROUTE_DONE = 1;
+		len = TestTradeRoute(SOURCE, 0, 2);
+		TestCheck(len >= 3, "setup: route from player %d's city to player %d's city, %d tiles, cost %d",
+		          OWNER_P, PIRATE_P, len, TestTradeRoute(SOURCE, 0, 0));
+
+		TestTradeRouteTile(SOURCE, 0, 1, tile);
+		TestCheck(CreateUnit(PIRATE_P, UnitDB(UNIT_ARCHER), tile, 0, ARCHER),
+		          "setup: player %d's archer on the route", PIRATE_P);
+	}
+}
+
+// The archer pirates in its owner's turn
+HandleEvent(BeginTurn) 'TestPirateOwnImportOrder' post
+{
+	int_t p;
+
+	p = player[0];      // player[0] == x does not compare the player's index
+	if (p == PIRATE_P && ROUTE_DONE == 1) {
+		ROUTE_DONE = 2;
+		GetArmyFromUnit(ARCHER, PIRATE_ARMY);
+		Event:PirateOrder(PIRATE_ARMY);
+	}
+}
+
+void_f TestTurn(int_t round)
+{
+	int_t good;
+
+	if (round == 1) {
+		good = HasGood(SOURCE.location);
+		TestLog("player %d sends good %d to player %d", OWNER_P, good, PIRATE_P);
+		Event:SendGood(good, SOURCE, DEST);
+	}
+	if (round == 2) {
+		TestCheck(ROUTE_DONE == 2, "setup: the archer got the pirate order");
+		TestCheck(TestTradeRoute(SOURCE, 0, 1) == PIRATE_P,
+		          "setup: the route is pirated by player %d (pirate: %d)", PIRATE_P, TestTradeRoute(SOURCE, 0, 1));
+		TestCheck(TestMessages(PIRATE_P, "045bTradePiratingOwnImport") >= 1,
+		          "the pirate is told that the route imports into its own city (%d messages)",
+		          TestMessages(PIRATE_P, "045bTradePiratingOwnImport"));
+	}
+	if (round == 3) {
+		// Control for pirate_same_route: a lone pirate gets the booty
+		TestCheck(TestMessages(PIRATE_P, "044TradePirateGold") >= 1,
+		          "control: the pirate got the booty (%d times)", TestMessages(PIRATE_P, "044TradePirateGold"));
+		TestCheck(TestMessages(OWNER_P, "045TradePirated") >= 1,
+		          "control: the route's owner was told (%d times)", TestMessages(OWNER_P, "045TradePirated"));
+		TestFinish();
+	}
+}

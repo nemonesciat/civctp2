@@ -33,6 +33,7 @@ class IntelligenceWindow {
 	static AUI_ERRCODE Hide();
 
 	static void SetRegardTip(MBCHAR *buf, const sint32 player, const sint32 foreigner);
+	static bool GetAgreementTargets(MBCHAR *buf, size_t bufSize, sint32 player, sint32 visPl);
 	static void Update(ctp2_ListBox *list);
 
 	static void Close(aui_Control *control, uint32 action, uint32 data, Cookie cookie);

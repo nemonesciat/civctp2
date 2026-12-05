@@ -1,0 +1,160 @@
+// civctp2 #52: "When a captured city is given to barbarians the control of
+// unit is lost". With the City Capture Options rule, capturing a city asks
+// whether to liberate it (give it to the barbarians), raze or occupy it.
+// After liberating, the units that took the city could not be controlled.
+//
+// Liberate() (slicfunc.cpp, the Liberate button of 999CITYCAPTUREOPTIONS)
+// gives the city to the barbarians and expels the units in it to the
+// nearest own city with room (GEV_GetExpelledOrder).
+//
+// Setup: player 1 (human) has a city, and is at war with player 2, whose
+// empty city of 3 pop stands at a distance. A stack of three warriors of
+// player 1 next to it moves in (Event:MoveToOrder), and a handler for
+// CaptureCity liberates the city as the button does. The checks: the city
+// is the barbarians', the warriors are player 1's and back in its city, and
+// at player 1's next turn each moves when ordered to, as does a warrior
+// that was not involved (control).
+
+int_t H;                // the human player
+int_t V;                // the owner of the captured city
+city_t HOME;
+city_t TARGET;
+location_t TARGET_LOC;
+location_t HOME_LOC;
+unit_t W1;              // the stack
+unit_t W2;
+unit_t W3;
+unit_t CONTROL;         // a warrior in the home city, ordered as well
+int_t DIR;              // direction of the move
+int_t LIBERATED;
+location_t BEFORE_MOVE;
+int_t ORDER_ROUND;      // set: give the move orders at player 1's next begin turn
+int_t ORDERED;
+
+void_f OrderOut(unit_t u)
+{
+	army_t a;
+
+	GetArmyFromUnit(u, a);
+	Event:MoveToOrder(a, DIR);
+}
+
+HandleEvent(BeginTurn) 'TestOrderWarriorsOut' post {
+	int_t p;
+
+	p = player[0];
+	if (p == H && ORDER_ROUND > 0 && ORDERED == 0) {
+		ORDERED = 1;
+		OrderOut(W1);
+		OrderOut(W2);
+		OrderOut(W3);
+		OrderOut(CONTROL);
+		TestLog("all warriors ordered to move in direction %d", DIR);
+	}
+}
+
+HandleEvent(CaptureCity) 'TestLiberateCapturedCity' post {
+	if (city[0].owner == H && LIBERATED == 0) {
+		LIBERATED = 1;
+		Liberate();
+	}
+}
+
+// 1 if the unit is player 1's and at loc
+int_f IsAt(unit_t u, location_t loc)
+{
+	location_t at;
+
+	if (!u.valid || u.owner != H) {
+		return 0;
+	}
+	at = u.location;
+	return at.x == loc.x && at.y == loc.y;
+}
+
+void_f TestSetup()
+{
+	unit_t settler;
+	location_t loc;
+	army_t army;
+	int_t d;
+	int_t found;
+
+	H = 1;
+	V = 2;
+	LIBERATED = 0;
+	ORDER_ROUND = 0;
+	ORDERED = 0;
+	DetachRobot(H);
+	AddGold(H, 1000);
+	Event:ContactMade(H, V);
+	Event:ContactMade(V, H);
+	DeclareWar(H, V);
+	TestCheck(AtWarWith(H, V), "setup: player 1 is at war with player 2");
+
+	GetUnitByIndex(H, 0, settler);
+	TestCheck(CreateCity(H, settler.location, 0, HOME), "setup: player 1 has a city");
+	HOME_LOC = HOME.location;
+	TestCheck(CreateCity(V, settler.location, 5, TARGET), "setup: player 2 has a city");
+	AddPops(TARGET, 2);
+	TARGET_LOC = TARGET.location;
+	TestCheck(UnitsInCell(TARGET_LOC) == 0, "setup: the city has no defenders (%d units)", UnitsInCell(TARGET_LOC));
+
+	// three warriors in one army on a free land tile next to the city
+	found = 0;
+	for (d = 0; d < 8 && found == 0; d = d + 1) {
+		if (GetNeighbor(TARGET_LOC, d, loc)) {
+			if (!IsWater(loc) && UnitsInCell(loc) == 0) {
+				if (CreateUnit(H, UnitDB(UNIT_WARRIOR), loc, 0, W1)) {
+					found = 1;
+					DIR = 7 - d;    // the opposite direction (directions.h)
+				}
+			}
+		}
+	}
+	TestCheck(found, "setup: player 1 has a warrior next to the city");
+	CreateUnit(H, UnitDB(UNIT_WARRIOR), W1.location, 0, W2);
+	CreateUnit(H, UnitDB(UNIT_WARRIOR), W1.location, 0, W3);
+	GetArmyFromUnit(W1, army);
+	Event:GroupOrder(army);
+	TestCheck(army.size == 3, "setup: the warriors are one army (%d units)", army.size);
+	TestLog("city of %d pop at (%d,%d), the army moves in direction %d", TARGET.population, TARGET_LOC.x, TARGET_LOC.y, DIR);
+
+	Event:MoveToOrder(army, DIR);
+}
+
+void_f TestTurn(int_t round)
+{
+	city_t c;
+	int_t d;
+	location_t loc;
+
+	if (round == 1) {
+		TestCheck(LIBERATED, "setup: the army captured the city and liberated it");
+		TestCheck(TARGET.owner == 0, "setup: the city belongs to the barbarians (owner %d)", TARGET.owner);
+		TestCheck(IsAt(W1, HOME_LOC) && IsAt(W2, HOME_LOC) && IsAt(W3, HOME_LOC),
+		          "the warriors are player 1's and were sent to its city (%d, %d, %d)",
+		          IsAt(W1, HOME_LOC), IsAt(W2, HOME_LOC), IsAt(W3, HOME_LOC));
+
+		// order them out of the city to a free land tile
+		BEFORE_MOVE = HOME_LOC;
+		for (d = 0; d < 8; d = d + 1) {
+			if (GetNeighbor(BEFORE_MOVE, d, loc)) {
+				if (!IsWater(loc) && UnitsInCell(loc) == 0 && !GetCityByLocation(loc, c)) {
+					DIR = d;
+				}
+			}
+		}
+		TestCheck(CreateUnit(H, UnitDB(UNIT_WARRIOR), BEFORE_MOVE, 0, CONTROL), "setup: a fourth warrior in the city");
+		ORDER_ROUND = round;
+	}
+
+	if (round == 3) {
+		TestCheck(ORDERED, "setup: the move orders were given");
+		TestCheck(CONTROL.valid && !IsAt(CONTROL, BEFORE_MOVE), "setup: the fourth warrior moved when ordered");
+		TestCheck(W1.valid && !IsAt(W1, BEFORE_MOVE), "warrior 1 moved when ordered");
+		TestCheck(W2.valid && !IsAt(W2, BEFORE_MOVE), "warrior 2 moved when ordered");
+		TestCheck(W3.valid && !IsAt(W3, BEFORE_MOVE), "warrior 3 moved when ordered");
+		TestFinish();
+	}
+}

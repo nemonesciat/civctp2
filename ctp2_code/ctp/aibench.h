@@ -75,5 +75,9 @@ void scentest_Finish();
 // A SLIC parse or run time error; returns true if the test reported it (no
 // dialog needed).
 bool scentest_SlicError(char const * text);
+// A message (SLIC messagebox) was shown to the player; counted for
+// TestMessages.
+void scentest_Message(char const * name, sint32 player);
+sint32 scentest_MessageCount(char const * name, sint32 player);
 
 #endif

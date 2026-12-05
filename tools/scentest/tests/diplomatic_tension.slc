@@ -1,0 +1,99 @@
+// civctp2 #208: "Diplomatic tension possibly not working". Killing a foreign
+// diplomat did not change the regard icons of its owner.
+//
+// "Diplomatic tension" is the message TANoKillCivilian ("Attacking the ...
+// has caused diplomatic tension"): KillUnitRegardEvent (regardevent.cpp)
+// gives the owner of a civilian unit killed alone outside a city, by a
+// player it is not (or only since this round) at war with, a regard event
+// AttackCivilianRegardCost (-25) against the killer, and every player loses
+// AttackCivilianTrustCost (-25) trust in the killer (diplomacy.txt).
+//
+// Setup: player 2's diplomat stands alone outside cities, player 1's
+// warrior next to it attacks it (Event:Battle, what an attack order ends
+// in). The players have contact and are at peace, so the attack is also a
+// preemptive attack (PreemptiveAttackRegardCost -10, ...TrustCost -20) and
+// player 2 declares war. The checks: the diplomat is dead, player 1 got the
+// message, player 2's regard and trust for player 1 went down, the trust by
+// more than the preemptive attack alone.
+
+int_t P;                // the killer
+int_t V;                // the owner of the diplomat
+unit_t DIPLOMAT;
+unit_t WARRIOR;
+location_t DIP_LOC;
+int_t REGARD_BEFORE;
+int_t TRUST_BEFORE;
+int_t SAFETY_BEFORE;
+
+// player's units at a location
+int_f UnitsOfPlayerAt(int_t owner, location_t loc)
+{
+	int_t i;
+	int_t n;
+	unit_t u;
+
+	n = 0;
+	for (i = 0; i < UnitsInCell(loc); i = i + 1) {
+		GetUnitFromCell(loc, i, u);
+		if (u.owner == owner) {
+			n = n + 1;
+		}
+	}
+	return n;
+}
+
+void_f TestSetup()
+{
+	unit_t settler;
+	location_t loc;
+	army_t army;
+
+	P = 1;
+	V = 2;
+	DetachRobot(P);         // the human player, as in the issue
+	Event:ContactMade(P, V);
+	Event:ContactMade(V, P);
+
+	GetUnitByIndex(P, 0, settler);
+	loc = settler.location;
+	TestCheck(CreateUnit(V, UnitDB(UNIT_DIPLOMAT), loc, 3, DIPLOMAT), "setup: player 2 has a diplomat");
+	TestCheck(CreateUnit(P, UnitDB(UNIT_WARRIOR), DIPLOMAT.location, 1, WARRIOR), "setup: player 1 has a warrior next to it");
+	DIP_LOC = DIPLOMAT.location;
+	TestCheck(UnitsInCell(DIP_LOC) == 1, "setup: the diplomat is alone");
+	TestCheck(TestMessageCount(P, "TANoKillCivilian") == 0, "setup: player 1 has no diplomatic tension message");
+	TestCheck(TurnsAtWar(V, P) < 1, "setup: the players are not at war (TurnsAtWar %d)", TurnsAtWar(V, P));
+
+	RecomputeRegard(V);
+	REGARD_BEFORE = GetPublicRegard(V, P, REGARD_EVENT_ALL);
+	SAFETY_BEFORE = GetPublicRegard(V, P, REGARD_EVENT_MILITARY_SAFETY);
+	TRUST_BEFORE  = GetTrust(V, P);
+	TestLog("before: regard %d (military safety %d), trust %d", REGARD_BEFORE, SAFETY_BEFORE, TRUST_BEFORE);
+
+	GetArmyFromUnit(WARRIOR, army);
+	Event:Battle(army, DIP_LOC);
+}
+
+void_f TestTurn(int_t round)
+{
+	int_t regard;
+	int_t safety;
+	int_t trust;
+
+	regard = GetPublicRegard(V, P, REGARD_EVENT_ALL);
+	safety = GetPublicRegard(V, P, REGARD_EVENT_MILITARY_SAFETY);
+	trust  = GetTrust(V, P);
+	TestLog("round %d: regard %d (military safety %d), trust %d, TurnsAtWar %d", round, regard, safety, trust, TurnsAtWar(V, P));
+
+	if (round == 1) {
+		TestCheck(UnitsOfPlayerAt(V, DIP_LOC) == 0, "setup: the diplomat was killed");
+		TestCheck(TestMessageCount(P, "TANoKillCivilian") == 1,
+		          "the killer got the diplomatic tension message (%d)", TestMessageCount(P, "TANoKillCivilian"));
+		TestCheck(regard <= REGARD_BEFORE - 25,
+		          "the owner's regard for the killer went down by the civilian cost: %d -> %d", REGARD_BEFORE, regard);
+		TestCheck(safety <= SAFETY_BEFORE - 25,
+		          "the military safety regard went down by the civilian cost: %d -> %d", SAFETY_BEFORE, safety);
+		TestCheck(trust <= TRUST_BEFORE - 20 - 25,
+		          "the owner's trust in the killer went down by the preemptive attack and the civilian cost: %d -> %d", TRUST_BEFORE, trust);
+		TestFinish();
+	}
+}

@@ -12,6 +12,10 @@ RuleSets setting of userprofile.txt: extra data folders take priority).
 Copies the DLLs, settings and scenario test start saves of the main bench
 (not its executables or results) to <worktree>/ctp2_code/ctp/x64-bench and the
 given executable as ctp2.exe. Run it again to update the executable.
+
+--units-flag UNIT_X:Flag (repeatable) gives a unit type a flag that no unit of
+the game has, for tests of features only mods use (e.g. CanCaptureTile): the
+bench gets its own Units.txt with the flag, on top of the other data.
 """
 
 import argparse
@@ -36,6 +40,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--exe', required=True, help='game executable to copy as ctp2.exe')
     ap.add_argument('--source', help='bench folder to copy from (default: the main checkout\'s)')
+    ap.add_argument('--units-flag', action='append', default=[], metavar='UNIT_X:Flag',
+                    help='give a unit type a flag in the bench\'s own Units.txt (for mod-only features)')
     args = ap.parse_args()
 
     main_root = main_checkout()
@@ -79,12 +85,34 @@ def main():
     with open(profile, encoding='latin-1', newline='') as f:
         lines = f.read().splitlines()
     rulesets = 'RuleSets=' + rel(os.path.join(CHECKOUT, 'ctp2_data'))
+    testdata = os.path.join(target, 'testdata')
+    if os.path.isdir(testdata):
+        shutil.rmtree(testdata)
+    if args.units_flag:
+        units = os.path.join(CHECKOUT, 'ctp2_data', 'default', 'gamedata', 'Units.txt')
+        if not os.path.isfile(units):
+            units = os.path.join(main_root, 'ctp2_data', 'default', 'gamedata', 'Units.txt')
+        with open(units, 'rb') as f:
+            data = f.read()
+        nl = b'\r\n' if b'\r\n' in data else b'\n'
+        for spec in args.units_flag:
+            unit, flag = spec.split(':')
+            head = unit.encode() + b' {' + nl
+            if data.count(nl + head) != 1:
+                sys.exit('unit type %s not found in %s' % (unit, units))
+            data = data.replace(nl + head, nl + head + b'   ' + flag.encode() + nl)
+        os.makedirs(os.path.join(testdata, 'default', 'gamedata'))
+        with open(os.path.join(testdata, 'default', 'gamedata', 'Units.txt'), 'wb') as f:
+            f.write(data)
+        rulesets = 'RuleSets=' + rel(testdata) + ';' + rulesets[len('RuleSets='):]
     lines = [l for l in lines if not l.startswith('RuleSets=')] + [rulesets]
     with open(profile, 'w', encoding='latin-1', newline='\r\n') as f:
         f.write('\n'.join(lines) + '\n')
 
     print('bench folder %s: data %s with %s on top' % (target, rel(os.path.join(main_root, 'ctp2_data')),
                                                         rel(os.path.join(CHECKOUT, 'ctp2_data'))))
+    for spec in args.units_flag:
+        print('test data: %s' % spec)
     return 0
 
 
