@@ -172,10 +172,11 @@ The `ai_*` tests check AI decisions with a clear right answer, set up so that
 the map does not matter: the AI trades with few goods, takes an undefended
 city next to its army, defends a threatened city, settles its settlers, puts
 a big treasury and public works to use, does not attack a fortress with a
-warrior, puts a full treasury into research, and ends piracy on its routes.
+warrior, puts a full treasury into research, and ends piracy on its routes
+(cancelling the route, or killing the pirate next to its city).
 A FAIL is a gap of the AI, not of the harness: on the overhaul of December
-2026, `ai_trade_route_few_goods`, `ai_science_rich` and
-`ai_settle_second_city` fail (the first two have fixes on their own
+2026, `ai_trade_route_few_goods`, `ai_science_rich`, `ai_attack_pirate`
+and `ai_settle_second_city` fail (the first two have fixes on their own
 branches). `probes/probe_early_game.slc`
 is not a test: run on a benchmark start save, it logs every few rounds what
 each AI civilisation builds, produces and researches:
