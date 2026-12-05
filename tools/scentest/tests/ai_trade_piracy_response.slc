@@ -85,17 +85,22 @@ void_f TestTurn(int_t round)
 		PIRATED_ROUND = round;
 		TestCheck(1, "setup: the route is pirated by player %d (round %d)", PIRATE_P, round);
 	}
-	if (PIRATED_ROUND > 0 && round > PIRATED_ROUND && pirate != PIRATE_P) {
-		TestCheck(1, "round %d: the piracy ended (archer alive %d, route cost %d)", round, ARCHER.valid, TestTradeRoute(SOURCE, 0, 0));
+	if (ROUTE_DONE == 1 && !ARCHER.valid) {
+		TestCheck(1, "round %d: the AI killed the pirate (pirated from round %d)", round, PIRATED_ROUND);
 		TestFinish();
 	} else {
-		if (PIRATED_ROUND > 0 && round >= PIRATED_ROUND + 3) {
-			TestCheck(0, "the AI ends the piracy within three rounds (still pirated in round %d)", round);
+		if (PIRATED_ROUND > 0 && round > PIRATED_ROUND && pirate != PIRATE_P) {
+			TestCheck(1, "round %d: the piracy ended (archer alive %d, route cost %d)", round, ARCHER.valid, TestTradeRoute(SOURCE, 0, 0));
 			TestFinish();
 		} else {
-			if (round >= 6) {
-				TestCheck(0, "setup: the route was pirated");
+			if (PIRATED_ROUND > 0 && round >= PIRATED_ROUND + 3) {
+				TestCheck(0, "the AI ends the piracy within three rounds (still pirated in round %d)", round);
 				TestFinish();
+			} else {
+				if (round >= 6) {
+					TestCheck(0, "setup: the route was pirated");
+					TestFinish();
+				}
 			}
 		}
 	}
