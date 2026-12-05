@@ -186,6 +186,18 @@ terminal:
 
 The game is built to `ctp2_code\ctp\x64\ctp2.exe`. Run it from that folder.
 
+**Faster builds in a git worktree.** A new worktree has no build outputs, so the solution
+first compiles every library (FFmpeg, anet, tiff, zlib, FreeType, map generators, the
+database generator): 15 to 30 minutes. Once the main checkout has been built, copy its
+library outputs instead and build only the game (about two minutes):
+
+```powershell
+py -3.13 -I tools/build/prime_worktree.py <worktree> --build --jobs 4
+```
+
+`--jobs` caps the parallel compiles. Build the whole solution instead when a branch changes
+one of the libraries.
+
 | Configuration | Use it for |
 |---|---|
 | `Final-SDL` | Playing; optimized. |
