@@ -1,0 +1,39 @@
+// AI: does not pay war readiness in peacetime.
+// Military readiness sets the support cost of units (govern.txt: at war
+// 100%, alert 75%, peace 50%) and their hit points (100%, 80%, 50%). The
+// strategies ask for war readiness (ReadinessLevel 2) from the first turn,
+// so an AI at peace with everybody pays full unit support all the time.
+//
+// Setup: player 1 (AI) has two cities and a few units and is at war with
+// nobody. Within two rounds its readiness should be below war (alert or
+// peace).
+
+int_t P;
+city_t CITY_A;
+city_t CITY_B;
+
+void_f TestSetup()
+{
+	unit_t settler;
+	unit_t u;
+
+	P = 1;
+	AddGold(P, 500);
+	GetUnitByIndex(P, 0, settler);
+	TestCheck(CreateCity(P, settler.location, 0, CITY_A), "setup: city A");
+	TestCheck(CreateCity(P, settler.location, 4, CITY_B), "setup: city B");
+	CreateUnit(P, UnitDB(UNIT_WARRIOR), CITY_A.location, 0, u);
+	CreateUnit(P, UnitDB(UNIT_WARRIOR), CITY_B.location, 0, u);
+}
+
+void_f TestTurn(int_t round)
+{
+	TestLog("round %d: readiness %d (0 peace, 1 alert, 2 war)", round, TestPlayerInfo(P, 3));
+	if (round == 1) {
+		TestCheck(AtWarCount(P) == 0, "setup: player %d is at war with nobody (%d)", P, AtWarCount(P));
+	}
+	if (round == 2) {
+		TestCheck(TestPlayerInfo(P, 3) < 2, "at peace, the AI is not at war readiness (%d)", TestPlayerInfo(P, 3));
+		TestFinish();
+	}
+}
