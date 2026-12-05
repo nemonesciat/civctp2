@@ -394,6 +394,21 @@ highlights a tile and quits. Checked 2026-12-04 on a 120-turn game: all levels d
 level, panning at the default level 35 ms a frame with HD terrain against 34 ms
 without (the frame pacing, not the drawing, sets this).
 
+**Redrawing one tile** (`TiledMap::RedrawTile`, called when a tile is seen or fogged,
+changes terrain, improvements or owner) used to redraw a few tiles around it in its
+own order, so the hats of the tiles below (forest, hills, mountains rise into the
+tiles above them) were cut along the redrawn diamonds, and hats drawn again over an
+old base darkened their shadows once more; the next full redraw put them back, so
+coasts and hills flickered between two looks as units moved. This was the same
+without HD terrain and at `UIScale=1`. It now redraws every tile that reaches into
+the tile's rectangle in the order of a full redraw (bases, hats, borders,
+improvements) and keeps what that draws outside the rectangle as it was.
+`aibench:40 aibenchseed:42 roundshots:2 framedump:shots/x_` on
+`start2_large8.c2g` dumps each second round as drawn and after a full redraw:
+checked 2026-12-04, 18 of 19 pairs differed before (up to 10 464 pixels at 4K, hats
+cut along tile edges), afterwards 1 pair by 1 to 4 pixels (a border corner), at
+4K with and without HD terrain and at 1920 x 1080 with `UIScale=1`.
+
 Known limits: the HD tiles are upscaled originals, not new art; text drawn with the
 map font into the map (stack numbers, turn counts, the fortify "F") keeps its pixel
 size, so it is half as large relative to the tiles at the HD levels; the tile

@@ -24,6 +24,7 @@ turn, and compares two sets of games, so that AI changes can be measured.
   | `mapshots` | with `framedump`: a scripted tour of the map (every zoom level dumped, a tile picking check, a pan timing), then quit; log in `<prefix>log.txt` (see doc/HIGHRES.md, HD terrain) |
   | `uishots` | with `framedump`: frame dumps of the control panel with a unit selected and of Great Library pages (the unit, a building, a wonder, an advance), the city window and a message box, then quit; log in `<prefix>log.txt` (see doc/HIGHRES.md, HD map icons) |
   | `menushots` | with `framedump`: frame dumps of the main menu and of a message box over it, then quit (no save needed; add `nointromovie`); see doc/HIGHRES.md, Text |
+  | `roundshots:<n>` | with `aibench` and `framedump`: every n-th round, hold the game and dump the frame as the game's own redraws left it, then again after a full redraw (`Refresh`); the two must be identical (checks `TiledMap::RedrawTile`, see doc/HIGHRES.md, HD terrain) |
   | `cursordump:<folder>` | save every mouse cursor at every size (`CursorScale` 75, 100, 150) as a BMP to `<folder>` (works without the benchmark too; see `doc/HIGHRES.md`) |
 
   The game finds `-l` and `-s` anywhere in its command line, so no other argument may
