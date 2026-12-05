@@ -168,7 +168,7 @@ double SettleMap::ComputeSettleValue(const MapPoint & pos, const Unit &city) con
 //              the trade routes it allows. Water tiles count three quarters:
 //              before harbours they feed a city poorly, so a desert coast
 //              (mostly ocean) is a poor site. Half was measured as well:
-//              fewer coastal cities and 2.5% fewer advances by turn 150.
+//              2.5% fewer advances by turn 150 in the AI benchmark.
 //
 //              The terrain's Score (terrain.txt) is no longer used: it valued
 //              beach and ocean above every land tile and a good only as much
