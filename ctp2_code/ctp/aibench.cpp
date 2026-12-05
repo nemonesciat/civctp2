@@ -77,6 +77,8 @@
 #include "WonderRecord.h"           // g_theWonderDB
 #include "greatlibrary.h"           // g_greatLibrary
 #include "screenutils.h"            // open_GreatLibrary
+#include "citywindow.h"             // CityWindow (uishots)
+#include "MessageBoxDialog.h"       // uishots, menushots
 
 extern BOOL             gDone;
 extern C3UI *           g_c3ui;
@@ -93,6 +95,7 @@ int  g_windowHeight     = 0;
 char g_frameDumpPrefix[_MAX_PATH] = "";
 bool g_mapShots         = false;
 bool g_uiShots          = false;
+bool g_menuShots        = false;
 char g_cursorDumpFolder[_MAX_PATH] = "";
 
 namespace
@@ -597,6 +600,10 @@ void aibench_ParseCommandLine(const char * cmdLine)
 	{
 		g_uiShots = true;
 	}
+	if (GetOption(cmdLine, "menushots", value, sizeof(value)))
+	{
+		g_menuShots = true;
+	}
 
 	if (GetOption(cmdLine, "aibench:", value, sizeof(value)))
 	{
@@ -944,6 +951,13 @@ namespace
 	sint32 s_usStep = 0;
 	sint32 s_usWait = 0;
 
+	// Text for the message boxes of uishots and menushots: long enough to
+	// wrap, with kerning pairs and mixed case.
+	char const * const k_SHOTS_MESSAGE =
+		"This version of Call To Power 2 was developed at http://apolyton.net. "
+		"AVAILABLE: Tower, Wave, Yearly Total, \"Quoted\" text, 1,234.56 gold; "
+		"the quick brown fox jumps over the lazy dog.";
+
 	void UsDump(char const * what)
 	{
 		MsLog("frame %s", what);
@@ -1077,12 +1091,110 @@ void uishots_Frame()
 		s_usStep = 10;
 		break;
 	case 10:
+	{
 		close_GreatLibrary();
+		Player * player = g_player[g_selected_item->GetVisiblePlayer()];
+		if (player && player->m_all_cities && player->m_all_cities->Num() > 0)
+		{
+			CityWindow::Display(player->m_all_cities->Access(0));
+			MsLog("city window");
+		}
+		else
+		{
+			MsLog("no city");
+		}
+		s_usWait = 60;
+		s_usStep = 11;
+		break;
+	}
+	case 11:
+		UsDump("city");
+		s_usWait = 10;
+		s_usStep = 12;
+		break;
+	case 12:
+		CityWindow::Hide();
+		s_usWait = 10;
+		s_usStep = 13;
+		break;
+	case 13:
+		MessageBoxDialog::Query(k_SHOTS_MESSAGE, "UiShotsMessage");
+		s_usWait = 30;
+		s_usStep = 14;
+		break;
+	case 14:
+		UsDump("message");
+		s_usWait = 10;
+		s_usStep = 15;
+		break;
+	case 15:
 		MsLog("done");
 		if (s_msLog) fclose(s_msLog);
 		s_msLog = NULL;
 		gDone = TRUE;
-		s_usStep = 11;
+		s_usStep = 16;
+		break;
+	default:
+		break;
+	}
+}
+
+//----------------------------------------------------------------------------
+// menushots (with framedump:<prefix>): frame dumps of the start screen, for
+// testing interface text (doc/HIGHRES.md). Without a game loaded it waits
+// for the main menu to settle, dumps it, opens a message box over it, dumps
+// again and quits. Results go to <prefix>log.txt.
+//----------------------------------------------------------------------------
+namespace
+{
+	sint32 s_mnStep = 0;
+	sint32 s_mnWait = 0;
+}
+
+void menushots_Frame()
+{
+	if (!g_menuShots || !g_frameDumpPrefix[0] || !g_c3ui) return;
+	if (g_civApp && g_civApp->IsGameLoaded()) return;
+
+	if (s_mnWait > 0)
+	{
+		--s_mnWait;
+		return;
+	}
+
+	switch (s_mnStep)
+	{
+	case 0:
+	{
+		char path[_MAX_PATH];
+		snprintf(path, sizeof(path), "%slog.txt", g_frameDumpPrefix);
+		s_msLog = fopen(path, "w");
+		MsLog("menushots");
+		s_mnWait = 90;
+		s_mnStep = 1;
+		break;
+	}
+	case 1:
+		UsDump("menu");
+		s_mnWait = 10;
+		s_mnStep = 2;
+		break;
+	case 2:
+		MessageBoxDialog::Query(k_SHOTS_MESSAGE, "MenuShotsMessage");
+		s_mnWait = 30;
+		s_mnStep = 3;
+		break;
+	case 3:
+		UsDump("menu_message");
+		s_mnWait = 10;
+		s_mnStep = 4;
+		break;
+	case 4:
+		MsLog("done");
+		if (s_msLog) fclose(s_msLog);
+		s_msLog = NULL;
+		gDone = TRUE;
+		s_mnStep = 5;
 		break;
 	default:
 		break;
@@ -1092,7 +1204,8 @@ void uishots_Frame()
 void aibench_Frame()
 {
 	mapshots_Frame();
-	uishots_Frame();	if (!s_enabled || s_finished) return;
+	uishots_Frame();
+	menushots_Frame();	if (!s_enabled || s_finished) return;
 	if (!g_civApp || !g_civApp->IsGameLoaded() || !g_gevManager || !g_director || !g_selected_item)
 		return;
 

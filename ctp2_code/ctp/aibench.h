@@ -37,8 +37,12 @@
 //                          timing, then quit (aibench.cpp, mapshots_Frame).
 //   uishots                With framedump: frame dumps of the control panel
 //                          with a unit selected and of Great Library pages
-//                          (unit, building, wonder, advance), then quit
+//                          (unit, building, wonder, advance), the city
+//                          window and a message box, then quit
 //                          (aibench.cpp, uishots_Frame).
+//   menushots              With framedump: frame dumps of the start screen
+//                          (main menu) and of a message box over it, then
+//                          quit (aibench.cpp, menushots_Frame).
 //   cursordump:<folder>    Save every mouse cursor at every size (CursorScale
 //                          75, 100, 150) as a BMP to <folder>, to check the art
 //                          (see doc/HIGHRES.md). Works without the benchmark.
@@ -78,6 +82,7 @@ extern int  g_windowHeight;
 extern char g_frameDumpPrefix[];
 extern bool g_mapShots;
 extern bool g_uiShots;
+extern bool g_menuShots;
 
 // Folder to save the mouse cursors to (cursordump:<folder>), empty if off.
 extern char g_cursorDumpFolder[];
