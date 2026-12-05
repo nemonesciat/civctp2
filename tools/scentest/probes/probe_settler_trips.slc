@@ -1,0 +1,98 @@
+// Probe (not a test): how long AI settlers live before they found a city and
+// how far from the civilisation's other cities they settle. Every round each
+// AI civilisation's settlers are counted (settler-turns); when a civilisation
+// has a new city, its distance to the nearest older city is logged. By
+// Little's law, settler-turns / cities founded is the average time from a
+// settler being built to its city.
+// Run on a benchmark start save:
+//   run.py probes/probe_settler_trips.slc --save start1_medium8 --turns 82
+
+int_t SETTLER_TURNS[8];
+int_t FOUNDED[8];
+int_t CITIES[8];
+int_t DIST_SUM;
+int_t DIST_N;
+
+void_f TestSetup()
+{
+	int_t p;
+	for (p = 1; p < 8; p = p + 1) {
+		SETTLER_TURNS[p] = 0;
+		FOUNDED[p] = 0;
+		CITIES[p] = -1;
+	}
+	DIST_SUM = 0;
+	DIST_N = 0;
+	TestLog("probe start");
+}
+
+void_f TestTurn(int_t round)
+{
+	int_t p;
+	int_t i;
+	int_t n;
+	int_t d;
+	int_t best;
+	int_t totalTurns;
+	int_t totalFounded;
+	city_t c;
+	city_t o;
+	location_t lc;
+	location_t lo;
+	unit_t su;
+	location_t sl;
+	int_t k;
+	int_t nu;
+
+	for (p = 1; p < 8; p = p + 1) {
+		if (IsPlayerAlive(p)) {
+			n = TestPlayerInfo(p, 8);
+			if (CITIES[p] >= 1) {
+				if (n > CITIES[p]) {
+					FOUNDED[p] = FOUNDED[p] + n - CITIES[p];
+					GetCityByIndex(p, n - 1, c);
+					lc = c.location;
+					best = 100000;
+					for (i = 0; i < n - 1; i = i + 1) {
+						GetCityByIndex(p, i, o);
+						lo = o.location;
+						d = SquaredDistance(lc, lo);
+						if (d < best) {
+							best = d;
+						}
+					}
+					DIST_SUM = DIST_SUM + best;
+					DIST_N = DIST_N + 1;
+					TestLog("round %d player %d: city %d founded, squared distance to nearest own city %d, settler-turns so far %d",
+					        round, p, n, best, SETTLER_TURNS[p]);
+				}
+			}
+			CITIES[p] = n;
+			if (round >= 30) {
+				nu = TestPlayerInfo(p, 2);
+				for (k = 0; k < nu; k = k + 1) {
+					GetUnitByIndex(p, k, su);
+					if (su.type == UnitDB(UNIT_SETTLER)) {
+						sl = su.location;
+						TestLog("round %d player %d settler %d at (%d,%d), site value %d",
+						        round, p, k, sl.x, sl.y, TestSettleValue(sl, p));
+					}
+				}
+			}
+			SETTLER_TURNS[p] = SETTLER_TURNS[p] + TestPlayerInfo(p, 5);
+		}
+	}
+	if (round >= 80) {
+		totalTurns = 0;
+		totalFounded = 0;
+		for (p = 1; p < 8; p = p + 1) {
+			totalTurns = totalTurns + SETTLER_TURNS[p];
+			totalFounded = totalFounded + FOUNDED[p];
+			TestLog("player %d: %d cities founded after the first, %d settler-turns", p, FOUNDED[p], SETTLER_TURNS[p]);
+		}
+		TestLog("total: %d cities founded, %d settler-turns, mean squared distance %d",
+		        totalFounded, totalTurns, DIST_SUM / (DIST_N + (DIST_N == 0)));
+		TestCheck(1, "probe done");
+		TestFinish();
+	}
+}

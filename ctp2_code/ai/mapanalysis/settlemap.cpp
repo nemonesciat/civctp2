@@ -379,8 +379,25 @@ sint32 SettleMap::CountSettleTargets(const PLAYER_INDEX &playerId, bool isWater,
 	return count;
 }
 
+namespace
+{
+	// Whether a settle target is one of the kept sites.
+	struct IsKeptTarget
+	{
+		explicit IsKeptTarget(std::vector<MapPoint> const & kept) : m_kept(kept) {}
+
+		bool operator()(SettleMap::SettleTarget const & target) const
+		{
+			return std::find(m_kept.begin(), m_kept.end(), target.m_pos) != m_kept.end();
+		}
+
+		std::vector<MapPoint> const & m_kept;
+	};
+}
+
 void SettleMap::GetSettleTargets(const PLAYER_INDEX &playerId,
-                                 SettleMap::SettleTargetList & targets) const
+                                 SettleMap::SettleTargetList & targets,
+                                 std::vector<MapPoint> const & kept) const
 {
 	Player *player_ptr = g_player[playerId];
 	Assert(player_ptr);
@@ -467,6 +484,17 @@ void SettleMap::GetSettleTargets(const PLAYER_INDEX &playerId,
 	}
 
 	targets.sort(std::greater<SettleTarget>());
+
+	// Sites settlers are heading to go first (still in value order among
+	// themselves), so that the pass below keeps them and drops the tiles too
+	// close to them. Before, a settler's site vanished from the list when a
+	// tile next to it became a little better (fog lifting, a border growing),
+	// and the settler was sent elsewhere: settlers turned back and forth and
+	// took about 10 turns from being built to founding a city.
+	if (!kept.empty())
+	{
+		std::stable_partition(targets.begin(), targets.end(), IsKeptTarget(kept));
+	}
 
 	sint16 max_water_cont = g_theWorld->GetMaxWaterContinent() - g_theWorld->GetMinWaterContinent();
 	sint16 max_land_cont  = g_theWorld->GetMaxLandContinent () - g_theWorld->GetMinLandContinent ();

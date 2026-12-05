@@ -40,6 +40,7 @@
 #define __SETTLE_MAP_H__
 
 #include <list>
+#include <vector>
 
 class SettleMap;
 
@@ -81,8 +82,12 @@ public:
 
 	void HandleCityGrowth(const Unit & city, sint32 oldSizeIndex);
 
+	// kept: sites settlers are already on their way to. Each one still valid
+	// stays a target ahead of better tiles near it, so that a settler is not
+	// sent elsewhere when the best tile of an area moves by a step.
 	void GetSettleTargets(const PLAYER_INDEX &player,
-	                      SettleMap::SettleTargetList & targets) const;
+	                      SettleMap::SettleTargetList & targets,
+	                      std::vector<MapPoint> const & kept = std::vector<MapPoint>()) const;
 
 	bool HasSettleTargets(const PLAYER_INDEX &player, bool isWater) const;
 	/// Settle targets the player knows (land or water), up to maxCount.

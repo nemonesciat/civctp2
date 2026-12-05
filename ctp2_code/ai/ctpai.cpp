@@ -1882,9 +1882,29 @@ void CtpAi::AddSettleTargets(const PLAYER_INDEX playerId)
 	if (player_ptr == NULL)
 		return;
 
+	// The sites settlers are already on their way to: they stay targets while
+	// they are still worth settling (SettleMap::GetSettleTargets).
+	std::vector<MapPoint> kept;
+	for (sint16 goal_element = 0; goal_element < strategy.GetNumGoalElement(); goal_element++)
+	{
+		GOAL_TYPE goal_type = static_cast<GOAL_TYPE>(strategy.GetGoalElement(goal_element)->GetGoalIndex());
+		if ( !g_theGoalDB->Get(goal_type)->GetTargetTypeSettleLand() &&
+		     !g_theGoalDB->Get(goal_type)->GetTargetTypeSettleSea() )
+			continue;
+
+		Scheduler::Sorted_Goal_List goals = scheduler.GetGoalsOfType(goal_type);
+		for (Scheduler::Sorted_Goal_Iter it = goals.begin(); it != goals.end(); ++it)
+		{
+			if (it->second->Get_Agent_Count() > 0)
+			{
+				kept.push_back(it->second->Get_Target_Pos());
+			}
+		}
+	}
+
 	Goal newGoal;
 	SettleMap::SettleTargetList targets;
-	SettleMap::s_settleMap.GetSettleTargets(playerId, targets);
+	SettleMap::s_settleMap.GetSettleTargets(playerId, targets, kept);
 
 	for (sint16 goal_element = 0; goal_element < strategy.GetNumGoalElement(); goal_element++)
 	{

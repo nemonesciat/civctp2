@@ -1,0 +1,31 @@
+// Probe (not a test): what is on and around a city site that AI settlers of
+// player 1 walk up to and then leave (start1_medium8, around (33,38)).
+// Logs, at the given rounds, each tile within 2: owner, units, terrain,
+// player 1's settle value.
+
+void_f TestSetup()
+{
+	TestLog("probe start");
+}
+
+void_f TestTurn(int_t round)
+{
+	location_t l;
+	int_t dx;
+	int_t dy;
+
+	if (round == 49 || round == 50 || round == 51 || round == 67) {
+		for (dy = -2; dy <= 2; dy = dy + 1) {
+			for (dx = -2; dx <= 2; dx = dx + 1) {
+				MakeLocation(l, 33 + dx, 38 + dy);
+				TestLog("round %d (%d,%d): owner %d, units %d, terrain %d, value %d",
+				        round, 33 + dx, 38 + dy, CellOwner(l), GetUnitsAtLocation(l),
+				        TerrainType(l), TestSettleValue(l, 1));
+			}
+		}
+	}
+	if (round >= 68) {
+		TestCheck(1, "probe done");
+		TestFinish();
+	}
+}
