@@ -52,7 +52,7 @@ Interface, audio and graphics.
         lopsided button art, a top-bar menu once seen staying on screen.
 - [x] **Interface:** known UI bugs: the wages slider (#27, already fixed upstream), the
       diplomacy outcome window (#245), piracy message (#221), pact targets (#231).
-      Still to check in play: #245, #221 and #231 (no test game had them yet).
+      Scenario tests confirm #221 and #231; #245 needs a manual check (it needs UI clicks).
 - [x] **Graphics:** sprite glitches: the Nuke's move animation (#394), corrupt rows in a stock
       sprite skipped (#454).
 - [x] **Map:** closer zoom levels, and the map drawn at full resolution with `UIScale`
@@ -71,8 +71,18 @@ Improve the experience, or build a new one on this foundation. Candidates:
     measurable difference to AI strength, and #239 (razing) is unfinished; all three are
     parked on `feature/ai-gaps`. Next time, start from where the AI is weak (slow
     expansion and research in the benchmark), not from the issue list.
-- **Gameplay and balance:** rule bugs (#389, #211, #236, #212), trade and piracy
-  (#117, #192, #215, #257), a balance pass on the tech tree, units and late game.
+- **Gameplay and balance:** trade and piracy features (#192, #215, #257), a balance pass
+  on the tech tree, units and late game.
+  - [x] Scenario tests (`tools/scentest`): a script sets up a situation in a small saved
+        game, plays one to three turns and checks the result. Every rule fix comes with
+        a test that fails before it and passes after.
+  - [x] Rule bugs: war discontent shown as 0 (#389), Central Matter Decompiler (#236),
+        no message for broken agreements (#162), first water city forgotten on load
+        (#212), Great Library texts of building-everywhere wonders (#211), piracy booty
+        with several pirates (#117), trade route bookkeeping (#453), `CanCaptureTile`
+        taking a whole territory (#73), and units unloaded into an empty enemy city not
+        capturing it (a regression). Tests show #208, #52, #54 and #334 already work.
+  - [ ] Check: a game ended when a civilisation lost its last city in test games.
 - **New and restored content:** the space layer from the first Call to Power (#356),
   plunder of conquered cities (#206), food trade (#196), new diplomacy options.
 - **Interface quality-of-life (done):** the advances still needed for the research goal
@@ -207,6 +217,8 @@ For Linux, see the upstream [README](README.md#building-on-linux).
 | Map labels | `feature/map-text` | City names and other map labels keep their interface size and stay crisp at every zoom level. |
 | Interface QoL | `feature/science-econ`, `feature/tile-city-info`, `feature/army-select`, `fix/menubar-state` | Research goal path, franchise production, trade route list, worked-tile shading, army stack label, box selection with group moves and orders, menu bar fixes. |
 | AI benchmark | `feature/ai-bench` | Command line options and scripts that let the AI play every civilisation and log statistics per turn, to measure AI changes. |
+| Scenario tests | `feature/scenario-tests` | Tests that set up a situation with SLIC and check it in a few turns; city window happiness with one decimal (#389); Central Matter Decompiler (#236). |
+| Rule bugs | `fix/bug-round-1` | #162, #212, #211, #117, #453, #73 and the unload capture regression, each with a scenario test. |
 | Crash fixes | `feature/crash-report` | A rare crash when the animated busy cursor changed on two threads at once; crashes now leave `crash.dmp` and `crash-stack.txt` next to the game. |
 
 ## Credits and licence
