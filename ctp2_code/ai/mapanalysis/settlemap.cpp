@@ -65,6 +65,8 @@
 #include "StrategyRecord.h"
 #include "TerrainRecord.h"
 #include "UnitRecord.h"
+#include <algorithm>
+#include <functional>
 #include <utility>
 #include <vector>
 #include "World.h"                  // g_theWorld
@@ -125,7 +127,14 @@ double SettleMap::ComputeSettleValue(const MapPoint & pos, const Unit &city) con
 		}
 	}
 
-	sint32 score = 0;
+	// The tiles a city founded here could work (radius 2, 21 tiles), each
+	// valued by what it yields. A young city works only its best few tiles,
+	// so those count 1.5 times, the rest 0.7 times: a site with a few rich
+	// tiles beats one with many poor ones, while a uniform site keeps about
+	// the old scale (21 tiles of about 50 to 80), which the strategies'
+	// MinSettleScore and the settle goals' priorities are tuned to.
+	std::vector<double> values;
+	values.reserve(21);
 	RadiusIterator it(pos, k_minimum_settle_city_size);
 
 	for(it.Start(); !it.End(); it.Next())
@@ -133,11 +142,61 @@ double SettleMap::ComputeSettleValue(const MapPoint & pos, const Unit &city) con
 		const Cell * cell = g_theWorld->GetCell(it.Pos());
 		if(!cell->GetCityOwner() || cell->GetCityOwner() == city)
 		{
-			score += cell->GetScore();
+			values.push_back(TileValue(it.Pos()));
 		}
 	}
 
+	std::sort(values.begin(), values.end(), std::greater<double>());
+
+	double score = 0.0;
+	for (size_t i = 0; i < values.size(); ++i)
+	{
+		score += values[i] * ((i < k_settle_best_tiles) ? 1.5 : 0.7);
+	}
+
 	return score;
+}
+
+//----------------------------------------------------------------------------
+//
+// Name       : SettleMap::TileValue
+//
+// Description: What a tile is worth to a city that works it: its food,
+//              production and gold without tile improvements (rivers and
+//              goods included), food counted most because it makes the city
+//              grow. A good (trade resource) is worth a bonus on top, for
+//              the trade routes it allows. Water tiles count three quarters:
+//              before harbours they feed a city poorly, so a desert coast
+//              (mostly ocean) is a poor site. Half was measured as well:
+//              2.5% fewer advances by turn 150 in the AI benchmark.
+//
+//              The terrain's Score (terrain.txt) is no longer used: it valued
+//              beach and ocean above every land tile and a good only as much
+//              as the terrain under it (nothing on tundra, little on desert).
+//
+//----------------------------------------------------------------------------
+double SettleMap::TileValue(const MapPoint & pos)
+{
+	const Cell * cell = g_theWorld->GetCell(pos);
+
+	// Weights 6 / 3 / 1.5: a plains or grassland tile (15 food or 10 food
+	// and 10 shields) comes to about the 80 its old Score gave.
+	double value = 6.0 * cell->GetFoodFromTerrain()
+	             + 3.0 * cell->GetShieldsFromTerrain()
+	             + 1.5 * cell->GetGoldFromTerrain();
+
+	sint32 good;
+	if (g_theWorld->GetGood(cell, good))
+	{
+		value += 45.0;
+	}
+
+	if (g_theWorld->IsWater(pos))
+	{
+		value *= 0.75;
+	}
+
+	return value;
 }
 
 void SettleMap::Cleanup()

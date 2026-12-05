@@ -45,6 +45,7 @@ class SettleMap;
 
 sint32 const    k_minimum_settle_city_size  = 2;
 sint16 const    k_targets_per_continent     = 25;
+size_t const    k_settle_best_tiles         = 8;    // tiles a young city works
 
 #include "mapgrid.h"
 #include "MapPoint.h"
@@ -85,6 +86,13 @@ public:
 	bool CanSettlePos(const MapPoint & rc_pos) const;
 
 	double GetValue(const MapPoint & rc_pos) const;
+
+	/// The settle value of a site computed now from the map (not the stored
+	/// one), for scenario tests (TestSettleValue).
+	double ComputeSiteValue(const MapPoint & pos) const { return ComputeSettleValue(pos, Unit()); }
+
+	/// What one tile is worth to a city founded nearby (see settlemap.cpp).
+	static double TileValue(const MapPoint & pos);
 
 private:
 	SettleMap();

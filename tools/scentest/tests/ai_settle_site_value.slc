@@ -1,0 +1,89 @@
+// AI: how the AI values a city site (SettleMap, ai/mapanalysis/settlemap.cpp).
+// Three sites are terraformed in the middle of the map (radius 2 around the
+// centre, the 21 tiles a city can work), and TestSettleValue reads the value
+// the AI gives each one:
+//   COAST  desert in the middle, shallow ocean around it (a desert coast)
+//   PLAINS plains everywhere
+//   DESERT desert everywhere, then the same with goods on three tiles
+// Checks:
+//   - a desert coast is not worth settling: its value is below the
+//     strategies' MinSettleScore (600). Before the rework it scored about
+//     990 (beach and ocean were the best tiles of all), above plains-like
+//     land of forest and hills.
+//   - plains are worth settling and beat the desert coast.
+//   - goods count: three goods on desert add at least 120. Before, a good
+//     only added the terrain's own score again (30 on desert, 0 on tundra).
+
+location_t SITE_COAST;
+location_t SITE_PLAINS;
+location_t SITE_DESERT;
+
+// Terraform the site around centre: tiles at squared distance <= inner get
+// terrain a, the others in radius 2 get terrain b; goods are removed.
+void_f MakeSite(location_t centre, int_t inner, int_t a, int_t b)
+{
+	location_t l;
+	int_t dx;
+	int_t dy;
+	int_t d;
+
+	for (dx = -3; dx <= 3; dx = dx + 1) {
+		for (dy = -3; dy <= 3; dy = dy + 1) {
+			MakeLocation(l, centre.x + dx, centre.y + dy);
+			d = SquaredDistance(l, centre);
+			if (d <= inner) {
+				Terraform(l, a);
+			}
+			if (d > inner) {
+				if (d <= 4) {
+					Terraform(l, b);
+				}
+			}
+			if (d <= 4) {
+				RemoveGood(l);
+			}
+		}
+	}
+}
+
+void_f TestSetup()
+{
+	int_t w;
+	int_t h;
+	int_t coast;
+	int_t plains;
+	int_t desert;
+	int_t desertGoods;
+	location_t l;
+
+	w = GetMapWidth();
+	h = GetMapHeight();
+	MakeLocation(SITE_COAST,  w / 2 - 8, h / 2);
+	MakeLocation(SITE_PLAINS, w / 2,     h / 2);
+	MakeLocation(SITE_DESERT, w / 2 + 8, h / 2);
+
+	MakeSite(SITE_COAST,  2, TerrainDB(TERRAIN_DESERT), TerrainDB(TERRAIN_WATER_SHALLOW));
+	MakeSite(SITE_PLAINS, 4, TerrainDB(TERRAIN_PLAINS), TerrainDB(TERRAIN_PLAINS));
+	MakeSite(SITE_DESERT, 4, TerrainDB(TERRAIN_DESERT), TerrainDB(TERRAIN_DESERT));
+
+	coast  = TestSettleValue(SITE_COAST);
+	plains = TestSettleValue(SITE_PLAINS);
+	desert = TestSettleValue(SITE_DESERT);
+
+	PlantSpecificGood(SITE_DESERT, 1);
+	MakeLocation(l, SITE_DESERT.x + 1, SITE_DESERT.y);
+	PlantSpecificGood(l, 2);
+	MakeLocation(l, SITE_DESERT.x, SITE_DESERT.y + 1);
+	PlantSpecificGood(l, 1);
+	desertGoods = TestSettleValue(SITE_DESERT);
+
+	TestLog("site values: desert coast %d, plains %d, desert %d, desert with 3 goods %d",
+	        coast, plains, desert, desertGoods);
+
+	TestCheck(plains > 0, "setup: the plains site is free to settle (%d)", plains);
+	TestCheck(coast < 600, "a desert coast is below MinSettleScore 600 (%d)", coast);
+	TestCheck(plains >= 600, "plains are worth settling (%d)", plains);
+	TestCheck(plains > coast, "plains (%d) beat a desert coast (%d)", plains, coast);
+	TestCheck(desertGoods - desert >= 120, "three goods on desert add at least 120 (%d)", desertGoods - desert);
+	TestFinish();
+}

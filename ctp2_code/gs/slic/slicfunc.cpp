@@ -8180,6 +8180,7 @@ SFN_ERROR Slic_TestAgreementTargets::Call(SlicArgList *args)
 }
 
 #include "AchievementTracker.h"
+#include "settlemap.h"                // TestSettleValue
 
 // TestAchievement(which, reload): 1 if the achievement (ACHIEVE_UNDERSEA_CITY
 // 0, ACHIEVE_SPACE_CITY 1) has been reached, else 0. reload 1: first replace
@@ -8356,6 +8357,21 @@ SFN_ERROR Slic_TestCityInfo::Call(SlicArgList *args)
 	}
 
 	m_result.m_int = value;
+	return SFN_ERROR_OK;
+}
+
+// TestSettleValue(location): the AI's settle value of a city site there,
+// computed now from the map (SettleMap::ComputeSiteValue), rounded.
+SFN_ERROR Slic_TestSettleValue::Call(SlicArgList *args)
+{
+	if (args->Count() != 1)
+		return SFN_ERROR_NUM_ARGS;
+
+	MapPoint pos;
+	if (!args->GetPos(0, pos))
+		return SFN_ERROR_TYPE_ARGS;
+
+	m_result.m_int = static_cast<sint32>(SettleMap::s_settleMap.ComputeSiteValue(pos) + 0.5);
 	return SFN_ERROR_OK;
 }
 
