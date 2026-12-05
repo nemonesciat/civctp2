@@ -44,6 +44,10 @@
 //
 // - Initialized local variables. (Sep 9th 2005 Martin Gühmann)
 // - Standardized code (May 21th 2006 Martin Gühmann)
+// - At UIScale > 1, lines laid out in real pixels with the advances of the
+//   font drawn; scaled fonts at exactly scale x the pixels per em; kerning;
+//   glyphs rendered oversampled for 65 levels of anti-aliasing (overhaul,
+//   2026, see doc/HIGHRES.md, Text).
 //
 //----------------------------------------------------------------------------
 
@@ -62,10 +66,32 @@
 #include "japanese.h"
 #endif
 
+extern sint32 g_uiScale;   // civ3_main.cpp: real pixels per interface pixel
+
 namespace
 {
     bool    SUPPORT_MBCS      = false;
     bool    SUPPORT_UNICODE   = false;
+
+    // Glyphs are rendered at k_OVERSAMPLE times their size (FreeType 1 adds
+    // its own 2 x 2 for gray levels, so 8 x 8 samples per pixel) and averaged
+    // down: 65 levels of coverage instead of FreeType 1's 5.
+    const sint32 k_OVERSAMPLE = 4;
+
+    // Divisions rounding down and up, for negative values too.
+    inline sint32 FloorDiv( sint32 a, sint32 b )
+    {
+        return ( a >= 0 ) ? a / b : -( ( -a + b - 1 ) / b );
+    }
+    inline sint32 CeilDiv( sint32 a, sint32 b )
+    {
+        return -FloorDiv( -a, b );
+    }
+
+    inline uint16 ReadU16( const uint8 *p )
+    {
+        return uint16( ( p[0] << 8 ) | p[1] );
+    }
 }
 
 sint32      aui_BitmapFont::s_bitmapFontRefCount    = 0;
@@ -143,7 +169,10 @@ AUI_ERRCODE aui_BitmapFont::InitCommon( const MBCHAR *descriptor )
 
 	memset( m_glyphs, 0, sizeof( m_glyphs ) );
 	memset( m_scaledFonts, 0, sizeof( m_scaledFonts ) );
+	memset( m_kernLeft, 0, sizeof( m_kernLeft ) );
 	m_curOffset = 0;
+	m_cellPad = 0;
+	m_ppem = 0;
 	m_maxHeight = 0;
 	m_baseLine = 0;
 	m_lineSkip = 0;
@@ -166,12 +195,13 @@ AUI_ERRCODE aui_BitmapFont::InitCommon( const MBCHAR *descriptor )
 		Assert( error == 0 );
 		if ( error ) return AUI_ERRCODE_HACK;
 
+		// Linear: the levels are averaged again (RasterizeGlyph).
 		static uint8 palette[ 5 ]=
 		{
 			0,
-			86,
+			64,
 			128,
-			170,
+			191,
 			255
 		};
 
@@ -301,6 +331,9 @@ AUI_ERRCODE aui_BitmapFont::Unload( void )
 		delete m_surfaceList->RemoveHead();
 
 	memset( m_glyphs, 0, sizeof( m_glyphs ) );
+	m_curOffset = 0;
+	m_kerning.clear();
+	memset( m_kernLeft, 0, sizeof( m_kernLeft ) );
 
 	if ( m_ttFace.z )
 	{
@@ -336,7 +369,12 @@ AUI_ERRCODE aui_BitmapFont::SetPointSize( sint32 pointSize )
 // diabled because SetPointSize needed in linux debug version before m_surfaceList is populated	Assert( !HasCached() );
 	if ( HasCached() ) return AUI_ERRCODE_HACK;
 
-	sint32 error = TT_Set_Instance_CharSize( m_ttInstance, pointSize * 64 );
+	// A scaled font (ScaledFont) has exactly scale x the pixels per em of its
+	// original: the point size alone would round the two sizes separately
+	// (10 points at 96 dpi: 13 pixels; 20 points: 27, not 26).
+	sint32 error = ( m_ppem > 0 )
+		? TT_Set_Instance_PixelSizes( m_ttInstance, uint16(m_ppem), uint16(m_ppem), pointSize * 64 )
+		: TT_Set_Instance_CharSize( m_ttInstance, pointSize * 64 );
 	Assert( error == 0 );
 	if ( error ) return AUI_ERRCODE_HACK;
 
@@ -388,7 +426,105 @@ AUI_ERRCODE aui_BitmapFont::SetPointSize( sint32 pointSize )
 	SetMaxHeight( m_baseLine + maxDescend / 64 );
 	SetLineSkip( m_maxHeight );
 
+	// The glyph cache has a few rows more than the line above and below, so
+	// that the anti-aliased edges of glyphs reaching past the line's
+	// (truncated) ascent and descent are kept.
+	m_cellPad = 2 + m_maxHeight / 16;
+
+	LoadKerning();
+
 	return AUI_ERRCODE_OK;
+}
+
+
+// Reads the font's kerning ('kern' table, format 0 subtables for horizontal
+// text) for the 256 characters, in pixels at the current size.
+void aui_BitmapFont::LoadKerning( void )
+{
+	m_kerning.clear();
+	memset( m_kernLeft, 0, sizeof( m_kernLeft ) );
+
+	TT_ULong const tag = MAKE_TT_TAG( 'k', 'e', 'r', 'n' );
+	TT_Long length = 0;
+	if ( TT_Get_Font_Data( m_ttFace, tag, 0, NULL, &length ) || length < 4 )
+		return;
+
+	std::vector<uint8> table( length );
+	if ( TT_Get_Font_Data( m_ttFace, tag, 0, &table[0], &length ) )
+		return;
+
+	// Glyph index -> characters, for the characters of this font.
+	std::vector< std::pair<uint16, uint8> > glyphChars;
+	for ( sint32 c = 32; c < 256; c++ )
+	{
+		uint16 const index = TT_Char_Index( m_ttCharMap, uint16(c) );
+		if ( index ) glyphChars.push_back( std::make_pair( index, uint8(c) ) );
+	}
+	std::sort( glyphChars.begin(), glyphChars.end() );
+	if ( glyphChars.empty() ) return;
+
+	if ( ReadU16( &table[0] ) != 0 ) return;   // not the Microsoft format
+	uint16 const nTables = ReadU16( &table[2] );
+	size_t offset = 4;
+
+	for ( uint16 t = 0; t < nTables && offset + 6 <= table.size(); t++ )
+	{
+		uint16 const subLength = ReadU16( &table[offset + 2] );
+		uint16 const coverage  = ReadU16( &table[offset + 4] );
+
+		// Format 0, horizontal, kerning values (not minimums), not
+		// cross-stream.
+		if ( ( coverage >> 8 ) == 0 && ( coverage & 0x07 ) == 0x01
+		&&   offset + 14 <= table.size() )
+		{
+			uint16 const nPairs = ReadU16( &table[offset + 6] );
+			size_t pos = offset + 14;
+			for ( uint16 i = 0; i < nPairs && pos + 6 <= table.size(); i++, pos += 6 )
+			{
+				uint16 const left  = ReadU16( &table[pos] );
+				uint16 const right = ReadU16( &table[pos + 2] );
+				sint16 const value = sint16( ReadU16( &table[pos + 4] ) );
+
+				sint32 const pixels = FloorDiv( TT_MulFix( value, m_ttInstanceMetrics.x_scale ) + 32, 64 );
+				if ( !pixels ) continue;
+
+				std::vector< std::pair<uint16, uint8> >::const_iterator l =
+					std::lower_bound( glyphChars.begin(), glyphChars.end(), std::make_pair( left, uint8(0) ) );
+				for ( ; l != glyphChars.end() && l->first == left; ++l )
+				{
+					std::vector< std::pair<uint16, uint8> >::const_iterator r =
+						std::lower_bound( glyphChars.begin(), glyphChars.end(), std::make_pair( right, uint8(0) ) );
+					for ( ; r != glyphChars.end() && r->first == right; ++r )
+					{
+						KernPair kp;
+						kp.pair   = uint16( ( l->second << 8 ) | r->second );
+						kp.pixels = sint16( pixels );
+						m_kerning.push_back( kp );
+						m_kernLeft[ l->second >> 3 ] |= uint8( 1 << ( l->second & 7 ) );
+					}
+				}
+			}
+		}
+
+		if ( subLength < 6 ) break;
+		offset += subLength;
+	}
+
+	std::sort( m_kerning.begin(), m_kerning.end() );
+}
+
+
+sint32 aui_BitmapFont::Kerning( MBCHAR left, MBCHAR right ) const
+{
+	uint8 const l = uint8(left);
+	if ( !( m_kernLeft[ l >> 3 ] & ( 1 << ( l & 7 ) ) ) ) return 0;
+
+	KernPair key;
+	key.pair   = uint16( ( l << 8 ) | uint8(right) );
+	key.pixels = 0;
+	std::vector<KernPair>::const_iterator i =
+		std::lower_bound( m_kerning.begin(), m_kerning.end(), key );
+	return ( i != m_kerning.end() && i->pair == key.pair ) ? i->pixels : 0;
 }
 
 
@@ -459,8 +595,6 @@ aui_BitmapFont::GlyphInfo *aui_BitmapFont::GetGlyphInfo( MBCHAR c )
 {
 	if ( !IsCached( c ) )
 	{
-		AUI_ERRCODE errcode = AUI_ERRCODE_OK;
-
 		GlyphInfo *gi = m_glyphs + (sint32)uint8(c);
 
 		if ( c == '\t' )
@@ -515,97 +649,11 @@ aui_BitmapFont::GlyphInfo *aui_BitmapFont::GetGlyphInfo( MBCHAR c )
 		Assert( error == 0 );
 		if ( error ) goto Error;
 
-		SetRect(
-			&gi->bbox,
-			(sint32)floor( (double)ttMetrics.bbox.xMin / 64.0 + 0.5 ),
-			ttMetrics.bbox.yMin / 64,
-			(sint32)floor( (double)ttMetrics.bbox.xMax / 64.0 + 0.5 ),
-			ttMetrics.bbox.yMax / 64 );
-
-		gi->bearingX = (sint16)floor( (double)ttMetrics.bearingX / 64.0 + 0.5 );
-		gi->bearingY = static_cast<sint16>(-ttMetrics.bearingY / 64);
 		gi->advance = (sint16)floor( (double)ttMetrics.advance / 64.0 + 0.5 );
 
-		uint32 nextOffset;
-		nextOffset = m_curOffset + gi->bbox.right - (gi->bbox.left < 0 ? gi->bbox.left : 0);
-
-		if ( !m_surfaceList->L()
-		||   nextOffset >= k_AUI_BITMAPFONT_SURFACEWIDTH )
-		{
-			aui_Surface *cache;
-
-			cache = new aui_Surface(
-				&errcode,
-				k_AUI_BITMAPFONT_SURFACEWIDTH,
-				m_maxHeight,
-				8 );
-			Assert( AUI_NEWOK(cache,errcode) );
-			if ( !AUI_NEWOK(cache,errcode) ) goto Error;
-
-			m_surfaceList->AddTail( cache );
-
-			nextOffset -= m_curOffset;
-			m_curOffset = 0;
-		}
-
-		gi->surface = m_surfaceList->GetTail();
-
-		OffsetRect(
-			&gi->bbox,
-			m_curOffset - gi->bbox.left,
-			m_baseLine - gi->bbox.top - gi->bbox.bottom );
-
-		TT_Raster_Map bitmap;
-		memset( &bitmap, 0, sizeof( bitmap ) );
-		bitmap.rows = gi->surface->Height();
-		bitmap.cols = gi->surface->Pitch();
-		bitmap.width = gi->surface->Width() - gi->bbox.left;
-		bitmap.flow = TT_Flow_Down;
-
-		bitmap.size = bitmap.rows * bitmap.cols;
-
-		RECT rect;
-		SetRect(
-			&rect,
-			gi->bbox.left,
-			0,
-			gi->surface->Width(),
-			bitmap.rows );
-
-		//	rect of gi->surface is "rocked".
-		//	bitmap.bitmap = ( top-left of rect in gi->surface.m_saveBuffer )
-		errcode = gi->surface->Lock( &rect, &bitmap.bitmap, 0 );
-		Assert( AUI_SUCCESS(errcode) );
-		if ( AUI_SUCCESS(errcode) )
-		{
-			TT_Outline ttOutline;
-			error = TT_Get_Glyph_Outline( ttGlyph, &ttOutline );
-			Assert( error == 0 );
-			if ( !error )
-			{
-
-				TT_Translate_Outline(
-					&ttOutline,
-					-ttMetrics.bbox.xMin,
-					( bitmap.rows - m_baseLine ) * 64 );
-
-				// copy pixcel map of font to gi->surface.m_saveBuffer
-				error = TT_Get_Outline_Pixmap(
-					s_ttEngine,
-					&ttOutline,
-					&bitmap );
-				Assert( error == 0 );
-			}
-
-			//	rect of gi->surface is "unrocked".
-			errcode = gi->surface->Unlock( bitmap.bitmap );
-			Assert( AUI_SUCCESS(errcode) );
-			if ( !AUI_SUCCESS(errcode) ) goto Error;
-		}
+		if ( !RasterizeGlyph( ttGlyph, gi ) ) goto Error;
 
 		TT_Done_Glyph( ttGlyph );
-
-		m_curOffset = nextOffset;
 
 		return gi;
 
@@ -615,6 +663,128 @@ aui_BitmapFont::GlyphInfo *aui_BitmapFont::GetGlyphInfo( MBCHAR c )
 	}
 	else
 		return m_glyphs + (sint32)uint8(c);
+}
+
+
+// Puts the loaded (scaled and hinted) glyph into the glyph cache and sets
+// gi's bbox (its place in the cache) and bearings. The cache's rows are the
+// line (m_maxHeight, baseline at m_baseLine) with m_cellPad rows above and
+// below. The outline is rendered at k_OVERSAMPLE times the size into a work
+// pixmap and averaged down, for smooth edges; hinted stems and edges stay on
+// whole pixels, so they stay sharp.
+bool aui_BitmapFont::RasterizeGlyph( TT_Glyph ttGlyph, GlyphInfo *gi )
+{
+	TT_Glyph_Metrics ttMetrics;
+	if ( TT_Get_Glyph_Metrics( ttGlyph, &ttMetrics ) ) return false;
+
+	sint32 const cellHeight   = m_maxHeight + 2 * m_cellPad;
+	sint32 const cellBaseLine = m_baseLine + m_cellPad;
+
+	// The glyph's pixels, rounded outwards (hinted glyphs are on whole
+	// pixels already).
+	sint32 const xMin = FloorDiv( ttMetrics.bbox.xMin, 64 );
+	sint32 const xMax = CeilDiv( ttMetrics.bbox.xMax, 64 );
+	sint32 const yMin = FloorDiv( ttMetrics.bbox.yMin, 64 );
+	sint32 const yMax = CeilDiv( ttMetrics.bbox.yMax, 64 );
+
+	sint32 const width  = std::min<sint32>( std::max<sint32>( 0, xMax - xMin ), k_AUI_BITMAPFONT_SURFACEWIDTH - 1 );
+	sint32 const top    = std::min<sint32>( std::max<sint32>( 0, cellBaseLine - yMax ), cellHeight );
+	sint32 const bottom = std::min<sint32>( std::max<sint32>( top, cellBaseLine - yMin ), cellHeight );
+	sint32 const height = bottom - top;
+
+	if ( !m_surfaceList->L()
+	||   m_curOffset + width + 1 > k_AUI_BITMAPFONT_SURFACEWIDTH )
+	{
+		AUI_ERRCODE errcode = AUI_ERRCODE_OK;
+		aui_Surface *cache = new aui_Surface(
+			&errcode,
+			k_AUI_BITMAPFONT_SURFACEWIDTH,
+			cellHeight,
+			8 );
+		Assert( AUI_NEWOK(cache,errcode) );
+		if ( !AUI_NEWOK(cache,errcode) )
+		{
+			delete cache;
+			return false;
+		}
+
+		m_surfaceList->AddTail( cache );
+		m_curOffset = 0;
+	}
+
+	gi->surface  = m_surfaceList->GetTail();
+	gi->bearingX = static_cast<sint16>( xMin );
+	gi->bearingY = static_cast<sint16>( top - cellBaseLine );
+	SetRect( &gi->bbox, m_curOffset, top, m_curOffset + width, bottom );
+
+	// One blank column between glyphs.
+	m_curOffset += width + 1;
+
+	if ( width <= 0 || height <= 0 ) return true;
+
+	TT_Outline ttOutline;
+	if ( TT_Get_Glyph_Outline( ttGlyph, &ttOutline ) ) return false;
+
+	// Work pixmap: the glyph's pixels, k_OVERSAMPLE times larger. The
+	// outline's origin goes to the pixmap's bottom left (pixel xMin and the
+	// bottom of the glyph's rows).
+	sint32 const workWidth  = width * k_OVERSAMPLE;
+	sint32 const workHeight = height * k_OVERSAMPLE;
+	sint32 const workPitch  = ( workWidth + 3 ) & ~3;
+	std::vector<uint8> work( workPitch * workHeight, 0 );
+
+	TT_Translate_Outline(
+		&ttOutline,
+		-xMin * 64,
+		-( cellBaseLine - bottom ) * 64 );
+
+	TT_Matrix enlarge;
+	enlarge.xx = k_OVERSAMPLE << 16;
+	enlarge.xy = 0;
+	enlarge.yx = 0;
+	enlarge.yy = k_OVERSAMPLE << 16;
+	TT_Transform_Outline( &ttOutline, &enlarge );
+
+	TT_Raster_Map pixmap;
+	pixmap.rows   = workHeight;
+	pixmap.cols   = workPitch;
+	pixmap.width  = workPitch;
+	pixmap.flow   = TT_Flow_Down;
+	pixmap.bitmap = &work[0];
+	pixmap.size   = workPitch * workHeight;
+
+	sint32 error = TT_Get_Outline_Pixmap( s_ttEngine, &ttOutline, &pixmap );
+	Assert( error == 0 );
+	if ( error ) return false;
+
+	uint8 *dest = NULL;
+	AUI_ERRCODE errcode = gi->surface->Lock( &gi->bbox, (LPVOID *)&dest, 0 );
+	Assert( AUI_SUCCESS(errcode) );
+	if ( !AUI_SUCCESS(errcode) ) return false;
+
+	sint32 const destPitch = gi->surface->Pitch();
+	sint32 const samples   = k_OVERSAMPLE * k_OVERSAMPLE;
+
+	for ( sint32 y = 0; y < height; y++ )
+	{
+		uint8 *destRow = dest + y * destPitch;
+		for ( sint32 x = 0; x < width; x++ )
+		{
+			uint32 sum = 0;
+			const uint8 *src = &work[ y * k_OVERSAMPLE * workPitch + x * k_OVERSAMPLE ];
+			for ( sint32 j = 0; j < k_OVERSAMPLE; j++, src += workPitch )
+			{
+				for ( sint32 i = 0; i < k_OVERSAMPLE; i++ )
+					sum += src[i];
+			}
+			destRow[x] = uint8( ( sum + samples / 2 ) / samples );
+		}
+	}
+
+	errcode = gi->surface->Unlock( dest );
+	Assert( AUI_SUCCESS(errcode) );
+
+	return AUI_SUCCESS(errcode);
 }
 
 #if defined(_JAPANESE)
@@ -1014,6 +1184,12 @@ AUI_ERRCODE aui_BitmapFont::DrawString(
 
 
 // Draw each single line on the screen from (**start) to (*stop)
+//
+// The line is laid out in layout pixels (see LayoutFont): logical pixels at
+// UIScale 1, real pixels at UIScale S > 1, with the advances and kerning of
+// the font that is drawn there, accumulated and converted to logical pixels
+// only for penPos (rounded up, so that a measured width covers the drawing).
+// Measuring (surface NULL) goes through the same steps as drawing.
 AUI_ERRCODE aui_BitmapFont::RenderLine(
 	aui_Surface *surface,
 	RECT *bound,
@@ -1039,9 +1215,21 @@ AUI_ERRCODE aui_BitmapFont::RenderLine(
 		if ( !bound ) return AUI_ERRCODE_INVALIDPARAM;
 	}
 
-	sint32 tabBase = penPos->x;
+	sint32 layoutScale = 1;
+	aui_BitmapFont *layoutFont = LayoutFont( &layoutScale );
+
+	// The pen in layout pixels.
+	sint32 pen = penPos->x * layoutScale;
+	sint32 tabBase = pen;
 	const MBCHAR *lastBreakPtr = NULL;
-	sint32 lastBreakPos = 0;
+	sint32 lastBreakPen = 0;
+	MBCHAR previous = 0;   // for kerning; 0 after tabs and backspaces
+
+#if !defined(_JAPANESE)
+	sint32 const wrapRight = bound ? bound->right * layoutScale : 0;
+#else
+	sint32 const wrapRight = bound ? ( bound->right - 12 ) * layoutScale : 0;
+#endif
 
 	if ( ascend ) *ascend = 0;
 	if ( descend ) *descend = 0;
@@ -1050,21 +1238,26 @@ AUI_ERRCODE aui_BitmapFont::RenderLine(
 	while ( ptr != stop )
 	{
 		GlyphInfo *gi = NULL;
+		GlyphInfo *lgi = NULL;
+		sint32 advance = 0;
+		bool fixedAdvance = false;
 
-		sint32 prevPenPos = penPos->x;
+		sint32 prevPen = pen;
 
 		switch ( *ptr )
 		{
 		case '\n':
 			*start = ptr + 1;
+			penPos->x = CeilDiv( pen, layoutScale );
 			return AUI_ERRCODE_OK;
 
 		case '\b':
-			gi = GetGlyphInfo(' ');
-			if (gi)
+			lgi = layoutFont->GetGlyphInfo(' ');
+			if (lgi)
 			{
-				penPos->x -= gi->advance;
+				pen -= lgi->advance;
 			}
+			previous = 0;
 			break;
 
 		case '\t':
@@ -1076,23 +1269,20 @@ AUI_ERRCODE aui_BitmapFont::RenderLine(
 				if ( !gi ) return AUI_ERRCODE_HACK;
 
 				sint32 tab = tabBase;
-				if ( m_tabSkip > 0 )
-				{
-					while ( (tab += m_tabSkip) <= penPos->x )
-						;
+				while ( (tab += m_tabSkip * layoutScale) <= pen )
+					;
 
-					tabBase = tab;
-					gi->advance = sint16(tab - penPos->x);
-				}
-				else
-					gi->advance = 0;
+				tabBase = tab;
+				advance = tab - pen;
+				fixedAdvance = true;
 			}
+			previous = 0;
 
 		case ' ':
 			if ( wrap && !midWordBreaksOnly )
 			{
 				lastBreakPtr = ptr;
-				lastBreakPos = penPos->x;
+				lastBreakPen = pen;
 			}
 
 		default:
@@ -1108,7 +1298,7 @@ AUI_ERRCODE aui_BitmapFont::RenderLine(
 					gi = GetGlyphInfo( ptr );
 					ptr++;
 					lastBreakPtr = ptr;
-					lastBreakPos = penPos->x;
+					lastBreakPen = pen;
 				} else {
 					gi = GetGlyphInfo( *ptr );
 				}
@@ -1116,6 +1306,23 @@ AUI_ERRCODE aui_BitmapFont::RenderLine(
 
 				Assert( gi != NULL );
 				if ( !gi ) return AUI_ERRCODE_HACK;
+			}
+
+#if !defined(_JAPANESE)
+			lgi = ( layoutFont == this ) ? gi : layoutFont->GetGlyphInfo( *ptr );
+#else
+			lgi = ( layoutFont == this ) ? gi : NULL;
+#endif
+
+			if ( !fixedAdvance )
+			{
+				advance = lgi ? lgi->advance : gi->advance * layoutScale;
+
+				if ( previous )
+				{
+					pen += layoutFont->Kerning( previous, *ptr );
+				}
+				previous = *ptr;
 			}
 
 			if ( surface )
@@ -1126,21 +1333,27 @@ AUI_ERRCODE aui_BitmapFont::RenderLine(
 				if(g_ui->TheBlitter() && isSelected)
 				{
 					RECT bgRect = *bound;
-					bgRect.left = penPos->x;
-					bgRect.right = bgRect.left + gi->advance;
+					bgRect.left = FloorDiv( pen, layoutScale );
+					bgRect.right = CeilDiv( pen + advance, layoutScale );
 
-					AUI_ERRCODE errcode = g_ui->TheBlitter()->ColorBlt(
+					g_ui->TheBlitter()->ColorBlt(
 						surface,
 						&bgRect,
 						highLightColorBG,
 						0);
 				}
 
-				AUI_ERRCODE errcode = RenderGlyph(
+				AUI_ERRCODE errcode = DrawGlyph(
 					surface,
 					clip,
-					penPos,
+					pen,
+					layoutScale,
+					penPos->y,
+					*ptr,
 					gi,
+					lgi,
+					layoutFont,
+					advance,
 					actualColor,
 					underline);
 				Assert( AUI_SUCCESS(errcode) );
@@ -1149,34 +1362,30 @@ AUI_ERRCODE aui_BitmapFont::RenderLine(
 
 			if ( ascend )
 			{
-				*ascend = std::min<sint32>(*ascend, gi->bbox.top - m_baseLine);
+				*ascend = std::min<sint32>(*ascend, gi->bbox.top - m_cellPad - m_baseLine);
 			}
 
 			if ( descend )
 			{
-				*descend = std::max<sint32>(*descend, gi->bbox.bottom - m_baseLine);
+				*descend = std::max<sint32>(*descend, gi->bbox.bottom - m_cellPad - m_baseLine);
 			}
 
-			penPos->x += gi->advance;
+			pen += advance;
 			break;
 		}
 
-#if !defined(_JAPANESE)
-		if ( wrap && penPos->x > bound->right )
-#else
-		if ( wrap && penPos->x > bound->right - 12)
-#endif
+		if ( wrap && pen > wrapRight )
 		{
 			if ( lastBreakPtr )
 			{
 				*start = lastBreakPtr + 1;
-				penPos->x = lastBreakPos;
+				penPos->x = CeilDiv( lastBreakPen, layoutScale );
 				return AUI_ERRCODE_OK;
 			}
 			else if ( midWordBreaks || midWordBreaksOnly )
 			{
 				*start = ptr;
-				penPos->x = prevPenPos;
+				penPos->x = CeilDiv( prevPen, layoutScale );
 				return AUI_ERRCODE_OK;
 			}
 		}
@@ -1185,6 +1394,7 @@ AUI_ERRCODE aui_BitmapFont::RenderLine(
 	}
 
 	*start = stop;
+	penPos->x = CeilDiv( pen, layoutScale );
 
 	return AUI_ERRCODE_OK;
 }
@@ -1244,32 +1454,67 @@ sint32 aui_BitmapFont::GetStringWidth( const MBCHAR * a_String )
 
 
 
-AUI_ERRCODE aui_BitmapFont::RenderGlyph(
+aui_BitmapFont *aui_BitmapFont::ScaledFont( sint32 scale )
+{
+	if ( scale < 2 || scale >= k_MAX_SCALED_FONTS ) return NULL;
+
+	if ( !m_scaledFonts[ scale ] )
+	{
+		MBCHAR descriptor[ k_AUI_BITMAPFONT_MAXDESCLEN + 1 ];
+		AttributesToDescriptor( descriptor, m_ttffile, m_pointSize * scale, m_bold, m_italic );
+
+		AUI_ERRCODE errcode;
+		aui_BitmapFont *font = new aui_BitmapFont( &errcode, descriptor );
+		font->m_ppem = m_ttInstanceMetrics.x_ppem * scale;
+		if ( !AUI_SUCCESS(errcode) || !AUI_SUCCESS(font->Load()) )
+		{
+			delete font;
+			return NULL;
+		}
+		m_scaledFonts[ scale ] = font;
+	}
+
+	return m_scaledFonts[ scale ];
+}
+
+aui_BitmapFont *aui_BitmapFont::LayoutFont( sint32 *scale )
+{
+	sint32 const uiScale = std::min<sint32>( std::max<sint32>( g_uiScale, 1 ), k_MAX_SCALED_FONTS - 1 );
+	if ( uiScale > 1 )
+	{
+		aui_BitmapFont *font = ScaledFont( uiScale );
+		if ( font )
+		{
+			*scale = uiScale;
+			return font;
+		}
+	}
+
+	*scale = 1;
+	return this;
+}
+
+AUI_ERRCODE aui_BitmapFont::DrawGlyph(
 	aui_Surface *destSurf,
 	RECT *clipRect,
-	POINT *penPos,
+	sint32 layoutX,
+	sint32 layoutScale,
+	sint32 penY,
+	MBCHAR c,
 	GlyphInfo *gi,
+	GlyphInfo *lgi,
+	aui_BitmapFont *layoutFont,
+	sint32 advance,
 	COLORREF color,
-	sint32 underline)
+	sint32 underline )
 {
-	if ( destSurf->Scale() > 1 )
-		return RenderScaledGlyph( destSurf, clipRect, penPos, gi, color, underline, destSurf->Scale() );
-
-	RECT srcRect = gi->bbox;
-	RECT destRect = srcRect;
-	OffsetRect(
-		&destRect,
-		penPos->x + gi->bearingX - destRect.left,
-		penPos->y + gi->bearingY - destRect.top );
-
 	if ( underline )
 	{
-		static RECT underlineRect;
-		underlineRect.left = destRect.left - gi->bearingX;
-		underlineRect.right = underlineRect.left + gi->advance;
-		underlineRect.top = destRect.top - gi->bearingY + underline;
+		RECT underlineRect;
+		underlineRect.left   = FloorDiv( layoutX, layoutScale );
+		underlineRect.right  = CeilDiv( layoutX + advance, layoutScale );
+		underlineRect.top    = penY + underline;
 		underlineRect.bottom = underlineRect.top + underline;
-
 
 		if ( Rectangle_Clip( &underlineRect, clipRect ) )
 		{
@@ -1283,95 +1528,37 @@ AUI_ERRCODE aui_BitmapFont::RenderGlyph(
 		}
 	}
 
-	sint32  leftClip    = std::min<sint32>(0, destRect.left - clipRect->left);
-	sint32  topClip     = std::min<sint32>(0, destRect.top - clipRect->top);
-	sint32  rightClip   = std::max<sint32>(0, destRect.right - clipRect->right);
-	sint32  bottomClip  = std::max<sint32>(0, destRect.bottom - clipRect->bottom);
-
-	destRect.left -= leftClip;
-	destRect.top -= topClip;
-	destRect.right -= rightClip;
-	destRect.bottom -= bottomClip;
-
-	if ( destRect.left >= destRect.right
-	||   destRect.top >= destRect.bottom )
-		return AUI_ERRCODE_OK;
-
-	srcRect.left -= leftClip;
-	srcRect.top -= topClip;
-	srcRect.right -= rightClip;
-	srcRect.bottom -= bottomClip;
-
-	Assert(16 == destSurf->BitsPerPixel());
-	if (16 != destSurf->BitsPerPixel()) return AUI_ERRCODE_INVALIDPARAM;
-
-	return RenderGlyph16(destSurf, &destRect, gi->surface, &srcRect, color);
-}
-
-
-
-
-aui_BitmapFont *aui_BitmapFont::ScaledFont( sint32 scale )
-{
-	if ( scale < 2 || scale >= k_MAX_SCALED_FONTS ) return NULL;
-
-	if ( !m_scaledFonts[ scale ] )
+	// The glyph from the font for the surface's scale: this font on 1x
+	// surfaces, the layout font on surfaces at the UI scale.
+	sint32 const scale = destSurf->Scale();
+	GlyphInfo *dgi = NULL;
+	if ( scale == layoutScale )
 	{
-		MBCHAR descriptor[ k_AUI_BITMAPFONT_MAXDESCLEN + 1 ];
-		AttributesToDescriptor( descriptor, m_ttffile, m_pointSize * scale, m_bold, m_italic );
-
-		AUI_ERRCODE errcode;
-		aui_BitmapFont *font = new aui_BitmapFont( &errcode, descriptor );
-		if ( !AUI_SUCCESS(errcode) || !AUI_SUCCESS(font->Load()) )
-		{
-			delete font;
-			return NULL;
-		}
-		m_scaledFonts[ scale ] = font;
+		dgi = ( layoutFont == this ) ? gi : lgi;
 	}
-
-	return m_scaledFonts[ scale ];
-}
-
-// Draws a glyph on a surface with a UI scale: the layout (pen position,
-// advance, underline) stays that of this font in logical pixels, while the
-// glyph itself comes from the font at scale x the point size, so text is
-// drawn natively at the real resolution.
-AUI_ERRCODE aui_BitmapFont::RenderScaledGlyph(
-	aui_Surface *destSurf,
-	RECT *clipRect,
-	POINT *penPos,
-	GlyphInfo *gi,
-	COLORREF color,
-	sint32 underline,
-	sint32 scale )
-{
-	if ( underline )
+	else if ( scale == 1 )
 	{
-		RECT underlineRect;
-		underlineRect.left   = penPos->x;
-		underlineRect.right  = underlineRect.left + gi->advance;
-		underlineRect.top    = penPos->y + underline;
-		underlineRect.bottom = underlineRect.top + underline;
-
-		if ( Rectangle_Clip( &underlineRect, clipRect ) )
-		{
-			g_ui->TheBlitter()->ColorBlt( destSurf, &underlineRect, color, 0 );
-		}
+		dgi = gi;
 	}
+	else
+	{
+		aui_BitmapFont *font = ScaledFont( scale );
+#if !defined(_JAPANESE)
+		dgi = font ? font->GetGlyphInfo( c ) : NULL;
+#endif
+	}
+	if ( !dgi || !dgi->surface ) return AUI_ERRCODE_OK;
 
-	ptrdiff_t const index = gi - m_glyphs;
-	aui_BitmapFont *big   = ScaledFont( scale );
-	GlyphInfo *bgi        = ( big && index >= 0 && index < 256 )
-	                        ? big->GetGlyphInfo( (MBCHAR)index ) : NULL;
-	if ( !bgi || !bgi->surface ) return AUI_ERRCODE_OK;
+	// The pen in the surface's real pixels, rounded to the nearest.
+	sint32 const realX = FloorDiv( 2 * layoutX * scale + layoutScale, 2 * layoutScale );
+	sint32 const realY = penY * scale;
 
-	RECT srcRect  = bgi->bbox;
+	RECT srcRect  = dgi->bbox;
 	RECT destRect = srcRect;
 	OffsetRect(
 		&destRect,
-		penPos->x * scale + bgi->bearingX - destRect.left,
-		penPos->y * scale + bgi->bearingY - destRect.top );
+		realX + dgi->bearingX - destRect.left,
+		realY + dgi->bearingY - destRect.top );
 
 	RECT realClip = *clipRect;
 	destSurf->ToReal( &realClip );
@@ -1394,9 +1581,10 @@ AUI_ERRCODE aui_BitmapFont::RenderScaledGlyph(
 	srcRect.right  -= rightClip;
 	srcRect.bottom -= bottomClip;
 
+	Assert(16 == destSurf->BitsPerPixel());
 	if ( 16 != destSurf->BitsPerPixel() ) return AUI_ERRCODE_INVALIDPARAM;
 
-	return RenderGlyph16( destSurf, &destRect, bgi->surface, &srcRect, color );
+	return RenderGlyph16( destSurf, &destRect, dgi->surface, &srcRect, color );
 }
 
 AUI_ERRCODE aui_BitmapFont::RenderGlyph16(
@@ -1453,56 +1641,43 @@ AUI_ERRCODE aui_BitmapFont::RenderGlyph16(
 			GetGValue(color),
 			GetBValue(color) );
 
-		if ( destSurf->PixelFormat() == AUI_SURFACE_PIXELFORMAT_555 )
+		// The glyph's coverage (0-255) mixes the colour into the surface,
+		// channel by channel, rounded.
+		const bool is555 = ( destSurf->PixelFormat() == AUI_SURFACE_PIXELFORMAT_555 );
+		const uint32 greenMask  = is555 ? 0x1F : 0x3F;
+		const uint32 redShift   = is555 ? 10 : 11;
+		const uint32 fgRed      = ( pixelColor >> redShift ) & 0x1F;
+		const uint32 fgGreen    = ( pixelColor >> 5 ) & greenMask;
+		const uint32 fgBlue     = pixelColor & 0x1F;
+
+		do
 		{
 			do
 			{
-				do
+				const uint32 alpha = *srcBuf;
+				if ( alpha )
 				{
-					if ( *srcBuf )
+					if ( alpha == 255 )
+						*destBuf = pixelColor;
+					else
 					{
-						if ( *srcBuf == 255 )
-							*destBuf = pixelColor;
-						else
-							*destBuf = aui_Pixel::Blend555(
-								pixelColor,
-								*destBuf,
-								*srcBuf >> 3 );
+						const uint32 bg       = *destBuf;
+						const uint32 inverse  = 255 - alpha;
+						const uint32 red   = ( fgRed   * alpha + ( ( bg >> redShift ) & 0x1F ) * inverse + 127 ) / 255;
+						const uint32 green = ( fgGreen * alpha + ( ( bg >> 5 ) & greenMask )   * inverse + 127 ) / 255;
+						const uint32 blue  = ( fgBlue  * alpha + ( bg & 0x1F )                 * inverse + 127 ) / 255;
+						*destBuf = uint16( ( red << redShift ) | ( green << 5 ) | blue );
 					}
-					destBuf++;
 				}
-				while ( ++srcBuf != stopHorizontal );
+				destBuf++;
+			}
+			while ( ++srcBuf != stopHorizontal );
 
-				stopHorizontal += srcPitch;
+			stopHorizontal += srcPitch;
 
-				destBuf += destDiff;
-			} while ( (srcBuf += srcDiff) != stopVertical );
-		}
-		else
-		{
-			do
-			{
-				do
-				{
-					if ( *srcBuf )
-					{
-						if ( *srcBuf == 255 )
-							*destBuf = pixelColor;
-						else
-							*destBuf = aui_Pixel::Blend565(
-								pixelColor,
-								*destBuf,
-								*srcBuf >> 3 );
-					}
-					destBuf++;
-				}
-				while ( ++srcBuf != stopHorizontal );
+			destBuf += destDiff;
+		} while ( (srcBuf += srcDiff) != stopVertical );
 
-				stopHorizontal += srcPitch;
-
-				destBuf += destDiff;
-			} while ( (srcBuf += srcDiff) != stopVertical );
-		}
 
 		errcode = srcSurf->Unlock( (LPVOID)origSrcBuf );
 		Assert( AUI_SUCCESS(errcode) );
@@ -1597,7 +1772,7 @@ void aui_BitmapFont::DumpCachedSurfaces( aui_Surface *destSurf )
 		sint32 destDiff = ( destSurf->Pitch() / 2 ) -
 			k_AUI_BITMAPFONT_SURFACEWIDTH;
 
-		for ( sint32 y = m_maxHeight; y; y-- )
+		for ( sint32 y = srcSurf->Height(); y; y-- )
 		{
 			for ( sint32 x = k_AUI_BITMAPFONT_SURFACEWIDTH; x; x-- )
 			{

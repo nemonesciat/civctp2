@@ -157,6 +157,54 @@ the command line saves every cursor at every size as a BMP with alpha, named
 `ScreenResHeight=2160`) and `UIScale=2` in `userprofile.txt`, and install the HD art
 (below). The interface then has the same layout as 1920x1080, drawn at 4K.
 
+### Text
+
+`aui_BitmapFont` (`ui/aui_common/aui_bitmapfont.cpp`, FreeType 1.3.1 with its TrueType
+hinting) draws all interface text.
+
+- **Layout at the real size.** At `UIScale` S > 1 a line is laid out in real pixels
+  with the advances of the font at S times the size, which is the font that is drawn
+  (`LayoutFont`). Before, the glyphs of the large font were placed at the doubled pen
+  positions of the 1x font. Hinting at 13 pixels makes the 1x advances about 6% too
+  narrow for the large glyphs, so letters crowded or touched ("Thi s", "Po wer"). The
+  pen goes back to logical pixels only for the caller, rounded up, and measuring
+  (wrapping, truncation with "...", centring, `GetStringWidth`) runs through the same
+  `RenderLine` as drawing, so they agree. At `UIScale=1` the layout is unchanged.
+- **Exact 2x size.** The scaled font has exactly S times the pixels per em of the
+  original (`TT_Set_Instance_PixelSizes`). From the point size alone the two sizes
+  were rounded separately: 10 points at 96 dpi is 13 pixels, but 20 points is 27, not
+  26, which made 2x text about 4% wider than its 1x layout.
+- **Kerning** from the font's `kern` table (format 0), at the layout size, in pixels:
+  "To", "AV", "Wa", "y." and so on. It changes widths by a pixel here and there, at 1x
+  too.
+- **Smoother edges.** FreeType 1 renders only 5 levels of grey (2x2 samples). Glyphs
+  are now rendered at 4 times the size (8x8 samples with FreeType's own 2x2) and
+  averaged down: 65 levels. Hinted stems and edges stay on whole pixels, so they stay
+  sharp. Glyphs are blended into the 16-bit surface channel by channel, with 8-bit
+  coverage and rounding (before: 5-bit, truncated). The glyph cache keeps a few rows
+  above and below the line, so anti-aliased edges past the font's rounded ascent and
+  descent are not cut off.
+- **Fonts**: the game's own copies of Times New Roman and Arial
+  (`ctp2_data/default/uidata/fonts`, 1990s versions with full hinting), found before
+  the Windows fonts folder. Most fields use Times New Roman Bold 10 pt
+  (`CTP2_STANDARD_FONT` in `ctp_template.ldl`).
+- **FreeType 2** would add sub-pixel positioning and lighter hinting, but it means a
+  new bundled library for both builds (Windows and autotools) and CI, and the results
+  above already look clean at 4K. Not done.
+- **Shadows**: `bool shadowfont` with `fontshadowcolor*` in a layout draws the text
+  again 1 logical pixel down and right, under it. A light shadow on the main menu's
+  disclaimer was tried (samples in `local/visual-samples/text/`, if present). At 1x it
+  smudges the small text, so it was left out. The disclaimer's lines 2 and 3 are now
+  justified against each other at x 450 (`spnewgame.ldl`), so they never touch,
+  whatever the text's width.
+
+Checked 2026-12-04 with `menushots` and `uishots` frame dumps (main menu, message box,
+Great Library, city window), at 3840x2160 with `UIScale=2` and at 1920x1080 with
+`UIScale=1`. At 4K the spacing is even and the edges smooth, and text wraps inside its
+boxes (the library text wraps a word earlier where the real width needs it). At 1x the
+frames look the same as before: identical layout, apart from kerning, and slightly
+smoother curves.
+
 ### The map at real resolution
 
 The map's drawing code (`gfx/tilesys`, `gfx/spritesys`) can only shrink the art:
