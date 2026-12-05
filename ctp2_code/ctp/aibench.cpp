@@ -106,6 +106,9 @@ namespace
 	sint32          s_players       = 0;        // new game players, 0: profile
 	sint32          s_mapSize       = -1;       // new game map size, -1: profile
 	bool            s_watch         = false;
+	uint32          s_turnDelayMs   = 0;     // aibenchdelay: pause at each round start (watching)
+	uint32          s_holdUntil     = 0;
+	bool            s_holding       = false;
 	char            s_outFile[_MAX_PATH]  = "aibench.csv";
 	char            s_saveFile[_MAX_PATH] = "";
 
@@ -637,6 +640,13 @@ void aibench_ParseCommandLine(const char * cmdLine)
 	{
 		s_watch = true;
 	}
+	if (GetOption(cmdLine, "aibenchdelay:", value, sizeof(value)))
+	{
+		// A game to watch: hold each new round this many milliseconds
+		// (implies aibenchwatch).
+		s_turnDelayMs = static_cast<uint32>(atoi(value));
+		s_watch       = true;
+	}
 
 	if (GetOption(cmdLine, "scentest:", value, sizeof(value)) && value[0])
 	{
@@ -1151,6 +1161,14 @@ void aibench_Frame()
 
 	uint32 const now = GetTickCount();
 
+	// aibenchdelay: the round's events wait until the hold is over; the
+	// director keeps animating meanwhile.
+	if (s_holding && static_cast<sint32>(now - s_holdUntil) >= 0)
+	{
+		s_holding = false;
+		g_gevManager->Resume();
+	}
+
 	if (!s_watch)
 	{
 		// Fast forward: let the game logic run without waiting for the
@@ -1199,6 +1217,14 @@ void aibench_Frame()
 	}
 
 	if (!g_aiBenchAutoplay) return;
+
+	if (s_holding)
+	{
+		// aibenchdelay: the game is held on purpose; not a stall.
+		s_lastProgress = now;
+		s_idleSince    = 0;
+		return;
+	}
 
 	sint32 const player = g_selected_item->GetCurPlayer();
 	sint32 const round  = CurrentRound();
@@ -1271,6 +1297,13 @@ void aibench_NewYear()
 	uint32 const    now     = GetTickCount();
 	uint32 const    turnMs  = now - s_roundStart;
 	s_roundStart            = now;
+
+	if (s_turnDelayMs > 0 && !s_holding && g_gevManager)
+	{
+		s_holding   = true;
+		s_holdUntil = now + s_turnDelayMs;
+		g_gevManager->Pause();
+	}
 
 	sint32 const    round   = CurrentRound();
 	// Rounds ended since the start: counted, not taken from CurrentRound().
