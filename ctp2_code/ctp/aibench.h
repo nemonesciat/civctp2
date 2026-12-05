@@ -35,6 +35,10 @@
 //   mapshots               With framedump: a scripted tour of the map's zoom
 //                          levels with frame dumps, a picking check and a pan
 //                          timing, then quit (aibench.cpp, mapshots_Frame).
+//   uishots                With framedump: frame dumps of the control panel
+//                          with a unit selected and of Great Library pages
+//                          (unit, building, wonder, advance), then quit
+//                          (aibench.cpp, uishots_Frame).
 //   cursordump:<folder>    Save every mouse cursor at every size (CursorScale
 //                          75, 100, 150) as a BMP to <folder>, to check the art
 //                          (see doc/HIGHRES.md). Works without the benchmark.
@@ -73,6 +77,7 @@ extern int  g_windowWidth;
 extern int  g_windowHeight;
 extern char g_frameDumpPrefix[];
 extern bool g_mapShots;
+extern bool g_uiShots;
 
 // Folder to save the mouse cursors to (cursordump:<folder>), empty if off.
 extern char g_cursorDumpFolder[];

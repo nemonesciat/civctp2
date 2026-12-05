@@ -70,6 +70,11 @@
 #include "radarmap.h"               // g_radarMap
 #include "tiledmap.h"               // g_tiledMap
 #include "World.h"                  // g_theWorld
+#include "AdvanceRecord.h"          // g_theAdvanceDB (uishots)
+#include "BuildingRecord.h"         // g_theBuildingDB
+#include "WonderRecord.h"           // g_theWonderDB
+#include "greatlibrary.h"           // g_greatLibrary
+#include "screenutils.h"            // open_GreatLibrary
 
 extern BOOL             gDone;
 extern C3UI *           g_c3ui;
@@ -85,6 +90,7 @@ int  g_windowWidth      = 0;
 int  g_windowHeight     = 0;
 char g_frameDumpPrefix[_MAX_PATH] = "";
 bool g_mapShots         = false;
+bool g_uiShots          = false;
 char g_cursorDumpFolder[_MAX_PATH] = "";
 
 namespace
@@ -585,6 +591,10 @@ void aibench_ParseCommandLine(const char * cmdLine)
 	{
 		g_mapShots = true;
 	}
+	if (GetOption(cmdLine, "uishots", value, sizeof(value)))
+	{
+		g_uiShots = true;
+	}
 
 	if (GetOption(cmdLine, "aibench:", value, sizeof(value)))
 	{
@@ -854,9 +864,171 @@ void mapshots_Frame()
 	}
 }
 
+//----------------------------------------------------------------------------
+// uishots (with framedump:<prefix>): frame dumps of interface art for testing
+// the HD art (doc/HIGHRES.md). Once a game is loaded it founds a city with
+// the first unit that can, if the visible player has none (a start position),
+// for the map's label icons; selects the player's first unit (control panel
+// with its order buttons, the unit on the map with its herald), centres the
+// map on it, and dumps the frame; then
+// it opens the Great Library on that unit's page, a building (granary), a
+// wonder (pyramids) and an advance (bronze working), dumping each, and quits.
+// Results go to <prefix>log.txt.
+//----------------------------------------------------------------------------
+namespace
+{
+	sint32 s_usStep = 0;
+	sint32 s_usWait = 0;
+
+	void UsDump(char const * what)
+	{
+		MsLog("frame %s", what);
+		if (g_c3ui) g_c3ui->RequestFrameDump();
+	}
+
+	// Opens the Great Library on the named record of db, by index.
+	void UsLibrary(DATABASE db, sint32 index, char const * what)
+	{
+		if (index < 0)
+		{
+			MsLog("no %s", what);
+			return;
+		}
+		open_GreatLibrary();
+		if (g_greatLibrary) g_greatLibrary->SetLibrary(index, db);
+		MsLog("library: %s (%d)", what, index);
+	}
+}
+
+void uishots_Frame()
+{
+	if (!g_uiShots || !g_frameDumpPrefix[0]) return;
+	if (!g_civApp || !g_civApp->IsGameLoaded() || !g_tiledMap || !g_radarMap || !g_selected_item) return;
+
+	if (s_usWait > 0)
+	{
+		--s_usWait;
+		return;
+	}
+
+	sint32 index = -1;
+	switch (s_usStep)
+	{
+	case 0:
+	{
+		char path[_MAX_PATH];
+		snprintf(path, sizeof(path), "%slog.txt", g_frameDumpPrefix);
+		s_msLog = fopen(path, "w");
+		MsLog("uishots: HD tileset %s", g_tiledMap->HasHDTileSet() ? "loaded" : "not loaded");
+
+		// A start position has no city yet: found one, for its label icons.
+		Player * player = g_player[g_selected_item->GetVisiblePlayer()];
+		if (player && player->m_all_cities && player->m_all_cities->Num() == 0 && player->m_all_units)
+		{
+			for (sint32 i = 0; i < player->m_all_units->Num(); ++i)
+			{
+				Unit unit = player->m_all_units->Access(i);
+				if (unit.Settle())
+				{
+					MsLog("settled unit %d", i);
+					break;
+				}
+			}
+		}
+		s_usWait = 30;
+		s_usStep = 20;
+		break;
+	}
+	case 20:
+	{
+		Player * player = g_player[g_selected_item->GetVisiblePlayer()];
+		if (player && player->m_all_units && player->m_all_units->Num() > 0)
+		{
+			Unit unit = player->m_all_units->Access(0);
+			MapPoint pos;
+			unit.GetPos(pos);
+			g_selected_item->SetSelectUnit(unit, false, false);
+			g_radarMap->CenterMap(pos);
+			g_tiledMap->Refresh();
+			g_tiledMap->InvalidateMap();
+			MsLog("selected unit type %d at %d,%d", unit.GetType(), pos.x, pos.y);
+		}
+		s_usWait = 60;
+		s_usStep = 1;
+		break;
+	}
+	case 1:
+		UsDump("panel");
+		s_usWait = 10;
+		s_usStep = 2;
+		break;
+	case 2:
+	{
+		Player * player = g_player[g_selected_item->GetVisiblePlayer()];
+		if (player && player->m_all_units && player->m_all_units->Num() > 0)
+		{
+			index = player->m_all_units->Access(0).GetType();
+		}
+		UsLibrary(DATABASE_UNITS, index, "unit");
+		s_usWait = 60;
+		s_usStep = 3;
+		break;
+	}
+	case 3:
+		UsDump("library_unit");
+		s_usWait = 10;
+		s_usStep = 4;
+		break;
+	case 4:
+		if (!g_theBuildingDB->GetNamedItem("IMPROVE_GRANARY", index)) index = -1;
+		UsLibrary(DATABASE_BUILDINGS, index, "building IMPROVE_GRANARY");
+		s_usWait = 60;
+		s_usStep = 5;
+		break;
+	case 5:
+		UsDump("library_building");
+		s_usWait = 10;
+		s_usStep = 6;
+		break;
+	case 6:
+		if (!g_theWonderDB->GetNamedItem("WONDER_PYRAMIDS", index)) index = -1;
+		UsLibrary(DATABASE_WONDERS, index, "wonder WONDER_PYRAMIDS");
+		s_usWait = 60;
+		s_usStep = 7;
+		break;
+	case 7:
+		UsDump("library_wonder");
+		s_usWait = 10;
+		s_usStep = 8;
+		break;
+	case 8:
+		if (!g_theAdvanceDB->GetNamedItem("ADVANCE_BRONZE_WORKING", index)) index = -1;
+		UsLibrary(DATABASE_ADVANCES, index, "advance ADVANCE_BRONZE_WORKING");
+		s_usWait = 60;
+		s_usStep = 9;
+		break;
+	case 9:
+		UsDump("library_advance");
+		s_usWait = 10;
+		s_usStep = 10;
+		break;
+	case 10:
+		close_GreatLibrary();
+		MsLog("done");
+		if (s_msLog) fclose(s_msLog);
+		s_msLog = NULL;
+		gDone = TRUE;
+		s_usStep = 11;
+		break;
+	default:
+		break;
+	}
+}
+
 void aibench_Frame()
 {
-	mapshots_Frame();	if (!s_enabled || s_finished) return;
+	mapshots_Frame();
+	uishots_Frame();	if (!s_enabled || s_finished) return;
 	if (!g_civApp || !g_civApp->IsGameLoaded() || !g_gevManager || !g_director || !g_selected_item)
 		return;
 
