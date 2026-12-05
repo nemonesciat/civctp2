@@ -75,6 +75,7 @@ extern MBCHAR           g_slic_filename[_MAX_PATH];
 
 bool g_aiBenchAutoplay  = false;
 int  g_windowDisplay    = -1;
+char g_cursorDumpFolder[_MAX_PATH] = "";
 
 namespace
 {
@@ -531,6 +532,10 @@ void aibench_ParseCommandLine(const char * cmdLine)
 	if (GetOption(cmdLine, "windowdisplay:", value, sizeof(value)))
 	{
 		g_windowDisplay = atoi(value);
+	}
+	if (GetOption(cmdLine, "cursordump:", value, sizeof(value)) && value[0])
+	{
+		strncpy(g_cursorDumpFolder, value, sizeof(g_cursorDumpFolder) - 1);
 	}
 
 	if (GetOption(cmdLine, "aibench:", value, sizeof(value)))

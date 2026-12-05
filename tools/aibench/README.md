@@ -19,6 +19,7 @@ turn, and compares two sets of games, so that AI changes can be measured.
   | `aibenchsave:<file>` | with `aibenchnew`: save at the first turn and exit (start positions) |
   | `aibenchwatch` | play animations instead of fast-forwarding (slower) |
   | `windowdisplay:<n>` | open the window on SDL display `<n>` (works without the benchmark too) |
+  | `cursordump:<folder>` | save every mouse cursor at every size (`CursorScale` 1 to 4) as a BMP to `<folder>` (works without the benchmark too; see `doc/HIGHRES.md`) |
 
   The game finds `-l` and `-s` anywhere in its command line, so no other argument may
   contain them (the scripts check this). Use relative paths without spaces.

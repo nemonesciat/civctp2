@@ -91,6 +91,11 @@ Design:
 - **`UIScale`** in `userprofile.txt` (1 or 2; default 1, which changes nothing).
   `ScreenResWidth`/`Height` become the real render size; `g_ScreenWidth`/`Height`
   and the UI's size are the logical size, real size / `UIScale`.
+- **`CursorScale`** in `userprofile.txt`: the mouse cursor's size, apart from the
+  interface's. 0 (the default) follows `UIScale`; 1 small (the original art), 2 medium
+  (2x), 3 large (3x), 4 very large (4x). Also a switch on the Graphics options screen
+  ("Cursor: Interface Size" / "Small" / "Medium" / "Large" / "Very Large"), applied at
+  once. See "The mouse cursor" below.
 - **Surfaces carry a scale** (`aui_Surface::Scale()`, real pixels per logical pixel).
   Their buffer, `Width()`, `Height()` and `Pitch()` stay in real pixels.
 - **The blitter takes logical rectangles** and converts them with each surface's
@@ -128,7 +133,26 @@ Increments, each safe to merge because `UIScale=1` behaves exactly as before:
 
 Risks: some direct pixel code will only show up as glitches in testing. Known gaps:
 the text on the startup splash screen; movies inside windows (wonder movies) may be
-placed wrongly; the cursor is the original art, enlarged.
+placed wrongly.
+
+### The mouse cursor
+
+SDL draws the cursor (a hardware cursor where the system has one), made in
+`aui_SDLMouse::ActivateCursor` (`ui/aui_sdl/aui_sdlmouse.cpp`) at the size `CursorScale`
+asks for, or at `UIScale` when it is 0:
+- 1x: the original art as it is.
+- The HD art's scale (2x) or a whole multiple of it (4x): the HD cursor, its pixels
+  repeated for 4x. Without HD art, the original's pixels repeated (2x, 3x, 4x).
+  The enlarged image's edges are then softened (key pixels next to the outline become
+  partly opaque).
+- 3x with HD art: the 2x HD cursor is softened first, then resized by 1.5 with area
+  averaging (weighted by opacity), so no pixel is wider than its neighbours.
+- The hotspot is multiplied by the size.
+
+Cursors get their HD art at every `UIScale` (other images only at `UIScale=2`), so the
+size can change at once without a restart. To check the art, `cursordump:<folder>` on
+the command line saves every cursor at every size as a BMP with alpha, named
+`<art>_x<size>_ui<UIScale>_hs<hotspot x>-<hotspot y>.bmp`.
 
 **Trying it:** set the resolution to the screen's (for example `ScreenResWidth=3840`,
 `ScreenResHeight=2160`) and `UIScale=2` in `userprofile.txt`, and install the HD art
@@ -240,7 +264,7 @@ machine from their own copy of the game**, with the tools in [`tools/hdui/`](../
 | `mock_window.py` | A mock window built from the real art, today vs HD, with labels centred in their buttons. |
 | `remaster.py` | Redraws the standard button frame (`b1_*_nodule`) from a model of the original, crisp at any size, in its normal, highlighted and pressed states. |
 | `preview_page.py` | An HTML preview page of all of the above. |
-| `install.py` | Writes the HD art to `ctp2_data/hd2x/` as 16-bit Targa files, where the game loads it with `UIScale=2`. Git-ignored. |
+| `install.py` | Writes the HD art to `ctp2_data/hd2x/` as 16-bit Targa files, where the game loads it with `UIScale=2` (the mouse cursors' at every `UIScale`, see `CursorScale`). Git-ignored. |
 
 Output goes to `local/hd-ui/`, which is git-ignored. Full run: 2,297 images (36.5
 megapixels) take a few minutes.

@@ -30,6 +30,9 @@
 //   aibenchwatch           Do not fast-forward the director (unit animations
 //                          play as in a normal game; slower).
 //   windowdisplay:<n>      Open the window on display <n> (0-based SDL index).
+//   cursordump:<folder>    Save every mouse cursor at every size (CursorScale
+//                          1 to 4) as a BMP to <folder>, to check the art
+//                          (see doc/HIGHRES.md). Works without the benchmark.
 //
 // Scenario tests (see tools/scentest/README.md), with a save given by -l:
 //
@@ -58,6 +61,9 @@ extern bool g_aiBenchAutoplay;
 
 // Display index for the game window, -1 for the default placement.
 extern int  g_windowDisplay;
+
+// Folder to save the mouse cursors to (cursordump:<folder>), empty if off.
+extern char g_cursorDumpFolder[];
 
 void aibench_ParseCommandLine(const char * cmdLine);
 bool aibench_IsEnabled();

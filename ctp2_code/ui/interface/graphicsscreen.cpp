@@ -18,6 +18,9 @@
 #include "tiledmap.h"       // g_tiledMap;
 #include "civapp.h"
 #include "SpriteGroupList.h"
+#if defined(__AUI_USE_SDL__)
+#include "aui_sdlmouse.h"   // aui_SDLMouse::RefreshCursor
+#endif
 
 extern C3UI            * g_c3ui;
 extern sint32            g_isGridOn;
@@ -64,8 +67,13 @@ static aui_Switch	*s_walk						= NULL,
 					*s_sharpScaling				= NULL,
 					*s_integerScaling			= NULL,
 					*s_uiScale					= NULL,
+					*s_cursorScale				= NULL,
 #endif
 					*s_NULL						= NULL;
+
+#if defined(__AUI_USE_SDL__)
+static void graphicsscreen_cursorScalePress(aui_Control *control, uint32 action, uint32 data, Cookie cookie);
+#endif
 
 static BOOL			s_gridToggled				= FALSE;
 static BOOL			s_cityInfluenceToggled		= FALSE;
@@ -201,6 +209,8 @@ void graphicsscreen_initializeValues()
 	s_sharpScaling    ->SetState(g_theProfileDB->IsSharpScaling());
 	s_integerScaling  ->SetState(g_theProfileDB->IsIntegerScaling());
 	s_uiScale         ->SetState(g_theProfileDB->GetUIScale() > 1);
+	// One state per cursor size: 0 follows the interface, 1 to 4 (CursorScale)
+	s_cursorScale     ->SetState(std::max<sint32>(0, std::min<sint32>(4, g_theProfileDB->GetCursorScale())));
 #endif
 }
 
@@ -281,6 +291,7 @@ AUI_ERRCODE graphicsscreen_Initialize( void )
 	s_sharpScaling     = spNew_aui_Switch  (&errcode, windowBlock, "SharpScalingButton",     graphicsscreen_checkPress, &check[GS_SHARPSCALING]);
 	s_integerScaling   = spNew_aui_Switch  (&errcode, windowBlock, "IntegerScalingButton",   graphicsscreen_checkPress, &check[GS_INTEGERSCALING]);
 	s_uiScale          = spNew_aui_Switch  (&errcode, windowBlock, "UIScaleButton",          graphicsscreen_checkPress, &check[GS_UISCALE]);
+	s_cursorScale      = spNew_aui_Switch  (&errcode, windowBlock, "CursorScaleButton",      graphicsscreen_cursorScalePress);
 #endif
 	s_unitSpeed        = spNew_C3Slider    (&errcode, windowBlock, "UnitSpeedSlider",        graphicsscreen_unitSpeedSlide);
 	s_unitSpeedN       = spNew_c3_Static   (&errcode, windowBlock, "UnitSpeedName");
@@ -334,6 +345,7 @@ void graphicsscreen_Cleanup()
 	mycleanup(s_sharpScaling);
 	mycleanup(s_integerScaling);
 	mycleanup(s_uiScale);
+	mycleanup(s_cursorScale);
 #endif
 #undef mycleanup
 }
@@ -464,6 +476,24 @@ void graphicsscreen_checkPress(aui_Control *control, uint32 action, uint32 data,
 	if(func)
 		(g_theProfileDB->*func)(state ? FALSE : TRUE);
 }
+
+#if defined(__AUI_USE_SDL__)
+// The cursor size switch has a state per size (CursorScale: 0 follows the
+// interface, 1 small to 4 very large); it reports its new state when
+// clicked. The cursor is made again at once.
+static void graphicsscreen_cursorScalePress(aui_Control *control, uint32 action, uint32 data, Cookie cookie)
+{
+	if (action != (uint32)AUI_SWITCH_ACTION_ON && action != (uint32)AUI_SWITCH_ACTION_OFF) return;
+
+	g_theProfileDB->SetCursorScale((sint32)data);
+
+	aui_SDLMouse *mouse = g_c3ui ? dynamic_cast<aui_SDLMouse *>(g_c3ui->TheMouse()) : NULL;
+	if (mouse)
+	{
+		mouse->RefreshCursor();
+	}
+}
+#endif
 
 void graphicsscreen_selectResolution(aui_Control *control, uint32 action, uint32 data, Cookie cookie)
 {
