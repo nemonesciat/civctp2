@@ -165,9 +165,10 @@ double SettleMap::ComputeSettleValue(const MapPoint & pos, const Unit &city) con
 //              production and gold without tile improvements (rivers and
 //              goods included), food counted most because it makes the city
 //              grow. A good (trade resource) is worth a bonus on top, for
-//              the trade routes it allows. Water tiles count half: before
-//              harbours they feed a city poorly, and a site that is mostly
-//              ocean around a desert coast is a poor early site.
+//              the trade routes it allows. Water tiles count three quarters:
+//              before harbours they feed a city poorly, so a desert coast
+//              (mostly ocean) is a poor site. Half was measured as well:
+//              fewer coastal cities and 2.5% fewer advances by turn 150.
 //
 //              The terrain's Score (terrain.txt) is no longer used: it valued
 //              beach and ocean above every land tile and a good only as much
@@ -192,7 +193,7 @@ double SettleMap::TileValue(const MapPoint & pos)
 
 	if (g_theWorld->IsWater(pos))
 	{
-		value *= 0.5;
+		value *= 0.75;
 	}
 
 	return value;
