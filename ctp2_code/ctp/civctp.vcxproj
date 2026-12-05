@@ -19270,6 +19270,7 @@
       </PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="aibench.cpp" />
+    <ClCompile Include="spectator.cpp" />
     <ClCompile Include="debugtools\Timer.cpp" />
     <ClCompile Include="display.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
@@ -20326,6 +20327,7 @@
     <ClInclude Include="c3.h" />
     <ClInclude Include="c3types.h" />
     <ClInclude Include="aibench.h" />
+    <ClInclude Include="spectator.h" />
     <ClInclude Include="civ3_main.h" />
     <ClInclude Include="civapp.h" />
     <ClInclude Include="ctp2_rsrc\resource.h" />

@@ -69,6 +69,8 @@ Improve the experience, or build a new one on this foundation. Candidates:
   without cheating (#239, #233, #180, #223, #254, #130, #237, #415).
   - [x] AI benchmark: AI-only games with statistics per turn, to measure every AI change
         (`tools/aibench`).
+  - [x] Spectator mode: hand your civilisation to the AI and watch, take it back at the
+        next round (Ctrl+O or the options screen; see [doc/SPECTATOR.md](doc/SPECTATOR.md)).
   - Paused. Fixes for #233 (heal before attacking) and #180 (air fuel) made no
     measurable difference to AI strength, and #239 (razing) is unfinished; all three are
     parked on `feature/ai-gaps`. Next time, start from where the AI is weak (slow

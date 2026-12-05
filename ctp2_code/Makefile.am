@@ -104,6 +104,7 @@ ctp_ctp2_SOURCES = \
 	ctp/fingerprint/verify.c \
 	ctp/c3.cpp \
 	ctp/aibench.cpp \
+	ctp/spectator.cpp \
 	ctp/civ3_main.cpp \
 	ctp/civapp.cpp \
 	ctp/display.cpp \

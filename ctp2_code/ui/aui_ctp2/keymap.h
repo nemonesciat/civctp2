@@ -174,6 +174,10 @@ enum KEY_FUNCTION
     KEY_FUNCTION_CONTROL_NEXT,
     KEY_FUNCTION_CONTROL_PREV,
 
+    // Spectator mode (spectator.h): the AI plays the player's civilisation
+    KEY_FUNCTION_SPECTATOR,
+    KEY_FUNCTION_SPECTATOR_SPEED,
+
     // Placeholder for counting, keep this one at the end
     KEY_FUNCTION_LAST_NOOP
 };
@@ -197,6 +201,7 @@ class KEYMAP
     KEYPRESS_MAP key2func[MAX_KEYPRESS_MAP];
 
     uint32 hash_32to16(unsigned long val);
+    void Load(FILE * fin, bool onlyMissing);
 
 public:
     KEYMAP(BOOL useDefault);

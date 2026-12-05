@@ -135,6 +135,7 @@
 //----------------------------------------------------------------------------
 
 #include "c3.h"
+#include "spectator.h"              // spectator_IsPlayer
 #include "player.h"
 
 #include "AchievementTracker.h"
@@ -724,8 +725,16 @@ void Player::Serialize(CivArchive &archive)
 	if (archive.IsStoring())
 	{
 		archive.PerformMagic(PLAYER_MAGIC) ;
+		// A player watching the AI play (spectator mode) is saved as the
+		// human player it is.
+		PLAYER_TYPE const playerType = m_playerType;
+		if (spectator_IsPlayer(m_owner))
+		{
+			m_playerType = PLAYER_TYPE_HUMAN;
+		}
 		archive.StoreChunk((uint8 *)&m_owner, ((uint8 *)&m_broken_alliances_and_cease_fires)
 			+ sizeof(m_broken_alliances_and_cease_fires));
+		m_playerType = playerType;
 
 		archive.Store((uint8*)m_goodSalePrices, g_theResourceDB->NumRecords() * sizeof(sint32));
 #ifdef _DEBUG_INCOMPATIBLE

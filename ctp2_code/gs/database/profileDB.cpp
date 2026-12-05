@@ -271,6 +271,7 @@ ProfileDB::ProfileDB()
     m_integerScaling                    (FALSE),
     m_uiScale                           (1),
     m_cursorScale                       (100),
+    m_spectatorDelay                    (500),
     // Add above this line new profile options
     m_vars                              (new PointerList<ProfileVar>),
     m_loadedFromTutorial                (FALSE),
@@ -507,6 +508,9 @@ ProfileDB::ProfileDB()
 #endif
 
 	Var("SleepingUnitsBoard"          , PV_BOOL  , &m_sleepingUnitsBoard         , NULL);
+	// Spectator mode (the AI plays the player's civilisation): milliseconds
+	// each new round is held
+	Var("SpectatorDelay"             , PV_NUM   , &m_spectatorDelay             , NULL);
 }
 
 void ProfileDB::DefaultSettings(void)

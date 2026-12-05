@@ -69,6 +69,7 @@ c3_PopupWindow(retval,id,ldlBlock,bpp,type,bevel)
 	m_keyboard    = spNew_ctp2_Button(retval, ldlBlock, "KeyboardButton",    optionsscreen_keyboardPress);
 	m_language    = spNew_ctp2_Button(retval, ldlBlock, "LanguageButton",    optionsscreen_languagePress);
 	m_quittoshell = spNew_ctp2_Button(retval, ldlBlock, "QuitToShellButton", optionsscreen_quitPress);
+	m_spectator   = spNew_ctp2_Button(retval, ldlBlock, "SpectatorButton",   optionsscreen_spectatorPress);
 
 	m_configHeader = spNew_c3_Static(retval,ldlBlock,"ConfigHeader");
 	m_gameHeader = spNew_c3_Static(retval,ldlBlock,"GameHeader");
@@ -92,6 +93,7 @@ OptionsWindow::~OptionsWindow()
 	mycleanup( m_keyboard );
 	mycleanup( m_language );
 	mycleanup( m_quittoshell );
+	mycleanup( m_spectator );
 
 	mycleanup(m_configHeader);
 	mycleanup(m_gameHeader);
