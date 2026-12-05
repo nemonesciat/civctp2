@@ -286,7 +286,8 @@ The tool upscales colours only; shapes are redrawn exactly at 2x:
   (bilinear, threshold at half), one column right of 2x, which keeps them centred on
   the diamond (centre 47 at 1x, 95 at 2x).
 - **Map icons** (heralds, brackets, flags, city icons in the map) are not in the
-  tileset: the engine enlarges them 2x itself (nearest neighbour) for the HD tileset.
+  tileset: they have HD versions of their own (see "HD map icons" below); without
+  them the engine enlarges them 2x itself (nearest neighbour) for the HD tileset.
 
 ```powershell
 py -3.13 -I tools/hdui/terrain.py build ctp2_data local/hd-terrain --esrgan <path>\realesrgan-ncnn-vulkan.exe
@@ -425,24 +426,86 @@ outer edge (smoothed outlines; 8.6% more points in all). Memory at the end of th
 9 MB more with HD sprites (308 against 299 MB private); peaks the same. Panning at the
 default level 35 to 37 ms a frame with or without them.
 
-### HD art
+### HD map icons
+
+The map draws its icons (heralds and their flags, the selection brackets, the city
+icons in the labels, capital, pollution, the resource and religion icons and the
+other `MAPICON_*` records of `concepticon.txt`) from run-length data made at load
+(`TileSet::LoadMapIcons`), not as interface images. Their pixels are not keyed like
+interface art: in 555, black (`0x0000`) is transparent, magenta (`0x7C1F`) a shadow
+that darkens the map and cyan (`0x03FF`) the player's colour. So they get HD versions
+of their own, in `ctp2_data/hd2x/mapicons/<name>.tga` (git-ignored), made by
+`tools/hdui/mapicons.py` from the player's own game files:
+
+- the visible colours are filled outward over the other pixels, padded and upscaled
+  (Real-ESRGAN with `--esrgan`, as for terrain and sprites; otherwise Lanczos);
+- the four kinds of pixel (visible, transparent, shadow, player colour) are each
+  enlarged bilinearly and every 2x pixel takes the kind that covers it most, so the
+  outlines are smooth and the special values exact; visible pixels that would land on
+  one of the three values are nudged one step off it.
+
+```powershell
+py -3.13 -I tools/hdui/mapicons.py build ctp2_data local/hd-icons --esrgan <path>\realesrgan-ncnn-vulkan.exe
+py -3.13 -I tools/hdui/mapicons.py install local/hd-icons ctp2_data
+py -3.13 -I tools/hdui/mapicons.py preview ctp2_data local/hd-icons local/hd-icons/mapicons.png
+```
+
+158 icons take a few seconds. **In the engine**, at `UIScale=2`, `LoadMapIcons` loads
+each icon's HD file when it is exactly twice the original's size:
+
+- the HD tileset (art scale 2) uses it as its icon (heralds, brackets and the other
+  icons drawn into the map at the HD levels) instead of enlarging the original;
+- the original tileset keeps it as a companion (`TileSet::GetMapIconHD`), which the
+  map labels (`TiledMap::DrawLabelIcon`) and the interface (`c3_Icon`) draw pixel for
+  pixel on their 2x surfaces, through `RealPixels` (`scaleddraw.h`: a surface's real
+  pixels as a surface of scale 1), instead of enlarging the original with
+  `ScaledDraw`.
+
+A missing HD icon, or one of another size, means the original art, silently. At
+`UIScale=1` nothing is loaded and nothing changes.
+
+Checked 2026-12-04 with the `uishots` frame dumps (`tools/aibench/README.md`) at
+3840x2160: with HD map icons the city label's icons, the herald, its flag and the
+selection brackets are drawn from the HD art and nothing else changes; without them,
+and at `UIScale=1`, the frames are identical to those of origin/overhaul.
+
+### HD art coverage
+
+`tools/hdui/audit.py ctp2_data ctp2_code` lists every image the game can load for the
+interface and the map (ldl layouts, the icon and map icon databases and other game
+data, image names in the code, and every other picture, pattern and cursor), checks
+`hd2x/` for an HD version of each (a 16-bit TGA at exactly twice the size, as the
+engine requires), and says why one is missing. Checked 2026-12-04 on the English
+game: every image in the game has one, except the 91 pictures and 3 patterns in the
+language folder (`english/graphics/pictures/pic565.zfs`, `patterns/pat565.zfs`: the
+art with words on it, such as the End Turn, Back, OK and Screens buttons), which
+`extract.py` did not read until then. About 300 names in the layouts (old blocks of
+`diplomacy.ldl`, `science.ldl`, `buttonbank.ldl` and others, and 14 in
+`controlpanel.ldl` such as `upcb12*`, `upcb13*`, `upbb1106`) and 30 in the throne
+room data name pictures the game does not have at all; they are never drawn. The
+Great Library pictures and icons of units, buildings, wonders, advances and the
+other kinds (`uniticon.txt`), the order buttons and the control panel's art all load
+through the image loader, which attaches HD versions (`TargaImageFormat::Load`).
 
 Activision's art can't be redistributed, so HD art is **generated on each player's
 machine from their own copy of the game**, with the tools in [`tools/hdui/`](../tools/hdui/):
 
 | Tool | What it does |
 |---|---|
-| `ctp2_images.py` | Reads the UI art: `pic565.zfs` and `pat565.zfs` archives (RIM images) and loose TGA files. |
-| `upscale.py` | Upscales 2x: Lanczos with light sharpening, seamless wrap-around for tiling textures, exact chroma-key (magenta or black) transparency with smooth outlines. |
+| `ctp2_images.py` | Reads the UI art: `pic565.zfs` and `pat565.zfs` archives (RIM images) and loose TGA files, from the language folder (`english/`) and `default/`, in the order the game finds them. |
+| `extract.py` | Writes the UI art as PNG files (`--list` for some of them only). |
+| `upscale.py` | Upscales 2x: Lanczos with light sharpening, or Real-ESRGAN with `--esrgan` (as terrain and sprites), seamless wrap-around for tiling textures, exact chroma-key (magenta or black) transparency with smooth outlines. |
+| `audit.py` | Which images have an HD version, and why not (see "HD art coverage" above); `--missing` writes the names for `extract.py --list`. |
+| `mapicons.py` | The map icons at 2x (see "HD map icons" above): `build`, `install`, `preview`. |
 | `contact_sheet.py`, `compare.py` | Contact sheets and before/after comparisons. |
 | `mock_window.py` | A mock window built from the real art, today vs HD, with labels centred in their buttons. |
 | `remaster.py` | Redraws the standard button frame (`b1_*_nodule`) from a model of the original, crisp at any size, in its normal, highlighted and pressed states. |
 | `preview_page.py` | An HTML preview page of all of the above. |
-| `install.py` | Writes the HD art to `ctp2_data/hd2x/` as 16-bit Targa files, where the game loads it with `UIScale=2` (the mouse cursors' at every `UIScale`, see `CursorScale`). Git-ignored. |
+| `install.py` | Writes the HD art to `ctp2_data/hd2x/` as 16-bit Targa files, where the game loads it with `UIScale=2` (the mouse cursors' at every `UIScale`, see `CursorScale`). Git-ignored. `--keep` adds only the files not there yet. |
 | `terrain.py` | The map's terrain tileset at 2x (see "HD terrain" above): `build`, `install`, `preview`. |
 | `sprites.py` | The map's sprite files at 2x (see "HD sprites" above): `build`, `install`, `roundtrip`, `info`, `dump`. |
 
-Output goes to `local/hd-ui/`, which is git-ignored. Full run: 2,297 images (36.5
+Output goes to `local/hd-ui/`, which is git-ignored. Full run: 2,391 images (38.1
 megapixels) take a few minutes.
 
 ```powershell
@@ -451,6 +514,17 @@ py -3.13 -I tools/hdui/upscale.py local/hd-ui/original local/hd-ui/hd2x --tga
 py -3.13 -I tools/hdui/install.py local/hd-ui/hd2x ctp2_data
 py -3.13 -I tools/hdui/mock_window.py local/hd-ui/original local/hd-ui/hd2x ctp2_data/default/uidata/fonts local/hd-ui/preview
 py -3.13 -I tools/hdui/preview_page.py ctp2_data/default/uidata/layouts local/hd-ui
+```
+
+`upscale.py --esrgan <path>\realesrgan-ncnn-vulkan.exe` upscales with Real-ESRGAN
+instead of Lanczos (all images in one batch). Only what is missing (for example after
+an update of the tools), with Real-ESRGAN:
+
+```powershell
+py -3.13 -I tools/hdui/audit.py ctp2_data ctp2_code --missing local/hd-ui/missing.txt
+py -3.13 -I tools/hdui/extract.py ctp2_data local/hd-ui/missing --list local/hd-ui/missing.txt
+py -3.13 -I tools/hdui/upscale.py local/hd-ui/missing local/hd-ui/missing-hd2x --esrgan <path>\realesrgan-ncnn-vulkan.exe
+py -3.13 -I tools/hdui/install.py local/hd-ui/missing-hd2x ctp2_data --keep
 ```
 
 Upscaling 2000-era art has limits: it looks clearly sharper than today's stretch, but

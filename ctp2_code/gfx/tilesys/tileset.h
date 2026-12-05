@@ -359,6 +359,7 @@ public:
 	void			LoadMegaTiles(FILE *file);
 
 	void			LoadMapIcons(void);
+	Pixel16			*LoadHDMapIcon(MBCHAR const * name, uint16 width, uint16 height, POINT & dimensions);
 	//Pixel16			ConvertMapIcons(const MBCHAR *name);  //EMOD
 
 	void			Load(void);
@@ -384,6 +385,11 @@ public:
 
 	Pixel16			*GetMapIconData(sint32 icon) { return m_mapIcons[icon]; }
 	POINT			GetMapIconDimensions(MAPICON icon) { return m_mapIconDimensions[icon]; }
+	// The HD version (twice the size, hd2x/mapicons/) of icon, one of this
+	// tileset's map icons, with its size; NULL when there is none. Only the
+	// original tileset at UIScale 2 keeps them (the HD tileset's own icons are
+	// already HD). See LoadMapIcons.
+	Pixel16			*GetMapIconHD(Pixel16 const * icon, POINT * dimensions) const;
 
 	uint8			ReverseDirection(sint32 dir);
 
@@ -398,9 +404,10 @@ public:
 	void			QuickLoad(void);
 	void			QuickLoadMapped(void);
 	// Loads the tileset file at path, art at artScale times the original
-	// size (2: the HD tileset). Map icons are art of the original size; at
-	// art scale 2 they are enlarged to match the tiles. Returns false (and
-	// leaves the tileset empty) when the file is missing or does not parse.
+	// size (2: the HD tileset). At art scale 2 the map icons are their HD
+	// versions (hd2x/mapicons/), or the originals enlarged to match the
+	// tiles. Returns false (and leaves the tileset empty) when the file is
+	// missing or does not parse.
 	bool			QuickLoadMappedFile(MBCHAR const * path, sint32 artScale, bool fatal);
 	// Whether other is the same tileset (transforms, tile numbers,
 	// transitions), so that the map's tile numbers mean the same in both.
@@ -433,6 +440,8 @@ private:
 	BOOL			m_mapped;
 	Pixel16			**m_mapIcons;
 	POINT			*m_mapIconDimensions;
+	Pixel16			**m_mapIconsHD;          // HD companions, see GetMapIconHD
+	POINT			*m_mapIconDimensionsHD;
 
 #ifdef WIN32
 	HANDLE			m_fileHandle;

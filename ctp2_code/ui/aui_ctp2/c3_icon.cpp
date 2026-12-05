@@ -118,6 +118,15 @@ AUI_ERRCODE c3_Icon::DrawThis(
 			Assert(icon);
 			if (!icon) return AUI_ERRCODE_OK;
 
+			// UI scale 2: the icon's HD version, pixel for pixel, when there
+			// is one (TileSet::GetMapIconHD).
+			Pixel16 * hd = (surface->Scale() == 2) ? tileSet->GetMapIconHD(icon, NULL) : NULL;
+			RealPixels real(hd ? surface : NULL);
+			if (real.Surface())
+			{
+				g_tiledMap->DrawColorizedOverlay( hd, real.Surface(), 2 * where.x, 2 * where.y, g_colorSet->GetColor(m_color) );
+			}
+			else
 			{
 				// UI scale: the map code draws at 1x, see scaleddraw.h.
 				aui_Surface * target = surface;
