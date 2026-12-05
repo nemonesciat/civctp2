@@ -1016,6 +1016,7 @@ void SlicEngine::AddBuiltinFunctions()
 	m_functionHash->Add(new Slic_TestTradeRouteCancel);
 	m_functionHash->Add(new Slic_TestPlayerInfo);
 	m_functionHash->Add(new Slic_TestCityInfo);
+	m_functionHash->Add(new Slic_TestSettleValue);
 
 }
 

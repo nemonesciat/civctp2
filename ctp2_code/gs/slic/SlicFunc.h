@@ -662,5 +662,6 @@ SLICFUNC(SFR_INT, TestTradeRouteTile)
 SLICFUNC(SFR_INT, TestTradeRouteCancel)
 SLICFUNC(SFR_INT, TestPlayerInfo)
 SLICFUNC(SFR_INT, TestCityInfo)
+SLICFUNC(SFR_INT, TestSettleValue)
 
 #endif // __SLICFUNC_H__
