@@ -81,6 +81,11 @@ Improve the experience, or build a new one on this foundation. Candidates:
         of war readiness at peace, and city sites valued by their tiles' food,
         production, gold and goods instead of fixed terrain scores (a desert coast is
         no longer worth settling; level or slightly better in the benchmark).
+  - [x] No more map cheat for settling: the AI looks for city sites only in land it
+        has explored and at its edge, guessing the unseen tiles. This costs 9% of its
+        cities by turn 150 against the cheating version; it still has 15% more than
+        the AI before these fixes. Next: settlers wait for the military
+        (`BuildSettlerProductionLevel`) until about turn 45 while sites are known.
   - Earlier: fixes for #233 (heal before attacking) and #180 (air fuel) made no
     measurable difference to AI strength, and #239 (razing) is unfinished; all three are
     parked on `feature/ai-gaps`. Next time, start from where the AI is weak (slow
