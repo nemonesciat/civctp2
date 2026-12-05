@@ -84,8 +84,16 @@ Improve the experience, or build a new one on this foundation. Candidates:
   - [x] No more map cheat for settling: the AI looks for city sites only in land it
         has explored and at its edge, guessing the unseen tiles. This costs 9% of its
         cities by turn 150 against the cheating version; it still has 15% more than
-        the AI before these fixes. Next: settlers wait for the military
-        (`BuildSettlerProductionLevel`) until about turn 45 while sites are known.
+        the AI before these fixes. Settlers do not in fact wait for the military:
+        they are slow because one costs 740 shields. Keeping each settler's site
+        (`feature/ai-early-settlers`) stopped them walking back and forth but made
+        no measurable difference, so it is not merged.
+  - [x] Idle gold: the AI rush buys again. Its reserve no longer counts research as an
+        expense, and big cities are no longer skipped while it has a small one.
+        Gold left at turn 150 fell 64% (1548 to 564), score rose 2.9%.
+  - [ ] Next, asked for: diplomacy by real and perceived power, AIs allying against a
+        runaway leader, wonders when resources are spare, difficulty bonuses spent
+        well, and a setup screen with empire, personality and difficulty per AI.
   - Earlier: fixes for #233 (heal before attacking) and #180 (air fuel) made no
     measurable difference to AI strength, and #239 (razing) is unfinished; all three are
     parked on `feature/ai-gaps`. Next time, start from where the AI is weak (slow
