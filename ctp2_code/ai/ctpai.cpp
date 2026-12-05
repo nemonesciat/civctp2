@@ -2559,8 +2559,12 @@ void CtpAi::SpendGoldToRushBuy(const PLAYER_INDEX player)
 		GetGoldLevels(&income, &lost_to_cleric, &lost_to_crime, &maintenance,
 					  &wages, &science, &old_savings, &current_savings);
 
-	sint32 reserve = sint32((lost_to_cleric + lost_to_crime + maintenance + wages +
-		science) * reserve_percent /* * 0.01*/); // It is percent, not a fraction, however it is now treated as fraction.
+	// The reserve covers the expenses paid from the treasury. The science
+	// share of the commerce is not one of them; counted in, it made the
+	// reserve larger than the treasury of a civilisation researching at the
+	// maximum, which then never rush bought and piled up gold.
+	sint32 reserve = sint32((lost_to_cleric + lost_to_crime + maintenance + wages)
+		* reserve_percent /* * 0.01*/); // It is percent, not a fraction, however it is now treated as fraction.
 
 	current_savings -= reserve;
 
@@ -2599,34 +2603,28 @@ void CtpAi::SpendGoldToRushBuy(const PLAYER_INDEX player)
 		}
 	}
 
+	// Undefended cities first, then small ones, then the others; each group
+	// by turns left. Before, the other cities were left out altogether while
+	// there was an undefended or small city, so a civilisation with a few
+	// new cities never rush bought in its big ones and its gold piled up.
+	sint32 const k_group = 100000;
 	for(i = 0; i < num_cities; i++)
 	{
 		city = player_ptr->m_all_cities->Access(i);
 		Assert( city.IsValid() );
 		Assert( city->GetCityData() != NULL );
 
-		if(hasSmallCities)
-		{
-			sint32 citySize;
-			city->GetPop(citySize);
+		sint32 citySize;
+		city->GetPop(citySize);
 
-			if
-			  (
-			       citySize > unitutil_GetSmallCityMaxSize()
-			    && g_theWorld->GetCell(city->GetPos())->GetNumUnits() > 0
-			  )
-			{
-				continue;
-			}
+		sint32 group = 2;
+		if (hasDefenselessCities && g_theWorld->GetCell(city->GetPos())->GetNumUnits() <= 0)
+		{
+			group = 0;
 		}
-
-		if
-		  (
-		       hasDefenselessCities
-		    && g_theWorld->GetCell(city->GetPos())->GetNumUnits() > 0
-		  )
+		else if (hasSmallCities && citySize <= unitutil_GetSmallCityMaxSize())
 		{
-			continue;
+			group = 1;
 		}
 
 		rush_buy.first = city.CD()->HowMuchLonger();
@@ -2634,6 +2632,7 @@ void CtpAi::SpendGoldToRushBuy(const PLAYER_INDEX player)
 		{
 			rush_buy.first +=
 				(sint32) ceil(1.0 - MapAnalysis::GetMapAnalysis().GetThreatRank(city.CD()) * threat_bonus);
+			rush_buy.first += group * k_group;
 			rush_buy.second = city.m_id;
 
 			rush_buy_list.push_back(rush_buy);
