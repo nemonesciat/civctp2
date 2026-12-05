@@ -1,11 +1,13 @@
 """Install generated HD interface art where the game loads it.
 
-usage: install.py HD_DIR DATA_DIR
+usage: install.py HD_DIR DATA_DIR [--keep]
 
 HD_DIR is the output of upscale.py (PNG files in subfolders, at 2x).
 DATA_DIR is the game's data folder (ctp2_data). The art is written to
 DATA_DIR/hd2x/ as uncompressed 16-bit (555) Targa files, the format the
 game's Targa reader expects, one flat folder named like the originals.
+With --keep, HD files already there are left as they are (only the missing
+ones are added).
 
 With UIScale=2 in userprofile.txt the game then draws each interface image
 from its HD version when one exists (see doc/HIGHRES.md). The files are
@@ -36,19 +38,29 @@ def write_tga16(path, rgb):
 
 
 def main():
-    if len(sys.argv) != 3:
+    args = [a for a in sys.argv[1:] if a != "--keep"]
+    keep = len(args) != len(sys.argv) - 1
+    if len(args) != 2:
         print(__doc__)
         return 2
-    src, data = Path(sys.argv[1]), Path(sys.argv[2])
+    src, data = Path(args[0]), Path(args[1])
     out = data / "hd2x"
     out.mkdir(parents=True, exist_ok=True)
 
-    count = 0
+    count = kept = 0
     for png in sorted(src.rglob("*.png")):
+        if png.parent.name == "mapicons":
+            continue                    # mapicons.py install puts these in hd2x/mapicons/
+        target = out / (png.stem.lower() + ".tga")
+        if keep and target.exists():
+            kept += 1
+            continue
         rgb = np.asarray(Image.open(png).convert("RGB"))
-        write_tga16(out / (png.stem.lower() + ".tga"), rgb)
+        write_tga16(target, rgb)
         count += 1
-    print(f"installed {count} HD images in {out}")
+        if keep:
+            print(f"  {target.name}")
+    print(f"installed {count} HD images in {out}" + (f", kept {kept} existing" if kept else ""))
     return 0
 
 

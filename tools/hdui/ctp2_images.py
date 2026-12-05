@@ -92,29 +92,77 @@ def tga_decode(path):
         return np.asarray(im.convert("RGB"))
 
 
-def load_ui_images(data_root):
+TGA_HEADER = struct.Struct("<BBBHHBHHHHBB")
+
+
+def tga_size(path):
+    """(width, height, bits per pixel) from a TGA header."""
+    with open(path, "rb") as f:
+        head = f.read(TGA_HEADER.size)
+    fields = TGA_HEADER.unpack(head)
+    return fields[8], fields[9], fields[10]
+
+
+def rim_size(data):
+    _tag, _version, w, h, _pitch, _flags = RIM_HEADER.unpack_from(data)
+    return w, h
+
+
+# Where the engine finds UI art (CivPaths::FindFile, AddSearchPacks): loose TGA
+# files in the localised folder (english/, ...) then default/, then the
+# archives in the same order. The localised archives hold the art with words
+# on it (button captions, page titles): 91 pictures and 3 patterns in English.
+GROUPS = [("pictures", "pic565.zfs"), ("patterns", "pat565.zfs"), ("cursors", None)]
+
+
+def ui_image_index(data_root, lang="english"):
+    """{folder/stem: (source, path, offset, size)} for every UI image, as found.
+
+    source is "tga" (loose file) or "rim" (archive record); path is the file
+    or archive. The first place a stem is found wins, as in the engine.
+    """
+    data_root = Path(data_root)
+    roots = [r for r in (lang, "default") if r and (data_root / r).is_dir()]
+    index = {}
+    for folder, archive in GROUPS:
+        names = {}
+        for root in roots:
+            base = data_root / root / "graphics" / folder
+            if not base.is_dir():
+                continue
+            for p in sorted(base.glob("*")):
+                if p.suffix.lower() == ".tga":
+                    names.setdefault(p.stem.lower(), ("tga", p, 0, 0))
+        for root in roots:
+            zfs = data_root / root / "graphics" / folder / archive if archive else None
+            if zfs and zfs.exists():
+                for name, off, size in zfs_entries(zfs):
+                    if name.lower().endswith(".rim"):
+                        names.setdefault(name.rsplit(".", 1)[0].lower(), ("rim", zfs, off, size))
+        for stem, entry in names.items():
+            index.setdefault(f"{folder}/{stem}", entry)
+    return index
+
+
+def decode_entry(entry):
+    source, path, off, size = entry
+    if source == "rim":
+        return rim_decode(zfs_read(path, off, size))
+    return tga_decode(path)
+
+
+def load_ui_images(data_root, lang="english", only=None):
     """Yield (name, source, rgb) for UI pictures, patterns and mouse cursors.
 
     Loose TGA files win over archive records of the same name, as in the
-    engine (TargaImageFormat::Load tries the file, then the RIM record).
+    engine (TargaImageFormat::Load tries the file, then the RIM record), and
+    the localised folder (lang) over default/. only: a set of lower-case
+    stems to limit the output to.
     """
-    data_root = Path(data_root)
-    groups = [("pictures", "pic565.zfs"), ("patterns", "pat565.zfs"), ("cursors", None)]
-    for folder, archive in groups:
-        base = data_root / "default" / "graphics" / folder
-        loose = {p.stem.lower(): p for p in base.glob("*") if p.suffix.lower() == ".tga"}
-        for stem, p in sorted(loose.items()):
-            try:
-                yield f"{folder}/{stem}", "tga", tga_decode(p)
-            except Exception as e:                       # noqa: BLE001
-                print(f"skip {p.name}: {e}")
-        zfs = base / archive if archive else None
-        if zfs and zfs.exists():
-            for name, off, size in zfs_entries(zfs):
-                stem = name.rsplit(".", 1)[0].lower()
-                if stem in loose or not name.lower().endswith(".rim"):
-                    continue
-                try:
-                    yield f"{folder}/{stem}", "rim", rim_decode(zfs_read(zfs, off, size))
-                except Exception as e:                   # noqa: BLE001
-                    print(f"skip {name}: {e}")
+    for name, entry in sorted(ui_image_index(data_root, lang).items()):
+        if only is not None and name.split("/", 1)[1] not in only:
+            continue
+        try:
+            yield name, entry[0], decode_entry(entry)
+        except Exception as e:                           # noqa: BLE001
+            print(f"skip {name}: {e}")
