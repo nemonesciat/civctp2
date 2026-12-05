@@ -1,0 +1,53 @@
+// AI: a civilisation with few goods uses its caravans.
+// Governor::ManageGoodsTradeRoutes collects the possible routes of the
+// player's goods, sorts them by value per caravan and creates routes from
+// the first quarter of the list only, so that caravans are not spent on poor
+// routes. With fewer than four possible routes the first quarter is empty:
+// an AI with one to three goods never sends any of them, however many
+// caravans it has.
+//
+// Setup: player 1 (AI) has two cities at a short distance, a good in the
+// first one and five caravans. Within three rounds it must send the good
+// (a route from the first city).
+
+int_t P;
+city_t CITY_A;
+city_t CITY_B;
+
+void_f TestSetup()
+{
+	unit_t u;
+	location_t loc;
+	int_t i;
+
+	P = 1;
+	AddGold(P, 1000);
+	GetUnitByIndex(P, 0, u);
+	loc = u.location;
+	TestCheck(CreateCity(P, loc, 0, CITY_A), "setup: city A");
+	TestCheck(CreateCity(P, loc, 3, CITY_B), "setup: city B");
+	PlantSpecificGood(CITY_A.location, 1);
+	for (i = 0; i < 5; i = i + 1) {
+		Event:CreateUnit(P, CITY_A.location, CITY_A, UnitDB(UNIT_CARAVAN), 5);   // as a city builds one
+	}
+}
+
+void_f TestTurn(int_t round)
+{
+	TestLog("round %d: route from A cost %d, transport points %d, in use %d",
+	        round, TestTradeRoute(CITY_A, 0, 0), TradePoints(P), TradePointsInUse(P));
+	if (round == 1) {
+		TestCheck(HasGood(CITY_A.location) >= 0, "setup: city A has a good (%d)", HasGood(CITY_A.location));
+		TestCheck(TradePoints(P) >= 5, "setup: player %d has %d transport points", P, TradePoints(P));
+	}
+	if (round >= 2 && TestTradeRoute(CITY_A, 0, 0) > 0) {
+		TestCheck(1, "round %d: the AI sends city A's good (route cost %d)", round, TestTradeRoute(CITY_A, 0, 0));
+		TestFinish();
+	} else {
+		if (round == 4) {
+			TestCheck(0, "the AI sends city A's good within three rounds (no route; %d transport points unused)",
+			          TradePoints(P) - TradePointsInUse(P));
+			TestFinish();
+		}
+	}
+}

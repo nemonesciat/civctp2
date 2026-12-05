@@ -1,0 +1,48 @@
+// AI: puts a full treasury into research.
+// The AI sets the science tax to its strategy's SciencePercent (60 to 90),
+// limited by the government's MaxScienceRate, whatever its treasury. A civ
+// with a big treasury and small expenses should research as fast as its
+// government allows instead of piling up more gold.
+//
+// Setup: player 1 (AI) has two cities, 5000 gold, and knows Bureaucracy
+// (the Republic, science up to 70%) but not Monarchy, so it changes to the
+// Republic. Once it is a Republic, its science tax must be 70%.
+
+int_t P;
+city_t CITY_A;
+city_t CITY_B;
+int_t REPUBLIC;
+
+void_f TestSetup()
+{
+	unit_t settler;
+
+	P = 1;
+	GetUnitByIndex(P, 0, settler);
+	TestCheck(CreateCity(P, settler.location, 0, CITY_A), "setup: city A");
+	TestCheck(CreateCity(P, settler.location, 4, CITY_B), "setup: city B");
+	AddPops(CITY_A, 3);
+	AddPops(CITY_B, 3);
+	AddGold(P, 5000);
+	GrantAdvance(P, AdvanceDB(ADVANCE_BUREAUCRACY));
+	REPUBLIC = GovernmentDB(GOVERNMENT_REPUBLIC);
+}
+
+void_f TestTurn(int_t round)
+{
+	int_t gov;
+
+	player[0] = P;
+	gov = player[0].govttype;
+	TestLog("round %d: government %d (Republic %d), science %d%%, gold %d", round, gov, REPUBLIC, TestPlayerInfo(P, 1), PlayerGold(P));
+	if (gov == REPUBLIC && TestPlayerInfo(P, 1) >= 70) {
+		TestCheck(1, "round %d: the Republic with %d gold researches at the maximum, 70%% (%d%%)", round, PlayerGold(P), TestPlayerInfo(P, 1));
+		TestFinish();
+	} else {
+		if (round == 12) {
+			TestCheck(gov == REPUBLIC, "setup: player %d is a Republic (government %d)", P, gov);
+			TestCheck(0, "the Republic with %d gold researches at the maximum, 70%% (%d%%)", PlayerGold(P), TestPlayerInfo(P, 1));
+			TestFinish();
+		}
+	}
+}

@@ -1,0 +1,81 @@
+// AI: a settler founds a city on open land.
+// Player 1 (AI) has one city and its starting units; a settler is added in
+// the city (as the city builds one). The land around is unclaimed (player 2
+// starts elsewhere). Within ten rounds every settler of player 1 (the added
+// one and those it started with) must have founded a city.
+
+int_t P;
+city_t HOME;
+int_t START_CITIES;
+int_t START_SETTLERS;
+
+int_f CountSettlers()
+{
+	unit_t u;
+	int_t i;
+	int_t n;
+	int_t c;
+
+	c = 0;
+	player[0] = P;
+	n = player[0].units;
+	for (i = 0; i < n; i = i + 1) {
+		GetUnitByIndex(P, i, u);
+		if (u.type == UnitDB(UNIT_SETTLER)) {
+			c = c + 1;
+		}
+	}
+	return c;
+}
+
+void_f LogSettlers()
+{
+	unit_t u;
+	location_t l;
+	int_t i;
+	int_t n;
+
+	n = TestPlayerInfo(P, 2);
+	for (i = 0; i < n; i = i + 1) {
+		GetUnitByIndex(P, i, u);
+		l = u.location;
+		TestLog("    unit %d: type %d at (%d,%d)", i, u.type, l.x, l.y);
+	}
+}
+
+void_f TestSetup()
+{
+	unit_t settler;
+
+	P = 1;
+	AddGold(P, 500);
+	GetUnitByIndex(P, 0, settler);
+	TestCheck(CreateCity(P, settler.location, 0, HOME), "setup: player %d has a city", P);
+	Event:CreateUnit(P, HOME.location, HOME, UnitDB(UNIT_SETTLER), 5);
+	player[0] = P;
+	START_CITIES = player[0].cities;
+	START_SETTLERS = CountSettlers();
+	TestLog("player %d: %d cities, %d settlers", P, START_CITIES, START_SETTLERS);
+	TestCheck(START_SETTLERS >= 1, "setup: player %d has a settler (%d)", P, START_SETTLERS);
+}
+
+void_f TestTurn(int_t round)
+{
+	int_t c;
+
+	player[0] = P;
+	c = player[0].cities;
+	TestLog("round %d: %d cities, %d settlers, %d units", round, c, CountSettlers(), TestPlayerInfo(P, 2));
+	LogSettlers();
+	if (c >= START_CITIES + START_SETTLERS) {
+		TestCheck(1, "round %d: every settler founded a city (%d cities)", round, c);
+		TestFinish();
+	} else {
+		if (round == 10) {
+			TestCheck(c > START_CITIES, "within ten rounds a settler founded a city (%d cities, %d at the start)", c, START_CITIES);
+			TestCheck(c >= START_CITIES + START_SETTLERS, "within ten rounds every settler founded a city (%d cities, %d settlers left)",
+			          c, CountSettlers());
+			TestFinish();
+		}
+	}
+}

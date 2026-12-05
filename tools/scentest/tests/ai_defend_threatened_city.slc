@@ -1,0 +1,81 @@
+// AI: defends a threatened city.
+// Player 1 (AI) has one city of 3 pop and no units at all, 1000 gold, and
+// is at war with player 2 (human, so that it does not attack), whose army
+// of three swordsmen stands next to the city. Within three rounds the city
+// must get a defender (built, bought or moved in). The AI rush buys in its
+// most threatened city (CtpAi::SpendGoldToRushBuy, RushBuyThreatBonus).
+
+int_t A;                // the defender (AI)
+int_t V;                // the enemy (human, passive)
+city_t HOME;
+location_t HOME_LOC;
+
+void_f TestSetup()
+{
+	unit_t settler;
+	unit_t u;
+	unit_t s1;
+	location_t loc;
+	army_t army;
+	int_t d;
+	int_t found;
+	int_t i;
+	int_t n;
+
+	A = 1;
+	V = 2;
+	DetachRobot(V);
+	AddGold(A, 1000);
+	AddGold(V, 500);
+	Event:ContactMade(A, V);
+	Event:ContactMade(V, A);
+	DeclareWar(A, V);
+	TestCheck(AtWarWith(A, V), "setup: player %d is at war with player %d", A, V);
+
+	GetUnitByIndex(A, 0, settler);
+	TestCheck(CreateCity(A, settler.location, 0, HOME), "setup: player %d has a city", A);
+	AddPops(HOME, 2);
+	HOME_LOC = HOME.location;
+
+	// no other units of player 1
+	player[0] = A;
+	n = player[0].units;
+	for (i = n - 1; i >= 0; i = i - 1) {
+		GetUnitByIndex(A, i, u);
+		KillUnit(u);
+	}
+	player[0] = A;
+	TestCheck(player[0].units == 0, "setup: player %d has no units (%d)", A, player[0].units);
+
+	found = 0;
+	for (d = 0; d < 8 && found == 0; d = d + 1) {
+		if (GetNeighbor(HOME_LOC, d, loc)) {
+			if (!IsWater(loc) && UnitsInCell(loc) == 0) {
+				if (CreateUnit(V, UnitDB(UNIT_SWORDSMAN), loc, 0, s1)) {
+					found = 1;
+				}
+			}
+		}
+	}
+	TestCheck(found, "setup: player %d has swordsmen next to the city", V);
+	CreateUnit(V, UnitDB(UNIT_SWORDSMAN), s1.location, 0, u);
+	CreateUnit(V, UnitDB(UNIT_SWORDSMAN), s1.location, 0, u);
+	GetArmyFromUnit(s1, army);
+	Event:GroupOrder(army);
+	TestLog("city of %d pop, %d gold, enemy army of %d next to it", HOME.population, PlayerGold(A), army.size);
+}
+
+void_f TestTurn(int_t round)
+{
+	TestLog("round %d: units in the city %d, gold %d, building %d:%d", round, UnitsInCell(HOME_LOC), PlayerGold(A), TestCityInfo(HOME, 0), TestCityInfo(HOME, 1));
+	if (UnitsInCell(HOME_LOC) > 0) {
+		TestCheck(1, "round %d: the threatened city has a defender (%d units, gold left %d)",
+		          round, UnitsInCell(HOME_LOC), PlayerGold(A));
+		TestFinish();
+	} else {
+		if (round == 3) {
+			TestCheck(0, "the threatened city gets a defender within three rounds (gold left %d)", PlayerGold(A));
+			TestFinish();
+		}
+	}
+}

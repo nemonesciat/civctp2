@@ -1,0 +1,107 @@
+// AI: does something about a pirate on its trade route.
+// Player 1 (AI) has a trade route between two of its cities; player 2
+// (human), at war with it, puts an archer on the route next to the source
+// city and pirates the route in each of its turns. Player 1 has two
+// swordsmen in the source city. Within three rounds of the piracy the AI
+// should end it: kill or drive off the pirate, or move or cancel the route
+// (a route that is pirated loses its gold every turn).
+// See pirate_own_import.slc for things to know about trade route tests.
+
+int_t OWNER_P;
+int_t PIRATE_P;
+city_t SOURCE;
+city_t DEST;
+unit_t ARCHER;
+army_t PIRATE_ARMY;
+int_t ROUTE_DONE;       // 1: the route and the archer are there
+int_t PIRATED_ROUND;    // the round the route was pirated first
+
+void_f TestSetup()
+{
+	unit_t u;
+	location_t loc;
+	int_t i;
+
+	OWNER_P = 1;
+	PIRATE_P = 2;
+	DetachRobot(PIRATE_P);
+	AddGold(OWNER_P, 1000);
+	AddGold(PIRATE_P, 1000);
+	Event:ContactMade(OWNER_P, PIRATE_P);
+	Event:ContactMade(PIRATE_P, OWNER_P);
+	DeclareWar(OWNER_P, PIRATE_P);
+
+	GetUnitByIndex(OWNER_P, 0, u);
+	loc = u.location;
+	TestCheck(CreateCity(OWNER_P, loc, 0, SOURCE), "setup: player %d's source city", OWNER_P);
+	TestCheck(CreateCity(OWNER_P, loc, 4, DEST), "setup: player %d's destination city", OWNER_P);
+	CreateUnit(OWNER_P, UnitDB(UNIT_SWORDSMAN), SOURCE.location, 0, u);
+	CreateUnit(OWNER_P, UnitDB(UNIT_SWORDSMAN), SOURCE.location, 0, u);
+	CreateUnit(OWNER_P, UnitDB(UNIT_HOPLITE), DEST.location, 0, u);
+	PlantSpecificGood(SOURCE.location, 1);
+	for (i = 0; i < 6; i = i + 1) {
+		Event:CreateUnit(OWNER_P, SOURCE.location, SOURCE, UnitDB(UNIT_CARAVAN), 5);
+	}
+	ROUTE_DONE = 0;
+	PIRATED_ROUND = 0;
+}
+
+HandleEvent(SendGood) 'TestPiracyResponseRoute' post
+{
+	location_t tile;
+
+	if (city[0].owner == OWNER_P && ROUTE_DONE == 0 && TestTradeRoute(SOURCE, 0, 2) >= 3) {
+		ROUTE_DONE = 1;
+		TestTradeRouteTile(SOURCE, 0, 1, tile);
+		TestCheck(CreateUnit(PIRATE_P, UnitDB(UNIT_ARCHER), tile, 0, ARCHER),
+		          "setup: player %d's archer on the route (%d tiles)", PIRATE_P, TestTradeRoute(SOURCE, 0, 2));
+	}
+}
+
+// The archer pirates in each of its owner's turns while it is on the route
+HandleEvent(BeginTurn) 'TestPiracyResponseOrder' post
+{
+	int_t p;
+
+	p = player[0];
+	if (p == PIRATE_P && ROUTE_DONE == 1 && ARCHER.valid) {
+		GetArmyFromUnit(ARCHER, PIRATE_ARMY);
+		Event:PirateOrder(PIRATE_ARMY);
+	}
+}
+
+void_f TestTurn(int_t round)
+{
+	int_t good;
+	int_t pirate;
+
+	pirate = TestTradeRoute(SOURCE, 0, 1);
+	TestLog("round %d: route cost %d, pirated by %d, archer alive %d", round, TestTradeRoute(SOURCE, 0, 0), pirate, ARCHER.valid);
+	if (round == 1) {
+		good = HasGood(SOURCE.location);
+		Event:SendGood(good, SOURCE, DEST);
+	}
+	if (PIRATED_ROUND == 0 && pirate == PIRATE_P) {
+		PIRATED_ROUND = round;
+		TestCheck(1, "setup: the route is pirated by player %d (round %d)", PIRATE_P, round);
+	}
+	if (ROUTE_DONE == 1 && !ARCHER.valid) {
+		TestCheck(1, "round %d: the AI killed the pirate (pirated from round %d)", round, PIRATED_ROUND);
+		TestFinish();
+	} else {
+		if (PIRATED_ROUND > 0 && round > PIRATED_ROUND && pirate != PIRATE_P) {
+			TestCheck(1, "round %d: the piracy ended (archer alive %d, route cost %d)", round, ARCHER.valid, TestTradeRoute(SOURCE, 0, 0));
+			TestFinish();
+		} else {
+			if (PIRATED_ROUND > 0 && round >= PIRATED_ROUND + 3) {
+				TestCheck(0, "the AI ends the piracy within three rounds (still pirated in round %d)", round);
+				TestFinish();
+			} else {
+				if (round >= 6) {
+					TestCheck(0, "setup: the route was pirated");
+					TestFinish();
+				}
+			}
+		}
+	}
+}

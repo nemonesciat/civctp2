@@ -8247,6 +8247,118 @@ SFN_ERROR Slic_TestTraderUnits::Call(SlicArgList *args)
 	return SFN_ERROR_OK;
 }
 
+// TestPlayerInfo(player, what): a value of the player for tests of the AI:
+// 0 the advance researched, 1 the science tax in percent, 2 units,
+// 3 military readiness level, 4 stored public works, 5 settler units (units
+// whose type can settle), 6 trade routes from its cities, 7 gold income of
+// the last turn, 8 cities.
+SFN_ERROR Slic_TestPlayerInfo::Call(SlicArgList *args)
+{
+	if (args->Count() != 2)
+		return SFN_ERROR_NUM_ARGS;
+
+	sint32 player;
+	if (!args->GetPlayer(0, player))
+		return SFN_ERROR_TYPE_ARGS;
+
+	sint32 what;
+	if (!args->GetInt(1, what))
+		return SFN_ERROR_TYPE_ARGS;
+
+	Player * p = g_player[player];
+	if (!p)
+		return SFN_ERROR_DEAD_PLAYER;
+
+	sint32 value = 0;
+	switch (what)
+	{
+	case 0:
+		value = p->m_advances->GetResearching();
+		break;
+	case 1:
+	{
+		double s = 0.0;
+		p->GetScienceTaxRate(s);
+		value = static_cast<sint32>(s * 100.0 + 0.5);
+		break;
+	}
+	case 2:
+		value = p->m_all_units->Num();
+		break;
+	case 3:
+		value = p->GetReadinessLevel();
+		break;
+	case 4:
+		value = p->GetMaterialsStored();
+		break;
+	case 5:
+		for (sint32 i = 0; i < p->m_all_units->Num(); ++i)
+		{
+			if (p->m_all_units->Access(i).GetDBRec()->GetSettle())
+				++value;
+		}
+		break;
+	case 6:
+		for (sint32 i = 0; i < p->m_all_cities->Num(); ++i)
+		{
+			value += p->m_all_cities->Access(i).CD()->GetTradeSourceList()->Num();
+		}
+		break;
+	case 7:
+	{
+		sint32 income, cleric, crime, maintenance, wages, science, old_savings, savings;
+		p->m_gold->GetGoldLevels(&income, &cleric, &crime, &maintenance, &wages, &science, &old_savings, &savings);
+		value = income;
+		break;
+	}
+	case 8:
+		value = p->m_all_cities->Num();
+		break;
+	default:
+		return SFN_ERROR_OUT_OF_RANGE;
+	}
+
+	m_result.m_int = value;
+	return SFN_ERROR_OK;
+}
+
+// TestCityInfo(city, what): a value of the city for tests of the AI:
+// 0 category of the build queue head (-1 empty, else k_GAME_OBJ_TYPE_...:
+// unit 1, improvement 2, wonder 4, ...), 1 its type, 2 net production,
+// 3 food surplus, 4 net gold, 5 science, 6 size (citizens).
+SFN_ERROR Slic_TestCityInfo::Call(SlicArgList *args)
+{
+	if (args->Count() != 2)
+		return SFN_ERROR_NUM_ARGS;
+
+	Unit city;
+	if (!args->GetCity(0, city) || !city.IsValid() || !city.CD())
+		return SFN_ERROR_TYPE_ARGS;
+
+	sint32 what;
+	if (!args->GetInt(1, what))
+		return SFN_ERROR_TYPE_ARGS;
+
+	CityData * cd = city.CD();
+	BuildNode * head = cd->GetBuildQueue()->GetHead();
+	sint32 value = 0;
+	switch (what)
+	{
+	case 0: value = head ? head->m_category : -1; break;
+	case 1: value = head ? head->m_type : -1; break;
+	case 2: value = cd->GetNetCityProduction(); break;
+	case 3: value = static_cast<sint32>(cd->GetNetCityFood()); break;
+	case 4: value = cd->GetNetCityGold(); break;
+	case 5: value = cd->GetScience(); break;
+	case 6: value = cd->PopCount(); break;
+	default:
+		return SFN_ERROR_OUT_OF_RANGE;
+	}
+
+	m_result.m_int = value;
+	return SFN_ERROR_OK;
+}
+
 namespace
 {
 	// The index-th trade route that starts in the city, if any.
