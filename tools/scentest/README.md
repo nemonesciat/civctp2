@@ -73,12 +73,23 @@ After the save is loaded, the game's scripts are compiled again together with
 the test script, every player becomes an AI (as in the benchmark), and the
 script's `TestSetup()` (required) runs, before player 1 moves. At the start of each new
 round (all players have moved) `TestTurn(<n>)` runs, `n` being the rounds
-played (1, 2, ...). The test may also use event handlers (`HandleEvent`).
+played (1, 2, ...; once per round, also when a player is out of the game). The test may also use event handlers (`HandleEvent`).
 
 The exit code is 0 if all checks passed, 1 if a check failed, 2 on an error:
 the script did not compile, a SLIC function failed at run time (wrong
 arguments and the like; these are reported instead of being ignored), the
-test made no check or did not finish.
+test made no check or did not finish. A crash ends the game with exit code
+-1 (4294967295) and no RESULT line (`run.py` shows ERROR); `crash-stack.txt`
+and `crash.dmp` in the bench folder tell where (the stack has function names
+and lines when `ctp2.pdb` is found).
+
+A player that is out of the game (no cities left) is logged in the side log
+(`player 2 is out of the game (round 2, game over reason 1, by player 1)`).
+This includes player 1, the former human player: in a normal game it is the
+defeat, in the benchmark and the tests the other players play on; a player 1
+that conquers the world (the last civilisation) plays on as well. Not every
+SLIC function checks for a player out of the game (`AtWarWith` crashed):
+check `IsPlayerAlive(player)` before passing one.
 
 ## Writing a test
 

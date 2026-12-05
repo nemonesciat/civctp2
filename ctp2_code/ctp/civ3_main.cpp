@@ -1295,6 +1295,10 @@ void ParseCommandLine(PSTR szCmdLine)
 	}
 }
 
+#if defined(_MSC_VER) && defined(_M_X64)
+static LONG WINAPI main_LastChanceCrashReport(EXCEPTION_POINTERS * info);
+#endif
+
 #if defined(_MSC_VER)
 static LONG _cdecl main_CivExceptionHandler(LPEXCEPTION_POINTERS pException)
 {
@@ -1334,6 +1338,13 @@ static LONG _cdecl main_CivExceptionHandler(LPEXCEPTION_POINTERS pException)
 	return EXCEPTION_CONTINUE_SEARCH;
 
 #else // _DEBUG
+
+#if defined(_M_X64)
+	// The crash is handled here (the game ends with exit code -1), so the
+	// last-chance report would not see it: write crash.dmp and
+	// crash-stack.txt here as well.
+	main_LastChanceCrashReport(pException);
+#endif
 
 #if defined(_BFR_)
 	if (g_logCrashes)
