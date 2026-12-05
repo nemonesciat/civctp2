@@ -141,8 +141,8 @@ void_f TestTurn(int_t round)
 	TestLog("round %d: stage %d, city owner %d, at war %d, Troop Ship cargo %d, Crawler cargo %d",
 	        round, STAGE, CityOwner(), AtWarWith(P, E), Cargo(SHIP), Cargo(CRAWLER));
 
-	// Stages, not round numbers: TestTurn can come twice with the same
-	// round (seen after player 1 captured its first city)
+	// Stages, not round numbers (TestTurn came twice with the same round
+	// when a player was out of the game; fixed in aibench_NewYear)
 	if (STAGE == 1) {
 		DeclareWar(P, E);
 		if (GetCityByLocation(W, c)) {

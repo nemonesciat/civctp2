@@ -110,6 +110,7 @@ namespace
 	FILE *          s_log           = NULL;
 
 	sint32          s_startRound    = 0;
+	sint32          s_roundsEnded   = 0;        // aibench_NewYear calls since the start
 	uint32          s_roundStart    = 0;        // ticks at the start of the round
 	uint32          s_benchStart    = 0;
 
@@ -425,6 +426,27 @@ STDEHANDLER(AiBench_KillUnitEvent)
 	return GEV_HD_Continue;
 }
 
+// Logs a player leaving the game (Player::StartDeath).
+STDEHANDLER(AiBench_KillPlayerEvent)
+{
+	sint32  player;
+	sint32  reason;
+	sint32  killer;
+
+	if (!args->GetPlayer(0, player))
+		return GEV_HD_Continue;
+	if (!args->GetInt(0, reason))
+		reason = -1;
+	if (!args->GetPlayer(1, killer))
+		killer = -1;
+
+	Log("player %d is out of the game (round %d, game over reason %d, by player %d)%s",
+	    player, CurrentRound(), reason, killer,
+	    (player == g_selected_item->GetVisiblePlayer()) ? ", the player on screen" : "");
+
+	return GEV_HD_Continue;
+}
+
 namespace
 {
 	void StartAutoplay()
@@ -449,6 +471,7 @@ namespace
 		}
 
 		g_gevManager->AddCallback(GEV_KillUnit, GEV_PRI_Pre, &s_AiBench_KillUnitEvent);
+		g_gevManager->AddCallback(GEV_KillPlayer, GEV_PRI_Pre, &s_AiBench_KillPlayerEvent);
 
 		s_startRound   = CurrentRound();
 		s_roundStart   = GetTickCount();
@@ -788,7 +811,12 @@ void aibench_NewYear()
 	s_roundStart            = now;
 
 	sint32 const    round   = CurrentRound();
-	sint32 const    rel     = round - s_startRound;  // rounds ended since the start
+	// Rounds ended since the start: counted, not taken from CurrentRound().
+	// In a loaded game the players after the former human one count one
+	// round more; when such a player is out of the game, or one dies in
+	// its own turn, CurrentRound() stays the same for a round and TestTurn
+	// came twice with the same number.
+	sint32 const    rel     = ++s_roundsEnded;
 
 	if (s_csv)
 	{
@@ -842,7 +870,11 @@ void aibench_NewYear()
 		fflush(s_csv);
 	}
 
-	if (rel % 10 == 0)
+	if (s_testFile[0])
+	{
+		Log("new round %d (%d played) after player %d's turn", round, rel, s_lastPlayer);
+	}
+	else if (rel % 10 == 0)
 	{
 		Log("round %d (%d played), last round %u ms", round, rel, turnMs);
 	}
