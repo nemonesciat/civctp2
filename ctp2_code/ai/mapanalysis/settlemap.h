@@ -85,6 +85,8 @@ public:
 	                      SettleMap::SettleTargetList & targets) const;
 
 	bool HasSettleTargets(const PLAYER_INDEX &player, bool isWater) const;
+	/// Settle targets the player knows (land or water), up to maxCount.
+	sint32 CountSettleTargets(const PLAYER_INDEX &player, bool isWater, sint32 maxCount) const;
 
 	bool CanSettlePos(const MapPoint & rc_pos) const;
 
@@ -104,6 +106,9 @@ public:
 
 	/// What one tile is worth to a city founded nearby (see settlemap.cpp).
 	static double TileValue(const MapPoint & pos);
+
+	/// A tile next to the site (or the site) is explored by the player.
+	static bool IsNextToExplored(const MapPoint & pos, Player const * player_ptr);
 
 private:
 	SettleMap();

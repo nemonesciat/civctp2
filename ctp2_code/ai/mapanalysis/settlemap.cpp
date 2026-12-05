@@ -284,7 +284,7 @@ double SettleMap::GetValue(const MapPoint & rc_pos, const PLAYER_INDEX & player)
 		return value;
 	}
 
-	if (!player_ptr->IsExplored(rc_pos))
+	if (!player_ptr->IsExplored(rc_pos) && !IsNextToExplored(rc_pos, player_ptr))
 	{
 		return 0.0;
 	}
@@ -302,9 +302,26 @@ double SettleMap::GetValue(const MapPoint & rc_pos, const PLAYER_INDEX & player)
 	return value;
 }
 
+// A site at the edge of what the player has explored: a human settles toward
+// the fog as well, guessing the land there (k_unknown_tile_value).
+bool SettleMap::IsNextToExplored(const MapPoint & pos, Player const * player_ptr)
+{
+	SquareIterator it(pos, 1);
+	for (it.Start(); !it.End(); it.Next())
+	{
+		if (player_ptr->IsExplored(it.Pos()))
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
 double SettleMap::ComputeSiteValue(const MapPoint & pos, const PLAYER_INDEX & player) const
 {
-	if (player >= 0 && g_player[player] && !g_player[player]->IsExplored(pos))
+	if (player >= 0 && g_player[player] && !g_player[player]->IsExplored(pos)
+	    && !IsNextToExplored(pos, g_player[player]))
 	{
 		return 0.0;
 	}
@@ -314,10 +331,16 @@ double SettleMap::ComputeSiteValue(const MapPoint & pos, const PLAYER_INDEX & pl
 
 bool SettleMap::HasSettleTargets(const PLAYER_INDEX &playerId, bool isWater) const
 {
+	return CountSettleTargets(playerId, isWater, 1) > 0;
+}
+
+sint32 SettleMap::CountSettleTargets(const PLAYER_INDEX &playerId, bool isWater, sint32 maxCount) const
+{
+	sint32 count = 0;
 	Player *player_ptr = g_player[playerId];
 	Assert(player_ptr);
 	if(!player_ptr)
-		return false;
+		return 0;
 
 	SettleTarget settle_target;
 
@@ -345,12 +368,15 @@ bool SettleMap::HasSettleTargets(const PLAYER_INDEX &playerId, bool isWater) con
 			&& !HasCityInSettleDistance(rc_pos, min_settle_distance)
 			  )
 			{
-				return true;
+				if (++count >= maxCount)
+				{
+					return count;
+				}
 			}
 		}
 	}
 
-	return false;
+	return count;
 }
 
 void SettleMap::GetSettleTargets(const PLAYER_INDEX &playerId,

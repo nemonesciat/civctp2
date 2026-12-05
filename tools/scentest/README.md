@@ -130,7 +130,7 @@ Test functions:
 | `TestTradeRoute(city, index, what)` | the index-th trade route from the city: what 0 its cost, 1 the player pirating it (-1: none), 2 the tiles of its path; -1 if there is no such route |
 | `TestTradeRouteTile(city, index, n, location)` | sets location to the n-th tile of the route's path (0: the source city); 1 on success |
 | `TestTradeRouteCancel(city, index)` | the owner cancels the route, as in the trade manager; 1 on success |
-| `TestPlayerInfo(player, what)` | a value of the player, for AI tests: 0 the advance researched, 1 science tax in percent, 2 units, 3 military readiness, 4 stored public works, 5 settler units, 6 trade routes, 7 gold income of the last turn, 8 cities (`player[0].researching` has no number) |
+| `TestPlayerInfo(player, what)` | a value of the player, for AI tests: 0 the advance researched, 1 science tax in percent, 2 units, 3 military readiness, 4 stored public works, 5 settler units, 6 trade routes, 7 gold income of the last turn, 8 cities, 9 land tiles explored, 10 settle targets (`player[0].researching` has no number) |
 | `TestCityInfo(city, what)` | a value of the city: 0 category of the build queue head (-1 empty, 1 unit, 3 building, 9 wonder), 1 its type, 2 net production, 3 food surplus, 4 net gold, 5 science, 6 citizens |
 | `TestSettleValue(location)` | the AI's value of a city site there (`SettleMap`, computed now from the map; the strategies settle above `MinSettleScore`, 600) |
 
