@@ -53,6 +53,13 @@ extern ScreenManager *g_screenManager;
 void GoodSpriteGroup::Draw(GOODACTION action, sint32 frame, sint32 drawX, sint32 drawY,
                            sint32 facing, double scale, uint16 transparency, Pixel16 outlineColor, uint16 flags)
 {
+	// Drawn larger than the art: the HD version at half the scale, if any.
+	if (GoodSpriteGroup * hd = static_cast<GoodSpriteGroup *>(GetHD(scale)))
+	{
+		hd->Draw(action, frame, drawX, drawY, facing, scale / 2.0, transparency, outlineColor, flags);
+		return;
+	}
+
 	Assert(action > GOODACTION_NONE &&
 			action < GOODACTION_MAX);
 	if (action <= GOODACTION_NONE || action >= GOODACTION_MAX)
@@ -82,6 +89,12 @@ void GoodSpriteGroup::Draw(GOODACTION action, sint32 frame, sint32 drawX, sint32
 void GoodSpriteGroup::DrawDirect(aui_Surface *surf, GOODACTION action, sint32 frame, sint32 drawX, sint32 drawY,
 						   sint32 facing, double scale, uint16 transparency, Pixel16 outlineColor, uint16 flags)
 {
+	if (GoodSpriteGroup * hd = static_cast<GoodSpriteGroup *>(GetHD(scale)))
+	{
+		hd->DrawDirect(surf, action, frame, drawX, drawY, facing, scale / 2.0, transparency, outlineColor, flags);
+		return;
+	}
+
 	Assert(action > GOODACTION_NONE &&
 			action < GOODACTION_MAX);
 	if (action <= GOODACTION_NONE || action >= GOODACTION_MAX)

@@ -4,7 +4,7 @@ usage:
   sprites.py info SPR...
   sprites.py roundtrip SPR...                      (decode + encode at 1x, compare)
   sprites.py build DATA_DIR WORK_DIR [--kinds GC,GG,...] [--only NAMES]
-                   [--esrgan EXE] [--model NAME] [--batch N]
+                   [--esrgan EXE] [--model NAME] [--batch N] [--sheets]
   sprites.py install WORK_DIR DATA_DIR
   sprites.py dump SPR OUT_DIR [--max N]           (frames as PNG, for checking)
 
@@ -565,6 +565,8 @@ def encode_frame(kinds, pix, alpha):
         if not k.any():
             table.append(EMPTY_ROW)
             continue
+        if len(data) >= EMPTY_ROW:
+            raise ValueError("frame too large for 16-bit row offsets")
         table.append(len(data))
         x = 0
         row = []
@@ -587,8 +589,6 @@ def encode_frame(kinds, pix, alpha):
         row[-1][0] |= EOLN
         for run in row:
             data.extend(run)
-    if len(data) > 0xFFFE:
-        raise ValueError("frame too large for 16-bit row offsets")
     return np.array([height] + table + data, np.uint16)
 
 
@@ -758,18 +758,28 @@ def make_hd(f, upscaled):
     return f
 
 
-def collect(f, key, up):
-    """Adds the sheets of every animation of f to the upscaler; returns what
-    is needed to cut them again."""
+def collect(f, key, up, per_frame=False):
+    """Adds the sheets of every animation of f to the upscaler (or every
+    frame on its own, per_frame); returns what is needed to cut them again."""
     jobs = []
     for si, s in enumerate(f.sprites()):
         for fi, frames in enumerate(s.frames):
             rgbs = [frame_rgba(fr, s.width, s.height)[0] for fr in frames]
-            sheet, cols = sheet_of(rgbs)
-            name = f"{key}_{si}_{fi}"
-            up.add(name, sheet)
-            jobs.append((name, (si, fi), len(rgbs), cols, s.width, s.height))
+            groups = [[i] for i in range(len(rgbs))] if per_frame else [list(range(len(rgbs)))]
+            for g in groups:
+                sheet, cols = sheet_of([rgbs[i] for i in g])
+                name = f"{key}_{si}_{fi}_{g[0]}"
+                up.add(name, sheet)
+                jobs.append((name, (si, fi), len(g), cols, s.width, s.height))
     return jobs
+
+
+def cut_all(result, jobs):
+    """{(sprite, facing): [2x frames]} from the upscaled sheets, in order."""
+    out = {}
+    for name, key, n, cols, w, h in jobs:
+        out.setdefault(key, []).extend(cut_sheet(result[name], n, cols, w, h))
+    return out
 
 
 def sprites_dir(data):
@@ -785,7 +795,8 @@ def cmd_build(args):
     if args.only:
         only = {n.strip().upper() for n in args.only.split(",")}
         files = [p for p in files if p.stem.upper() in only or p.name.upper() in only]
-    todo = [p for p in files if not (out_dir / p.name.upper()).exists()]
+    todo = [p for p in files if not (out_dir / p.name.upper()).exists()
+            and not (out_dir / (p.name.upper() + ".skip")).exists()]
     print(f"{len(files)} files, {len(files) - len(todo)} done, {len(todo)} to build"
           f" ({'Real-ESRGAN ' + args.model if args.esrgan else 'Lanczos'})", flush=True)
     t0 = time.time()
@@ -800,14 +811,21 @@ def cmd_build(args):
             except ValueError as e:
                 print(f"{p.name}: skipped ({e})")
                 continue
-            loaded.append((p, f, collect(f, p.stem.upper(), up)))
+            loaded.append((p, f, collect(f, p.stem.upper(), up, not args.sheets)))
         pixels = sum(im.shape[0] * im.shape[1] for im in up.images.values())
         t1 = time.time()
         result = up.run()
         t_up = time.time() - t1
         for p, f, jobs in loaded:
-            upscaled = {key: cut_sheet(result[name], n, cols, w, h) for name, key, n, cols, w, h in jobs}
-            make_hd(f, upscaled)
+            upscaled = cut_all(result, jobs)
+            try:
+                make_hd(f, upscaled)
+            except ValueError as e:
+                # no HD version (the game draws the original): noted, so
+                # that a new run does not try again
+                print(f"{p.name}: no HD version ({e})")
+                (out_dir / (p.name.upper() + ".skip")).write_text(f"{e}\n")
+                continue
             data = f.serialise(compress=lzw1_store)
             check = SprFile()
             check.parse(data, p.name)
@@ -870,6 +888,9 @@ def main():
     p.add_argument("--esrgan", help="path of realesrgan-ncnn-vulkan.exe")
     p.add_argument("--model", default="realesrgan-x4plus")
     p.add_argument("--batch", type=int, default=20, help="files per upscaler run")
+    p.add_argument("--sheets", action="store_true",
+                   help="upscale all frames of an animation on one sheet (default: every frame on its own,"
+                        " which measured as steady)")
     p.set_defaults(func=cmd_build)
     p = sub.add_parser("install")
     p.add_argument("work")

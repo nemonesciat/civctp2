@@ -84,9 +84,11 @@ void SpriteGroup::SetSource(MBCHAR const * filename, LOADTYPE loadType, GAME_ACT
     m_source[sizeof(m_source) - 1] = 0;
 }
 
+bool SpriteGroup::s_hdEnabled = true;
+
 SpriteGroup * SpriteGroup::GetHD(double scale)
 {
-    if (scale <= 1.0 || m_hdState == HD_NONE) return NULL;
+    if (scale <= 1.0 || m_hdState == HD_NONE || !s_hdEnabled) return NULL;
     if (m_hdState == HD_LOADED) return m_hd;
 
     m_hdState = HD_NONE;

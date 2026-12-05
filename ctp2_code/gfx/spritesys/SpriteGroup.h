@@ -154,6 +154,8 @@ public:
 	// Called before every load: the file, load type and action to load the
 	// HD group with.
 	void			SetSource(MBCHAR const * filename, LOADTYPE loadType, GAME_ACTION action);
+	// false: GetHD gives NULL (for comparisons in tests).
+	static bool		s_hdEnabled;
 
 
 
