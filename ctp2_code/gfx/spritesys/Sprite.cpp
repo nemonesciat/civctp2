@@ -32,6 +32,9 @@
 #include "c3.h"
 #include "Sprite.h"
 
+#include <algorithm>
+#include <vector>
+
 #include "pixelutils.h"
 #include "tiffutils.h"
 #include "targautils.h"
@@ -355,8 +358,8 @@ void Sprite::InitializeDrawLow()
 		_DrawReflectionLow     	= &Sprite::DrawReflectionLow565;
 		_DrawFlashLow          	= &Sprite::DrawFlashLow565;
 		_DrawFlashLowReversed  	= &Sprite::DrawFlashLowReversed565;
-		_DrawScaledLow			= &Sprite::DrawScaledLow565;
-		_DrawFlashScaledLow		= &Sprite::DrawFlashScaledLow565;
+		_DrawScaledLow			= &Sprite::DrawScaledLowAny;
+		_DrawFlashScaledLow		= &Sprite::DrawFlashScaledLowAny;
 	}
 	else
 	{
@@ -367,11 +370,247 @@ void Sprite::InitializeDrawLow()
 		_DrawReflectionLow     	= &Sprite::DrawReflectionLow555;
 		_DrawFlashLow          	= &Sprite::DrawFlashLow555;
 		_DrawFlashLowReversed  	= &Sprite::DrawFlashLowReversed555;
-		_DrawScaledLow			= &Sprite::DrawScaledLow555;
-		_DrawFlashScaledLow		= &Sprite::DrawFlashScaledLow555;
+		_DrawScaledLow			= &Sprite::DrawScaledLowAny;
+		_DrawFlashScaledLow		= &Sprite::DrawFlashScaledLowAny;
 	}
 }
 
+
+namespace
+{
+	enum EnlargedMode
+	{
+		ENLARGED_NONE,
+		ENLARGED_COPY,
+		ENLARGED_SHADOW,
+		ENLARGED_FEATHERED
+	};
+
+	// Decodes one row of a sprite frame (the format DrawLow565 reads) into a
+	// mode, pixel and alpha per column.
+	void DecodeSpriteRow(Pixel16 const * rowData, sint32 width, uint8 * modes, Pixel16 * pixels, uint8 * alphas)
+	{
+		std::fill(modes, modes + width, static_cast<uint8>(ENLARGED_NONE));
+
+		sint32  pos = 0;
+		Pixel16 tag = *rowData++ & 0x0FFF;
+		while ((tag & 0xF000) == 0)
+		{
+			sint32 const len = tag & 0x00FF;
+			switch ((tag & 0x0F00) >> 8)
+			{
+			case k_CHROMAKEY_RUN_ID:
+				pos += len;
+				break;
+			case k_COPY_RUN_ID:
+				for (sint32 i = 0; i < len; ++i, ++pos, ++rowData)
+				{
+					if (pos < width)
+					{
+						modes[pos]  = ENLARGED_COPY;
+						pixels[pos] = *rowData;
+					}
+				}
+				break;
+			case k_SHADOW_RUN_ID:
+				for (sint32 i = 0; i < len; ++i, ++pos)
+				{
+					if (pos < width) modes[pos] = ENLARGED_SHADOW;
+				}
+				break;
+			case k_FEATHERED_RUN_ID:
+				if (pos < width)
+				{
+					modes[pos]  = ENLARGED_FEATHERED;
+					pixels[pos] = *rowData;
+					alphas[pos] = static_cast<uint8>(len);
+				}
+				++rowData;
+				++pos;
+				break;
+			default:
+				Assert(FALSE);
+				return;
+			}
+			tag = *rowData++;
+		}
+	}
+}
+
+void Sprite::DrawScaledLowAny(Pixel16 *data, sint32 x, sint32 y, sint32 destWidth, sint32 destHeight,
+							  uint16 transparency, Pixel16 outlineColor, uint16 flags, BOOL reverse)
+{
+	if (destWidth > m_width || destHeight > m_height)
+	{
+		DrawEnlargedLow(data, x, y, destWidth, destHeight, transparency, outlineColor, flags, reverse, false);
+	}
+	else if (g_is565Format)
+	{
+		DrawScaledLow565(data, x, y, destWidth, destHeight, transparency, outlineColor, flags, reverse);
+	}
+	else
+	{
+		DrawScaledLow555(data, x, y, destWidth, destHeight, transparency, outlineColor, flags, reverse);
+	}
+}
+
+void Sprite::DrawFlashScaledLowAny(Pixel16 *data, sint32 x, sint32 y, sint32 destWidth, sint32 destHeight,
+								   uint16 transparency, Pixel16 outlineColor, uint16 flags, BOOL reverse)
+{
+	if (destWidth > m_width || destHeight > m_height)
+	{
+		DrawEnlargedLow(data, x, y, destWidth, destHeight, transparency, outlineColor, flags, reverse, true);
+	}
+	else if (g_is565Format)
+	{
+		DrawFlashScaledLow565(data, x, y, destWidth, destHeight, transparency, outlineColor, flags, reverse);
+	}
+	else
+	{
+		DrawFlashScaledLow555(data, x, y, destWidth, destHeight, transparency, outlineColor, flags, reverse);
+	}
+}
+
+void Sprite::DrawEnlargedLow(Pixel16 *data, sint32 x, sint32 y, sint32 destWidth, sint32 destHeight,
+							 uint16 transparency, Pixel16 outlineColor, uint16 flags, BOOL reverse, bool additive)
+{
+	if (!data || !m_surfBase || destWidth <= 0 || destHeight <= 0 || m_width == 0 || m_height == 0) return;
+
+	sint32 const top    = std::max<sint32>(0, -y);
+	sint32 const bottom = std::min<sint32>(destHeight, m_surfHeight - y);
+	sint32 const left   = std::max<sint32>(0, -x);
+	sint32 const right  = std::min<sint32>(destWidth, m_surfWidth - x);
+	if (top >= bottom || left >= right) return;
+
+	bool const   is565      = (g_is565Format != 0);
+	uint32 const blendMask  = pixelutils_GetBlend16RGBMask();
+	uint32 const shadowMask = pixelutils_GetShadow16RGBMask();
+
+	std::vector<uint8>   modes(m_width);
+	std::vector<Pixel16> pixels(m_width);
+	std::vector<uint8>   alphas(m_width);
+	std::vector<sint32>  columns(right - left);
+	for (sint32 dx = left; dx < right; ++dx)
+	{
+		sint32 const sx = dx * m_width / destWidth;
+		columns[dx - left] = reverse ? (m_width - 1 - sx) : sx;
+	}
+
+	Pixel16 * table     = data + 1;
+	Pixel16 * dataStart = table + m_height;
+	sint32    decoded   = -1;
+
+	for (sint32 dy = top; dy < bottom; ++dy)
+	{
+		sint32 const sy = dy * m_height / destHeight;
+		if (table[sy] == k_EMPTY_TABLE_ENTRY) continue;
+
+		if (sy != decoded)
+		{
+			DecodeSpriteRow(dataStart + table[sy], m_width, &modes[0], &pixels[0], &alphas[0]);
+			decoded = sy;
+		}
+
+		Pixel16 * dest = reinterpret_cast<Pixel16 *>(m_surfBase + (y + dy) * m_surfPitch) + x + left;
+		for (sint32 i = 0; i < right - left; ++i, ++dest)
+		{
+			sint32 const sx  = columns[i];
+			Pixel16 const src = pixels[sx];
+
+			switch (modes[sx])
+			{
+			case ENLARGED_COPY:
+				if (additive)
+				{
+					*dest = is565 ? pixelutils_Additive_565(*dest, src) : pixelutils_Additive_555(*dest, src);
+				}
+				else if (flags & k_BIT_DRAWFLAGS_TRANSPARENCY)
+				{
+					*dest = pixelutils_Blend16(*dest, src, transparency << 3, blendMask);
+				}
+				else if (flags & k_BIT_DRAWFLAGS_FOGGED)
+				{
+					*dest = pixelutils_Shadow16(src, shadowMask);
+				}
+				else if (flags & k_BIT_DRAWFLAGS_DESATURATED)
+				{
+					*dest = is565 ? pixelutils_Desaturate_565(src) : pixelutils_Desaturate_555(src);
+				}
+				else
+				{
+					*dest = src;
+				}
+				break;
+
+			case ENLARGED_SHADOW:
+				*dest = pixelutils_Shadow16(*dest, shadowMask);
+				break;
+
+			case ENLARGED_FEATHERED:
+				if (additive)
+				{
+					*dest = is565 ? pixelutils_Additive_565(*dest, src) : pixelutils_Additive_555(*dest, src);
+				}
+				else if (flags & k_BIT_DRAWFLAGS_OUTLINE)
+				{
+					*dest = outlineColor;
+				}
+				else if (flags & k_BIT_DRAWFLAGS_TRANSPARENCY)
+				{
+					*dest = pixelutils_Blend16(*dest, src, transparency << 3, blendMask);
+				}
+				else
+				{
+					Pixel16 pixel = src;
+					if (flags & k_BIT_DRAWFLAGS_FOGGED)
+					{
+						pixel = pixelutils_Shadow16(pixel, shadowMask);
+					}
+					if (flags & k_BIT_DRAWFLAGS_DESATURATED)
+					{
+						pixel = is565 ? pixelutils_Desaturate_565(pixel) : pixelutils_Desaturate_555(pixel);
+					}
+					if (flags & k_BIT_DRAWFLAGS_FEATHERING)
+					{
+						pixel = pixelutils_Blend16(*dest, pixel, alphas[sx], blendMask);
+					}
+					*dest = pixel;
+				}
+				break;
+
+			default:
+				break;
+			}
+		}
+	}
+}
+
+BOOL Sprite::HitTestScaledLow(POINT mousePt, Pixel16 *data, sint32 x, sint32 y, sint32 destWidth, sint32 destHeight,
+							  uint16 transparency, Pixel16 outlineColor, uint16 flags, BOOL reverse)
+{
+	if (destWidth <= m_width && destHeight <= m_height)
+	{
+		return HitTestShrunkLow(mousePt, data, x, y, destWidth, destHeight, transparency, outlineColor, flags, reverse);
+	}
+
+	sint32 const dx = mousePt.x - x;
+	sint32 const dy = mousePt.y - y;
+	if (!data || dx < 0 || dy < 0 || dx >= destWidth || dy >= destHeight) return FALSE;
+
+	sint32 sx = dx * m_width / destWidth;
+	if (reverse) sx = m_width - 1 - sx;
+	sint32 const sy = dy * m_height / destHeight;
+
+	Pixel16 * table = data + 1;
+	if (table[sy] == k_EMPTY_TABLE_ENTRY) return FALSE;
+
+	std::vector<uint8>   modes(m_width);
+	std::vector<Pixel16> pixels(m_width);
+	std::vector<uint8>   alphas(m_width);
+	DecodeSpriteRow(table + m_height + table[sy], m_width, &modes[0], &pixels[0], &alphas[0]);
+
+	return modes[sx] != ENLARGED_NONE;
+}
 
 void Sprite::Draw(sint32 drawX, sint32 drawY, sint32 facing, double scale, sint16 transparency, Pixel16 outlineColor, uint16 flags)
 {

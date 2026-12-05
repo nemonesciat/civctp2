@@ -227,6 +227,106 @@ half rows) a second, as the old steps did, ramping up from 30 % over 0.4 s. Movi
 within a tile only moves the window: the full map redraw after scrolling
 (`TakeMapScrolled`) happens only when a whole step was taken.
 
+### HD terrain
+
+At `UIScale=2` the closest zoom levels (tiles 112 to 192 real pixels wide, among
+them the default) used to draw the original 94 x 48 terrain art and enlarge the map
+by D = 2, so every terrain pixel was a 2 x 2 block. With an **HD tileset** installed
+these levels draw HD terrain art at the real resolution instead.
+
+**The HD tileset** (`ctp2_data/hd2x/gtset565.til` and `gtset555.til`, git-ignored)
+is the game's tileset (`graphics/tiles/gtset565.til`) at twice the size, made on the
+player's machine by `tools/hdui/terrain.py` from their own game files. It has the
+original file layout (`TileSet::QuickLoadMapped`) with all sizes doubled: base tiles
+are diamonds 190 x 96 pixels in a 190 x 144 grid with 48 rows of headroom, at a tile
+pitch of 192 x 48 (the original: 94 x 48 diamonds in a 94 x 72 grid, pitch 96 x 24;
+190 = 2 x 96 - 2 is the diamond that tiles seamlessly at the doubled pitch, with the
+same `StartPixel` formula). Everything the map draws from the tileset is in it: base
+tiles, hats, the 4 transition pieces of every terrain pair, river pieces, tile
+improvements (roads, farms, mines, city walls and the other improvement art) and the
+mega tile and transform tables (copied).
+
+The tool upscales colours only; shapes are redrawn exactly at 2x:
+- **Colours**: each piece is filled outward from its visible pixels (so the upscaler
+  sees no transparent edges), padded by 8 pixels and upscaled with
+  [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (`realesrgan-x4plus`, run at
+  4x on the GPU by `realesrgan-ncnn-vulkan`, not bundled: `--esrgan` gives its path),
+  then reduced to 2x with Lanczos. Without `--esrgan`, Lanczos with light sharpening.
+- **Diamonds and transitions**: a base tile's pixels 0..3 mark where transition 0..3
+  is drawn (`DrawTransitionTile` reads each transition's pixels in order, so all tiles
+  mark the same 352 pixels per corner). At 2x every diamond pixel takes its mark from
+  the original pixel it covers, so the marks stay in the same places (1408 pixels per
+  corner) and the transitions are upscaled for exactly those pixels. Colours never
+  fall below 4, which would read as a mark.
+- **Overlays** (hats, rivers, improvements: run-length rows of copy, shadow and
+  transparent runs): the copy and shadow masks are enlarged with smooth outlines
+  (bilinear, threshold at half), one column right of 2x, which keeps them centred on
+  the diamond (centre 47 at 1x, 95 at 2x).
+- **Map icons** (heralds, brackets, flags, city icons in the map) are not in the
+  tileset: the engine enlarges them 2x itself (nearest neighbour) for the HD tileset.
+
+```powershell
+py -3.13 -I tools/hdui/terrain.py build ctp2_data local/hd-terrain --esrgan <path>\realesrgan-ncnn-vulkan.exe
+py -3.13 -I tools/hdui/terrain.py install local/hd-terrain ctp2_data
+py -3.13 -I tools/hdui/terrain.py preview local/hd-terrain/gtset565.til local/hd-terrain/preview.png --scale 2
+```
+
+The build takes about a minute with Real-ESRGAN on a recent GPU (1554 pieces), 15
+seconds with Lanczos. Each file is 11 MB (the original 2.9 MB).
+
+**In the engine** the HD tileset is a second `TileSet`, loaded by
+`TiledMap::LoadTileset` at `UIScale=2` when `hd2x/` has one that matches the game's
+tileset (same transforms, tile numbers, transitions, rivers and improvements:
+`TileSet::Matches`; mods with their own tileset simply get no HD terrain). Then:
+
+- **Art scale** A: `g_tileArtScale` (`tileset.h`) is 2 while the map draws from the
+  HD tileset, else 1. The tile constants `k_TILE_PIXEL_WIDTH` and friends are
+  `A`-dependent (190 x 96 x 144 at A = 2), so the ~60 tile drawing functions, which
+  take their sizes from them, draw the HD art unchanged: its own size on the unscaled
+  `k_ZOOM_LARGEST` paths, shrunk on the scaled ones. The render zoom levels' tile
+  sizes (`m_zoomTilePixelWidth` ...) are multiplied by A, the hit mask follows
+  (`TiledMap::SetArtScale`). `_1X` constants keep the original sizes for code that
+  works in logical pixels (the background window's margins) or with original art.
+- **View zoom levels** get an art scale too (`BuildViewZoomTable`): with an HD tileset,
+  the levels whose real tile width is above 96 pixels use A = 2, so the map pixel
+  grid doubles and D halves: 112 to 192 pixels at D = 1 (render levels 1 to 6 of the
+  HD art), 288 and 384 at D = 2 (the HD art enlarged, instead of D = 4). Levels up to
+  96 real pixels keep the original art at D = 1, exactly as before. Switching between
+  A = 1 and 2 reallocates the map surfaces, as a change of D does.
+- **Sprites** (units, cities, goods, effects, trade) stay original art. They are drawn
+  at the *sprite scale* `TiledMap::GetSpriteScale()` = render scale x A, so 1.17 to 2
+  on the HD levels: the actors use it instead of `GetScale()`, with the original
+  (`_1X`) tile sizes for their offsets. `Sprite::DrawScaledLowAny` sends scales above
+  1 to `DrawEnlargedLow` (nearest neighbour with the pixel rules of `DrawLow565/555`:
+  transparency, fog, desaturation, feathering, shadows, additive), and
+  `HitTestScaledLow` tests the enlarged sprite. So units and cities look as before
+  (each art pixel 2 x 2 real pixels at the 192 level) on HD terrain.
+- **Decorations in map pixels** follow A where they are pixel sizes: herald layout,
+  health bars, selection brackets, border lines (one line per A), stack numbers are
+  placed in the 2x herald (the map font itself is unchanged, so they look smaller).
+- **Interface code that draws tiles** into its own surface at the original size (the
+  tile in the help window, the city resource map, the old work map) uses
+  `TiledMap::OriginalTileArt`, which switches to A = 1 while it exists; interface
+  icons and the map labels' icons come from `GetBaseTileSet()`.
+
+Without an HD tileset, or at `UIScale=1`, A is always 1 and nothing changes.
+
+**Testing** (`tools/aibench/README.md`): `ctp2.exe -l<save> windowdisplay:1
+windowsize:1600x900 framedump:shots/hd_ mapshots` runs a 3840x2160 game in a window
+that fits a smaller display, steps through every view zoom level saving the real
+4K frame of each, checks that the centre of every tile in view is picked as that
+tile (through logical pixels, as the mouse), pans for 240 frames timing them,
+highlights a tile and quits. Checked 2026-12-04 on a 120-turn game: all levels draw
+(D = 1 for 112 to 192, D = 2 for 288 and 384), every tile picked right at every
+level, panning at the default level 35 ms a frame with HD terrain against 34 ms
+without (the frame pacing, not the drawing, sets this).
+
+Known limits: the HD tiles are upscaled originals, not new art; text drawn with the
+map font into the map (stack numbers, turn counts, the fortify "F") keeps its pixel
+size, so it is half as large relative to the tiles at the HD levels; the tile
+highlight and selection edges are 1 pixel lines. The tile in the help window and the
+city maps keep the original art.
+
 ### HD art
 
 Activision's art can't be redistributed, so HD art is **generated on each player's
@@ -241,6 +341,7 @@ machine from their own copy of the game**, with the tools in [`tools/hdui/`](../
 | `remaster.py` | Redraws the standard button frame (`b1_*_nodule`) from a model of the original, crisp at any size, in its normal, highlighted and pressed states. |
 | `preview_page.py` | An HTML preview page of all of the above. |
 | `install.py` | Writes the HD art to `ctp2_data/hd2x/` as 16-bit Targa files, where the game loads it with `UIScale=2`. Git-ignored. |
+| `terrain.py` | The map's terrain tileset at 2x (see "HD terrain" above): `build`, `install`, `preview`. |
 
 Output goes to `local/hd-ui/`, which is git-ignored. Full run: 2,297 images (36.5
 megapixels) take a few minutes.

@@ -327,8 +327,25 @@ protected:
 						uint16 transparency, Pixel16 outlineColor, uint16 flags);
 	BOOL	HitTestLowReversed(POINT mousePt, Pixel16 *frame, sint32 drawX, sint32 drawY, sint32 width, sint32 height,
 						uint16 transparency, Pixel16 outlineColor, uint16 flags);
+	// Hit test at any scale but 1.0 and 0.5: HitTestShrunkLow below 1, a
+	// test on the enlarged sprite above it.
 	BOOL	HitTestScaledLow(POINT mousePt, Pixel16 *data, sint32 x, sint32 y, sint32 destWidth, sint32 destHeight,
 							 uint16 transparency, Pixel16 outlineColor, uint16 flags, BOOL reverse);
+	BOOL	HitTestShrunkLow(POINT mousePt, Pixel16 *data, sint32 x, sint32 y, sint32 destWidth, sint32 destHeight,
+							 uint16 transparency, Pixel16 outlineColor, uint16 flags, BOOL reverse);
+
+	// The scaled draws (_DrawScaledLow, _DrawFlashScaledLow): the 565 or 555
+	// code, which only shrinks, or DrawEnlargedLow when the sprite is drawn
+	// larger than its art: on the map drawn from the HD tileset sprites are
+	// drawn at 1 to 2 times their size (TiledMap::GetSpriteScale).
+	void	DrawScaledLowAny(Pixel16 *data, sint32 x, sint32 y, sint32 destWidth, sint32 destHeight,
+							 uint16 transparency, Pixel16 outlineColor, uint16 flags, BOOL reverse);
+	void	DrawFlashScaledLowAny(Pixel16 *data, sint32 x, sint32 y, sint32 destWidth, sint32 destHeight,
+							 uint16 transparency, Pixel16 outlineColor, uint16 flags, BOOL reverse);
+	// Nearest neighbour enlargement with the pixel rules of DrawLow565/555
+	// (additive: of DrawFlashLow565/555); clipped to the surface.
+	void	DrawEnlargedLow(Pixel16 *data, sint32 x, sint32 y, sint32 destWidth, sint32 destHeight,
+							uint16 transparency, Pixel16 outlineColor, uint16 flags, BOOL reverse, bool additive);
 
 protected:
 	SPRITETYPE		m_type;

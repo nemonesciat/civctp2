@@ -213,7 +213,7 @@ void BattleViewActor::DrawDirect(aui_Surface * surf, sint32 x, sint32 y)
 	}
 
 	if (m_isFortified) {
-		Pixel16 * fortifiedImage = g_tiledMap->GetTileSet()->GetImprovementData(34);
+		Pixel16 * fortifiedImage = g_tiledMap->GetBaseTileSet()->GetImprovementData(34);
 		g_tiledMap->DrawOverlay(surf, fortifiedImage, x + k_ACTOR_CENTER_OFFSET_X-48,  y+k_ACTOR_CENTER_OFFSET_Y-48);
 	}
 
@@ -236,7 +236,7 @@ void BattleViewActor::DrawHealthBar(aui_Surface * surf) const
 		return;
 	}
 
-	g_tiledMap->DrawColorizedOverlay(g_tiledMap->GetTileSet()->GetMapIconData(icon), surf, iconRect.left, iconRect.top,
+	g_tiledMap->DrawColorizedOverlay(g_tiledMap->GetBaseTileSet()->GetMapIconData(icon), surf, iconRect.left, iconRect.top,
 			g_colorSet->GetPlayerColor(m_playerNum));
 
 	iconRect.bottom = iconRect.top;
@@ -319,7 +319,7 @@ void BattleViewActor::GetBoundingRect(RECT * rect) const
 
 RECT BattleViewActor::DetermineIconRect(MAPICON icon) const
 {
-	POINT iconDim = g_tiledMap->GetTileSet()->GetMapIconDimensions(icon);
+	POINT iconDim = g_tiledMap->GetBaseTileSet()->GetMapIconDimensions(icon);
 	RECT iconRect = {0, 0, iconDim.x, iconDim.y};
 
 	UNITACTION unitAction = m_curUnitAction;
@@ -342,7 +342,7 @@ RECT BattleViewActor::DetermineIconRect(MAPICON icon) const
 		else
 		{
 			sint32 top = m_y;
-			sint32 middle = m_x + (sint32)((k_TILE_PIXEL_WIDTH) * g_tiledMap->GetScale()) / 2;
+			sint32 middle = m_x + (sint32)((k_TILE_PIXEL_WIDTH_1X) * g_tiledMap->GetScale()) / 2;
 			OffsetRect(&iconRect, middle - iconDim.x / 2, top - iconDim.y);
 		}
 	}

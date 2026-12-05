@@ -140,20 +140,24 @@ AUI_ERRCODE aui_SDLUI::CreateNativeScreen( BOOL useExclusiveMode )
 	}
 
 	// A benchmark game runs next to other work: do not take the keyboard focus.
-	if (aibench_IsEnabled())
+	if (aibench_IsEnabled() || g_mapShots)
 	{
 		SDL_SetHint(SDL_HINT_WINDOW_NO_ACTIVATION_WHEN_SHOWN, "1");
 	}
 
+	// windowsize:<w>x<h> (testing): a window smaller than the real resolution,
+	// e.g. a 4K game on a smaller display; the frame is scaled into it.
+	bool const ownSize = g_theProfileDB->IsWindowedMode() && g_windowWidth > 0 && g_windowHeight > 0;
 	m_SDLWindow = SDL_CreateWindow("Call To Power 2", windowPos, windowPos,
-	                               realWidth, realHeight, sdl_flags);
+	                               ownSize ? g_windowWidth : realWidth,
+	                               ownSize ? g_windowHeight : realHeight, sdl_flags);
 
 	if (!m_SDLWindow)
 	{
 		c3errors_FatalDialog("aui_SDLUI", "SDL window creation failed:\n%s\n", SDL_GetError());
 	}
 
-	if (g_theProfileDB->IsWindowedMode())
+	if (g_theProfileDB->IsWindowedMode() && !ownSize)
 		SDL_SetWindowMinimumSize(m_SDLWindow, 800 * scale, 600 * scale); // These numbers should be constants.
 
 	m_SDLRenderer = SDL_CreateRenderer(m_SDLWindow, -1, 0);
@@ -390,6 +394,25 @@ aui_MovieManager* aui_SDLUI::CreateMovieManager( void )
 	return new aui_SDLMovieManager(m_SDLRenderer, m_SDLTexture, windowWidth, windowHeight);
 }
 
+// framedump:<prefix> (testing): the frame at its real resolution, as a BMP.
+void aui_SDLUI::DumpFrame()
+{
+	if (!g_frameDumpPrefix[0] || !m_primary) return;
+
+	static int count = 0;
+	char path[_MAX_PATH];
+	snprintf(path, sizeof(path), "%s%03d.bmp", g_frameDumpPrefix, count++);
+
+	SDL_Surface * frame = SDL_CreateRGBSurfaceWithFormatFrom(m_primary->Buffer(),
+		m_primary->RealWidth(), m_primary->RealHeight(), 16, m_primary->Pitch(),
+		g_is565Format ? SDL_PIXELFORMAT_RGB565 : SDL_PIXELFORMAT_RGB555);
+	if (frame)
+	{
+		SDL_SaveBMP(frame, path);
+		SDL_FreeSurface(frame);
+	}
+}
+
 AUI_ERRCODE aui_SDLUI::SDLDrawScreen( void )
 {
 	Assert(m_primary);
@@ -397,6 +420,11 @@ AUI_ERRCODE aui_SDLUI::SDLDrawScreen( void )
 	Assert(m_SDLRenderer);
 	int errcode;
 	errcode= SDL_UpdateTexture(m_SDLTexture, NULL, m_primary->Buffer(), m_primary->Pitch());
+	if (m_frameDumpRequested)
+	{
+		m_frameDumpRequested = false;
+		DumpFrame();
+	}
 #if !defined(WIN32)
 	// VS claims std::cerr is not there even so the right file is included
 	if (errcode < 0) std::cerr << "SDL error: " << SDL_GetError() << std::endl;

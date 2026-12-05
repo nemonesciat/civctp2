@@ -202,6 +202,9 @@ void WorkMap::MouseLGrabInside( aui_MouseEvent *mouseData )
 void WorkMap::MouseMoveInside(aui_MouseEvent *data)
 
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	if (IsDisabled()) return;
 
 	if (GetWhichSeesMouse() && GetWhichSeesMouse() != this) return;
@@ -244,6 +247,9 @@ void WorkMap::NotifyPopChanged()
 
 sint32 WorkMap::DrawSurface(void)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	sint32 width = m_surface->Width();
 	sint32 height = m_surface->Height();
 
@@ -498,6 +504,9 @@ return 0;
 
 sint32 WorkMap::DrawSpaceImprovements( aui_Surface *pSurface, sint32 xOff, sint32 yOff )
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	MapPoint pos;
 	MapPoint newpos;
 
@@ -593,6 +602,9 @@ sint32 WorkMap::DrawSpaceImprovements( aui_Surface *pSurface, sint32 xOff, sint3
 
 BOOL WorkMap::DrawACity(aui_Surface *pSurface, MapPoint const & pos, void *context)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	WorkMap		*workMap = (WorkMap *)context;
 	UnitActor	*actor;
 	sint32		x, y;
@@ -637,6 +649,9 @@ BOOL WorkMap::DrawACity(aui_Surface *pSurface, MapPoint const & pos, void *conte
 
 BOOL WorkMap::DrawALandCity(aui_Surface *pSurface, MapPoint const & pos, void *context)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	WorkMap		*workMap = (WorkMap *)context;
 	UnitActor	*actor;
 	sint32		x, y;
@@ -681,6 +696,9 @@ BOOL WorkMap::DrawALandCity(aui_Surface *pSurface, MapPoint const & pos, void *c
 
 BOOL WorkMap::DrawAGood(aui_Surface *pSurface, MapPoint const &pos, void *context)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	WorkMap		*workMap = (WorkMap *)context;
 	GoodActor	*goodActor;
 	sint32		mapWidth, mapHeight;
@@ -725,6 +743,9 @@ BOOL WorkMap::DrawAGood(aui_Surface *pSurface, MapPoint const &pos, void *contex
 
 BOOL WorkMap::DrawATile(aui_Surface *pSurface, MapPoint const & pos, void *context)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	WorkMap		*workMap = (WorkMap *)context;
 	sint32		x, y;
 	sint32		mapWidth, mapHeight;
@@ -797,6 +818,9 @@ BOOL WorkMap::DrawATile(aui_Surface *pSurface, MapPoint const & pos, void *conte
 
 BOOL WorkMap::DrawWorkMapThing(aui_Surface *pSurface, WorkMapDrawFunc *func)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	MapPoint	pos = m_unit.RetPos();
 	MapPoint	wpos;
 
@@ -827,6 +851,9 @@ BOOL WorkMap::DrawWorkMapThing(aui_Surface *pSurface, WorkMapDrawFunc *func)
 
 BOOL WorkMap::DrawSprites(aui_Surface *pSurface, RECT *destRect)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	Assert(pSurface);
 	if (!pSurface) return FALSE;
 
@@ -899,6 +926,9 @@ sint32 WorkMap::CalculateWrap(
 			sint32 y
 			)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 
 	MapPoint	pos;
 	sint16		river = -1;
@@ -960,6 +990,9 @@ sint32 WorkMap::DrawImprovements(
 			sint32 y
 			)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	maputils_WrapPoint(j, i, &j, &i);
 	MapPoint    pos(maputils_TileX2MapX(j, i), i);
 	g_tiledMap->DrawImprovementsLayer(NULL, pos, x, y);
@@ -969,6 +1002,9 @@ sint32 WorkMap::DrawImprovements(
 
 void WorkMap::DrawCityName(aui_Surface *surface, sint32 x, sint32 y, const Unit &unit)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	Assert(unit.IsCity());
 	if (!unit.IsCity()) return;
 
@@ -1018,6 +1054,9 @@ void WorkMap::DrawCityName(aui_Surface *surface, sint32 x, sint32 y, const Unit 
 
 void WorkMap::DrawALabel( aui_Surface *surface, MBCHAR *label, sint32 x, sint32 y, sint32 width, sint32 height )
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	RECT rect = {0, 0, width, height};
 
 	OffsetRect(&rect, X() + Width() - x, Y() + y );
@@ -1043,6 +1082,9 @@ void WorkMap::DrawALabel( aui_Surface *surface, MBCHAR *label, sint32 x, sint32 
 
 void WorkMap::DrawLabels( aui_Surface *surface )
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	sint32 foodWidth, foodHeight;
 	sint32 prodWidth, prodHeight;
 	sint32 goldWidth, goldHeight;
@@ -1113,6 +1155,9 @@ void WorkMap::CenterNumber( RECT *rect, sint32 &x, sint32 &y, sint32 width, sint
 
 void WorkMap::DrawResourceIcons(aui_Surface *surface, sint32 x, sint32 y, MapPoint &pos)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	RECT		iconRect;
 	TileSet		*tileSet = g_tiledMap->GetTileSet();
 	MBCHAR		str[80];
@@ -1271,6 +1316,9 @@ void WorkMap::Click(aui_MouseEvent *data)
 
 BOOL WorkMap::PointInMask(POINT hitPt)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	TILEHITMASK *	thm			= g_tiledMap->GetTileHitMask();
 	double const	scale		= (m_scale) ? 0.5 : 1.0;
 	sint32 const	x			= (sint32)((double)hitPt.x / scale);
@@ -1281,6 +1329,9 @@ BOOL WorkMap::PointInMask(POINT hitPt)
 
 BOOL WorkMap::MousePointToTilePos(POINT point, MapPoint &tilePos)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 
 	double const	scale		= (m_scale) ? 0.5 : 1.0;
 	sint32			headroom	= static_cast<sint32>(k_TILE_PIXEL_HEADROOM * scale);
@@ -1392,6 +1443,9 @@ void WorkMap::SetHiliteMouseTile(MapPoint &pos)
 
 void WorkMap::DrawHiliteMouseTile(aui_Surface *destSurf, RECT *destRect)
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 	sint32 zoomLevel = g_tiledMap->GetZoomLevel();
 	double scale = g_tiledMap->GetScale();
 
@@ -1410,6 +1464,9 @@ void WorkMap::DrawHiliteMouseTile(aui_Surface *destSurf, RECT *destRect)
 
 void WorkMap::HandlePop( MapPoint point )
 {
+	// Draws tiles at the original size, whatever tileset the map draws from.
+	TiledMap::OriginalTileArt originalTileArt;
+
 /// @todo Find out what this function is supposed to do, because it is now
 ///       only updating local variables.
 

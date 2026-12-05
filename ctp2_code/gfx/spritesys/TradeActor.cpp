@@ -174,7 +174,7 @@ void TradeActor::Draw(const RECT & paintRect) const
 		&& maputils_TilePointInTileRect(nextTileX, m_nextPos.y, paintRect))
 	{
 		POINT drawPos = m_curAction->CalculatePixelXY(m_currentPos);
-		double scale = g_tiledMap->GetScale();
+		double scale = g_tiledMap->GetSpriteScale();
 		drawPos.x += (sint32)(k_ACTOR_CENTER_OFFSET_X * scale);
 		drawPos.y += (sint32)(k_ACTOR_CENTER_OFFSET_Y * scale);
 
@@ -193,7 +193,7 @@ void TradeActor::Draw(const Vision * tileLocalVision, const POINT & drawPos) con
 		&& tileLocalVision->IsExplored(m_currentPos) && m_routeID.SeenBy(g_selected_item->GetVisiblePlayer()))
 	{
 		m_goodSpriteGroup->Draw(m_curGoodAction, m_curAction->GetSpriteFrame(), drawPos.x, drawPos.y,
-			m_facing, g_tiledMap->GetScale(), m_curAction->GetTransparency(), color, k_DRAWFLAGS_NORMAL);
+			m_facing, g_tiledMap->GetSpriteScale(), m_curAction->GetTransparency(), color, k_DRAWFLAGS_NORMAL);
 	}
 }
 
@@ -239,7 +239,7 @@ void TradeActor::GetBoundingRect(RECT * rect, const POINT & drawPos) const
 		return;
 	}
 
-	double scale = g_tiledMap->GetScale();
+	double scale = g_tiledMap->GetSpriteScale();
 
 	rect->left   = 0;
 	rect->top    = 0;

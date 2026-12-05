@@ -813,10 +813,15 @@ inline void DrawSouthWestBorder(aui_Surface & surf, sint32 centerX, sint32 cente
 inline void DrawBorders(aui_Surface & surf, sint32 centerX, sint32 centerY, sint32 offsetX, sint32 offsetY,
 		sint32 indent, Pixel16 color, uint32 borders, bool usePattern)
 {
-	DrawNorthEastBorder(surf, centerX, centerY, offsetX, offsetY, indent, color, borders, usePattern);
-	DrawNorthWestBorder(surf, centerX, centerY, offsetX, offsetY, indent, color, borders, usePattern);
-	DrawSouthEastBorder(surf, centerX, centerY, offsetX, offsetY, indent, color, borders, usePattern);
-	DrawSouthWestBorder(surf, centerX, centerY, offsetX, offsetY, indent, color, borders, usePattern);
+	// With the HD tileset map pixels are half as large: lines as thick as
+	// before, one per art scale step.
+	for (sint32 k = 0; k < g_tileArtScale; ++k)
+	{
+		DrawNorthEastBorder(surf, centerX, centerY + k, offsetX, offsetY, indent, color, borders, usePattern);
+		DrawNorthWestBorder(surf, centerX, centerY + k, offsetX, offsetY, indent, color, borders, usePattern);
+		DrawSouthEastBorder(surf, centerX, centerY + k, offsetX, offsetY, indent, color, borders, usePattern);
+		DrawSouthWestBorder(surf, centerX, centerY + k, offsetX, offsetY, indent, color, borders, usePattern);
+	}
 }
 
 /// Draw a colored border edge at a tile
@@ -841,7 +846,8 @@ void TiledMap::DrawColoredBorderEdge(aui_Surface & surf, const MapPoint & pos, P
 	sint32 offsetY = m_zoomTilePixelHeight[m_zoomLevel] / 2;
 	sint32 centerX = x1 + offsetX;
 	sint32 centerY = y1 + offsetY;
-	AddDirtyToMix(x1, y1, offsetX * 2 + 1, offsetY * 2 + 1);
+	AddDirtyToMix(x1, y1, offsetX * 2 + 1, offsetY * 2 + g_tileArtScale);
+	indent *= g_tileArtScale;
 
 	Pixel16 darkColor = pixelutils_Shadow16(selectColorPixel, pixelutils_GetShadow16RGBMask());
 	if (dashMode == k_BORDER_SOLID) {
@@ -850,7 +856,7 @@ void TiledMap::DrawColoredBorderEdge(aui_Surface & surf, const MapPoint & pos, P
 	else if (dashMode == k_BORDER_SMOOTH)
 	{
 		DrawBorders(surf, centerX, centerY, offsetX, offsetY, indent, selectColorPixel, borders, false);
-		DrawBorders(surf, centerX, centerY, offsetX, offsetY, indent + 1, darkColor, borders, false);
+		DrawBorders(surf, centerX, centerY, offsetX, offsetY, indent + g_tileArtScale, darkColor, borders, false);
 	}
 	else if (dashMode == k_BORDER_DASHED)
 	{
@@ -3832,11 +3838,11 @@ RECT TiledMap::DrawCityName(MapLabelCanvas & canvas, const MBCHAR * const name, 
 RECT TiledMap::DrawCityIsCapitol(MapLabelCanvas & canvas, const POINT & position, Pixel16 color, uint8 alpha)
 {
 	static const MAPICON capital = MAPICON_CAPITOL;
-	Pixel16 * capitalIcon = GetTileSet()->GetMapIconData(capital);
+	Pixel16 * capitalIcon = GetBaseTileSet()->GetMapIconData(capital);
 	Assert(capitalIcon);
 	if (capitalIcon)
 	{
-		POINT iconDimensions = GetTileSet()->GetMapIconDimensions(capital);
+		POINT iconDimensions = GetBaseTileSet()->GetMapIconDimensions(capital);
 		DrawLabelIcon(canvas, capitalIcon, iconDimensions, position.x, position.y, color, alpha);
 
 		// Draw over borders
@@ -3849,11 +3855,11 @@ RECT TiledMap::DrawCityIsCapitol(MapLabelCanvas & canvas, const POINT & position
 RECT TiledMap::DrawCitySleepingUnits(MapLabelCanvas & canvas, const POINT & position, Pixel16 color, uint8 alpha)
 {
 	static const MAPICON sleepingUnits = MAPICON_SLEEPINGUNITS;
-	Pixel16 * sleepingUnitsIcon = GetTileSet()->GetMapIconData(sleepingUnits);
+	Pixel16 * sleepingUnitsIcon = GetBaseTileSet()->GetMapIconData(sleepingUnits);
 	Assert(sleepingUnitsIcon);
 	if (sleepingUnitsIcon)
 	{
-		POINT iconDimensions = GetTileSet()->GetMapIconDimensions(MAPICON_SLEEPINGUNITS);
+		POINT iconDimensions = GetBaseTileSet()->GetMapIconDimensions(MAPICON_SLEEPINGUNITS);
 		RECT rect = { position.x, position.y, position.x + iconDimensions.x + 1, position.y + iconDimensions.y + 1 };
 		canvas.Paint(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top,
 				GetColor(COLOR_BLACK), alpha);
@@ -3866,11 +3872,11 @@ RECT TiledMap::DrawCitySleepingUnits(MapLabelCanvas & canvas, const POINT & posi
 RECT TiledMap::DrawCityIsWatchful(MapLabelCanvas & canvas, const POINT & position, Pixel16 color, uint8 alpha)
 {
 	static const MAPICON capital = MAPICON_WATCHFUL;
-	Pixel16 * watchFulIcon = GetTileSet()->GetMapIconData(capital);
+	Pixel16 * watchFulIcon = GetBaseTileSet()->GetMapIconData(capital);
 	Assert(watchFulIcon);
 	if (watchFulIcon)
 	{
-		POINT iconDimensions = GetTileSet()->GetMapIconDimensions(capital);
+		POINT iconDimensions = GetBaseTileSet()->GetMapIconDimensions(capital);
 		RECT rect = { position.x+1, position.y, position.x + iconDimensions.x-1, position.y + iconDimensions.y+1 };
 		DrawLabelIcon(canvas, watchFulIcon, iconDimensions, position.x, position.y, color, alpha);
 		return rect;
@@ -3925,11 +3931,11 @@ RECT TiledMap::DrawCityProductionIcon(MapLabelCanvas & canvas, sint32 population
 		uint8 alpha)
 {
 	const MAPICON production = population > 9 ? MAPICON_PRODUCTIONNEWBIG : MAPICON_PRODUCTIONNEW;
-	Pixel16 *productionIcon = GetTileSet()->GetMapIconData(production);
+	Pixel16 *productionIcon = GetBaseTileSet()->GetMapIconData(production);
 	Assert(productionIcon);
 	if (productionIcon)
 	{
-		POINT iconDimensions = GetTileSet()->GetMapIconDimensions(production);
+		POINT iconDimensions = GetBaseTileSet()->GetMapIconDimensions(production);
 		RECT rect = {position.x, position.y, position.x + iconDimensions.x - 1, position.y + iconDimensions.y };
 		DrawLabelIcon(canvas, productionIcon, iconDimensions, position.x, position.y, color, alpha);
 		return rect;
@@ -4035,7 +4041,7 @@ RECT TiledMap::DrawCityIcons(MapLabelCanvas & canvas, sint32 owner, bool fog, co
 		bool hasAirport, bool isPollutionRisk, uint8 alpha)
 {
 	aui_Surface & surf = *canvas.Surface();
-	TileSet * tileSet     = GetTileSet();
+	TileSet * tileSet     = GetBaseTileSet();
 	RECT      outerRect   = { outerCityRect.right, outerCityRect.bottom, outerCityRect.right, outerCityRect.bottom };
 	Pixel16   playerColor = GetPlayerColor(owner);
 
@@ -4222,13 +4228,13 @@ RECT TiledMap::DrawCityEnslaved(MapLabelCanvas & canvas, const RECT & outerCityR
 {
 	aui_Surface & surf = *canvas.Surface();
 	static const MAPICON slave = MAPICON_SLAVE;
-	Pixel16 * icon = GetTileSet()->GetMapIconData(slave);
+	Pixel16 * icon = GetBaseTileSet()->GetMapIconData(slave);
 	Assert(icon);
 	if (icon)
 	{
 		Pixel16 playerColor = GetPlayerColor(owner);
 		uint32 bits = slaveBits;
-		POINT dimensions = GetTileSet()->GetMapIconDimensions(slave);
+		POINT dimensions = GetBaseTileSet()->GetMapIconDimensions(slave);
 		RECT outerRect = { outerCityRect.right-1, outerCityRect.top+1, outerCityRect.right-1, outerCityRect.top+1};
 		for (sint32 i = 0; i < k_MAX_PLAYERS; i++)
 		{
@@ -4767,7 +4773,7 @@ RECT TiledMap::DrawCityReligionIcons(MapLabelCanvas & canvas, const MapPoint & p
 		return rect;
 	}
 
-	TileSet * tileSet     = GetTileSet();
+	TileSet * tileSet     = GetBaseTileSet();
 	POINT     dimensions  = tileSet->GetMapIconDimensions(MAPICON_BIODISEASE);
 	RECT      outerRect   = { rect.right, rect.bottom, rect.right, rect.bottom };
 	Pixel16   playerColor = GetPlayerColor(owner);
@@ -4831,7 +4837,7 @@ RECT TiledMap::DrawCitySpecialIcons(MapLabelCanvas & canvas, const MapPoint & po
 		return rect;
 	}
 
-	TileSet * tileSet     = GetTileSet();
+	TileSet * tileSet     = GetBaseTileSet();
 	POINT     dimensions  = tileSet->GetMapIconDimensions(MAPICON_BIODISEASE);
 	RECT      outerRect   = { rect.right, rect.bottom, rect.right, rect.bottom };
 	Pixel16   playerColor = GetPlayerColor(owner);

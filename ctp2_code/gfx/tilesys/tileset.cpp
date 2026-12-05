@@ -68,6 +68,8 @@
 extern ProjectFile *    g_ImageMapPF;
 extern sint32		g_is565Format;
 
+sint32 g_tileArtScale = 1;
+
 namespace
 {
     uint8 const     DIRECTION_INVALID   = static_cast<uint8>(-1);   // 255
@@ -83,6 +85,7 @@ namespace
 
 TileSet::TileSet()
 :
+	m_artScale              (1),
 	m_numTransforms         (0),
 	m_transforms            (NULL),
     m_numRiverTransforms    (0),
@@ -161,7 +164,7 @@ void TileSet::CleanupQuick(void)
 		m_baseTiles[i] = NULL;
 	}
 
-	for (i=0; i < g_theMapIconDB->NumRecords(); i++)
+	for (i=0; m_mapIcons && i < g_theMapIconDB->NumRecords(); i++)
 	{
 		delete m_mapIcons[i];
 	}
@@ -194,7 +197,7 @@ void TileSet::CleanupMapped(void)
 		m_baseTiles[i] = NULL;
 	}
 
-	for (i=0; i < g_theMapIconDB->NumRecords(); i++)
+	for (i=0; m_mapIcons && i < g_theMapIconDB->NumRecords(); i++)
 	{
 		delete m_mapIcons[i];
 	}
@@ -448,6 +451,26 @@ uint8 TileSet::ReverseDirection(sint32 dir)
 	return DIRECTION_INVALID;
 }
 
+namespace
+{
+	// A copy of an icon image with each pixel enlarged to factor x factor
+	// (keeping the transparent, shadow and colourise pixel values exact).
+	Pixel16 * EnlargeIcon(Pixel16 const * image, sint32 width, sint32 height, sint32 pitch, sint32 factor)
+	{
+		Pixel16 * big = new Pixel16[width * factor * height * factor];
+		for (sint32 y = 0; y < height * factor; ++y)
+		{
+			Pixel16 const * src  = image + (y / factor) * pitch;
+			Pixel16 *       dest = big + y * width * factor;
+			for (sint32 x = 0; x < width * factor; ++x)
+			{
+				dest[x] = src[x / factor];
+			}
+		}
+		return big;
+	}
+}
+
 void TileSet::LoadMapIcons(void)
 {
 	MBCHAR		name[_MAX_PATH];
@@ -490,7 +513,18 @@ void TileSet::LoadMapIcons(void)
 			width = rhead->width;
 			height = rhead->height;
 			Pixel16 *   image = (Pixel16 *)(buf + sizeof(RIMHeader));
-			data = (Pixel16 *)tileutils_EncodeTile16(image, width, height, &len, rhead->pitch);
+			if (m_artScale > 1)
+			{
+				Pixel16 * big = EnlargeIcon(image, width, height, rhead->pitch / sizeof(Pixel16), m_artScale);
+				width  = static_cast<uint16>(width * m_artScale);
+				height = static_cast<uint16>(height * m_artScale);
+				data = (Pixel16 *)tileutils_EncodeTile16(big, width, height, &len, width * sizeof(Pixel16));
+				delete [] big;
+			}
+			else
+			{
+				data = (Pixel16 *)tileutils_EncodeTile16(image, width, height, &len, rhead->pitch);
+			}
 			if (data) {
 				m_mapIcons[i] = data;
 				POINT pt = {width, height};
@@ -503,6 +537,14 @@ void TileSet::LoadMapIcons(void)
 
 		tga = tileutils_TGA2mem(path, &width, &height);
 		if (tga) {
+			if (m_artScale > 1)
+			{
+				Pixel16 * big = EnlargeIcon(tga, width, height, width, m_artScale);
+				delete[] tga;
+				tga    = big;
+				width  = static_cast<uint16>(width * m_artScale);
+				height = static_cast<uint16>(height * m_artScale);
+			}
 			data = (Pixel16 *)tileutils_EncodeTile16(tga, width, height, &len);
 			delete[] tga;
 			tga = NULL;
@@ -799,7 +841,49 @@ void TileSet::QuickLoadMapped(void)
 	MBCHAR  path[_MAX_PATH];
 	g_civPaths->FindFile(C3DIR_TILES, TileSetFile(), path);
 
+	QuickLoadMappedFile(path, 1, true);
+}
+
+bool TileSet::Matches(TileSet const & other) const
+{
+	if (m_numTransforms != other.m_numTransforms) return false;
+	for (uint16 i = 0; i < m_numTransforms; ++i)
+	{
+		if (memcmp(m_transforms[i], other.m_transforms[i], sizeof(sint16) * k_TRANSFORM_SIZE) != 0) return false;
+	}
+
+	for (sint32 i = 0; i < k_MAX_BASE_TILES; ++i)
+	{
+		if ((m_baseTiles[i] == NULL) != (other.m_baseTiles[i] == NULL)) return false;
+	}
+
+	for (sint32 i = 0; i < TERRAIN_MAX; ++i)
+	{
+		for (sint32 j = 0; j < TERRAIN_MAX; ++j)
+		{
+			if ((m_transitions[i][j][0] == NULL) != (other.m_transitions[i][j][0] == NULL)) return false;
+		}
+	}
+
+	if (m_numRiverTransforms != other.m_numRiverTransforms) return false;
+	for (sint32 i = 0; i < k_MAX_IMPROVEMENTS; ++i)
+	{
+		if ((m_improvementData[i] == NULL) != (other.m_improvementData[i] == NULL)) return false;
+	}
+
+	return m_numMegaTiles == other.m_numMegaTiles;
+}
+
+bool TileSet::QuickLoadMappedFile(MBCHAR const * path, sint32 artScale, bool fatal)
+{
+	m_artScale = artScale;
+
 #ifdef WIN32
+	if (!fatal && GetFileAttributes(path) == INVALID_FILE_ATTRIBUTES)
+	{
+		return false;
+	}
+
 	m_fileHandle = CreateFile(path,
 						GENERIC_READ,
 						FILE_SHARE_READ,
@@ -808,14 +892,14 @@ void TileSet::QuickLoadMapped(void)
 						FILE_ATTRIBUTE_NORMAL,
 						NULL);
 	if (m_fileHandle == INVALID_HANDLE_VALUE) {
-		c3errors_FatalDialog("Tile Set", "Unable to load tileset.");
-		return;
+		if (fatal) c3errors_FatalDialog("Tile Set", "Unable to load tileset.");
+		return false;
 	}
 
 	sint32	size = GetFileSize(m_fileHandle, NULL);
 	if (size <= 0) {
-		c3errors_FatalDialog("Tile Set", "Unable to load tileset.");
-		return;
+		if (fatal) c3errors_FatalDialog("Tile Set", "Unable to load tileset.");
+		return false;
 	}
 
 	m_mappedFileHandle = CreateFileMapping(m_fileHandle,
@@ -827,8 +911,8 @@ void TileSet::QuickLoadMapped(void)
 
 	if (m_mappedFileHandle == INVALID_HANDLE_VALUE) {
 		CloseHandle(m_fileHandle);
-		c3errors_FatalDialog("Tile Set", "Unable to load tileset.");
-		return;
+		if (fatal) c3errors_FatalDialog("Tile Set", "Unable to load tileset.");
+		return false;
 	}
 
 	m_tileSetData = (uint8 *)MapViewOfFile(m_mappedFileHandle,
@@ -840,14 +924,14 @@ void TileSet::QuickLoadMapped(void)
 	struct stat st;
 	int rc = stat(path, &st);
 	if (rc == -1) {
-		c3errors_FatalDialog("Tile Set", "Unable to load tileset.");
-		return;
+		if (fatal) c3errors_FatalDialog("Tile Set", "Unable to load tileset.");
+		return false;
 	}
 	m_MMapSize = st.st_size;
 	m_fd = open(path, O_RDONLY);
 	if (m_fd < 0) {
-		c3errors_FatalDialog("Tile Set", "Unable to load tileset.");
-		return;
+		if (fatal) c3errors_FatalDialog("Tile Set", "Unable to load tileset.");
+		return false;
 	}
 	m_tileSetData = (uint8 *)mmap(0, m_MMapSize, PROT_READ, MAP_PRIVATE, m_fd, 0);
 #endif
@@ -859,8 +943,8 @@ void TileSet::QuickLoadMapped(void)
 #else
 		close(m_fd);
 #endif
-		c3errors_FatalDialog("Tile Set", "Unable to load tileset.");
-		return;
+		if (fatal) c3errors_FatalDialog("Tile Set", "Unable to load tileset.");
+		return false;
 	}
 
 	m_mapped = TRUE;
@@ -875,7 +959,21 @@ void TileSet::QuickLoadMapped(void)
 	QuickLoadImprovements(&dataPtr);
 	QuickLoadMegaTiles(&dataPtr);
 
+	m_quick = TRUE;
+
+	// The whole file read, no more: else it is not a tileset of this
+	// format (an HD tileset from another version of the tools).
+#ifdef WIN32
+	size_t const fileSize = static_cast<size_t>(size);
+#else
+	size_t const fileSize = m_MMapSize;
+#endif
+	if (!fatal && static_cast<size_t>(dataPtr - m_tileSetData) != fileSize)
+	{
+		return false;
+	}
+
 	LoadMapIcons();
 
-	m_quick = TRUE;
+	return true;
 }
