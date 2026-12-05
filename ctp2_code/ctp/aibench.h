@@ -78,6 +78,7 @@ extern int  g_windowHeight;
 extern char g_frameDumpPrefix[];
 extern bool g_mapShots;
 extern bool g_uiShots;
+extern bool g_hiddenWindow;     // automated run: the window is created hidden
 
 // Folder to save the mouse cursors to (cursordump:<folder>), empty if off.
 extern char g_cursorDumpFolder[];

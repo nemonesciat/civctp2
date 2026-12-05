@@ -149,6 +149,13 @@ AUI_ERRCODE aui_SDLUI::CreateNativeScreen( BOOL useExclusiveMode )
 	// windowsize:<w>x<h> (testing): a window smaller than the real resolution,
 	// e.g. a 4K game on a smaller display; the frame is scaled into it.
 	bool const ownSize = g_theProfileDB->IsWindowedMode() && g_windowWidth > 0 && g_windowHeight > 0;
+
+	// Automated runs draw into a hidden window, so nothing appears on the
+	// player's screen (frame dumps read the game's own surfaces).
+	if (g_hiddenWindow)
+	{
+		sdl_flags = (sdl_flags & ~SDL_WINDOW_FULLSCREEN_DESKTOP) | SDL_WINDOW_HIDDEN;
+	}
 	m_SDLWindow = SDL_CreateWindow("Call To Power 2", windowPos, windowPos,
 	                               ownSize ? g_windowWidth : realWidth,
 	                               ownSize ? g_windowHeight : realHeight, sdl_flags);
