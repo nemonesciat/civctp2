@@ -428,8 +428,8 @@ private:
     /// leaving a border if the screen is not an exact multiple
     sint32 m_integerScaling;
     sint32 m_uiScale;
-    /// Size of the mouse cursor: 0 follows UIScale; 1 small (1x), 2 medium
-    /// (2x), 3 large (3x), 4 very large (4x)
+    /// Size of the mouse cursor in percent of its art: 75 smaller, 100 normal
+    /// (the default), 150 larger; any other value is normal
     sint32 m_cursorScale;
 
     PointerList<ProfileVar> *m_vars;

@@ -91,11 +91,11 @@ Design:
 - **`UIScale`** in `userprofile.txt` (1 or 2; default 1, which changes nothing).
   `ScreenResWidth`/`Height` become the real render size; `g_ScreenWidth`/`Height`
   and the UI's size are the logical size, real size / `UIScale`.
-- **`CursorScale`** in `userprofile.txt`: the mouse cursor's size, apart from the
-  interface's. 0 (the default) follows `UIScale`; 1 small (the original art), 2 medium
-  (2x), 3 large (3x), 4 very large (4x). Also a switch on the Graphics options screen
-  ("Cursor: Interface Size" / "Small" / "Medium" / "Large" / "Very Large"), applied at
-  once. See "The mouse cursor" below.
+- **`CursorScale`** in `userprofile.txt`: the mouse cursor's size in percent of its
+  art, apart from the interface's: 100 normal (the default, also at `UIScale=2`, where
+  it looks right with the 2x interface), 75 smaller, 150 larger; any other value is
+  normal. Also a switch on the Graphics options screen ("Cursor: Normal" / "Smaller" /
+  "Larger"), applied at once. See "The mouse cursor" below.
 - **Surfaces carry a scale** (`aui_Surface::Scale()`, real pixels per logical pixel).
   Their buffer, `Width()`, `Height()` and `Pitch()` stay in real pixels.
 - **The blitter takes logical rectangles** and converts them with each surface's
@@ -139,20 +139,19 @@ placed wrongly.
 
 SDL draws the cursor (a hardware cursor where the system has one), made in
 `aui_SDLMouse::ActivateCursor` (`ui/aui_sdl/aui_sdlmouse.cpp`) at the size `CursorScale`
-asks for, or at `UIScale` when it is 0:
-- 1x: the original art as it is.
-- The HD art's scale (2x) or a whole multiple of it (4x): the HD cursor, its pixels
-  repeated for 4x. Without HD art, the original's pixels repeated (2x, 3x, 4x).
-  The enlarged image's edges are then softened (key pixels next to the outline become
-  partly opaque).
-- 3x with HD art: the 2x HD cursor is softened first, then resized by 1.5 with area
-  averaging (weighted by opacity), so no pixel is wider than its neighbours.
-- The hotspot is multiplied by the size.
+asks for:
+- Normal (100): the original art as it is, at every `UIScale`.
+- Smaller (75) and larger (150): resampled from the HD cursor (2x) when it is
+  installed, otherwise from the original, by area averaging weighted by opacity:
+  each new pixel is the mean of the part of the art it covers, so the edges come out
+  anti-aliased without darkening, and no pixel is wider than its neighbours. From the
+  HD art both sizes are reductions (by 0.375 and 0.75), so they stay sharp.
+- The hotspot is the pixel under the centre of the original hotspot pixel, scaled.
 
 Cursors get their HD art at every `UIScale` (other images only at `UIScale=2`), so the
 size can change at once without a restart. To check the art, `cursordump:<folder>` on
 the command line saves every cursor at every size as a BMP with alpha, named
-`<art>_x<size>_ui<UIScale>_hs<hotspot x>-<hotspot y>.bmp`.
+`<art>_p<percent>_ui<UIScale>_hs<hotspot x>-<hotspot y>.bmp`.
 
 **Trying it:** set the resolution to the screen's (for example `ScreenResWidth=3840`,
 `ScreenResHeight=2160`) and `UIScale=2` in `userprofile.txt`, and install the HD art

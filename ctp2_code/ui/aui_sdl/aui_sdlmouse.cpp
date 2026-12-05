@@ -19,8 +19,10 @@
 #include <algorithm>
 #include <vector>
 
-// The largest cursor size (CursorScale), in real pixels per pixel of the art.
-#define k_MAX_CURSOR_SCALE 4
+// Cursor sizes (CursorScale), in percent of the original art.
+#define k_CURSOR_SMALLER  75
+#define k_CURSOR_NORMAL  100
+#define k_CURSOR_LARGER  150
 
 extern CivApp*           g_civApp;
 sint32                   aui_Mouse::m_mouseRefCount = 0;
@@ -288,77 +290,6 @@ void aui_SDLMouse::ProcessAnimation()
 	}
 }
 
-// An enlarged cursor keyed on a colour has hard, stair-stepped edges. This
-// returns a 32-bit copy with an alpha channel: key pixels transparent, and
-// the key pixels just outside the outline partly opaque in the colour of
-// their neighbours, so the edge is anti-aliased. NULL if it can't be made.
-static SDL_Surface *SoftenCursorEdges(SDL_Surface *keyed)
-{
-	Uint32 key = 0;
-	if (!keyed || SDL_GetColorKey(keyed, &key) != 0) return NULL;
-
-	Uint8 kr, kg, kb;
-	SDL_GetRGB(key, keyed->format, &kr, &kg, &kb);
-
-	SDL_SetColorKey(keyed, SDL_FALSE, 0);
-	SDL_Surface *rgba = SDL_ConvertSurfaceFormat(keyed, SDL_PIXELFORMAT_ARGB8888, 0);
-	SDL_SetColorKey(keyed, SDL_TRUE, key);
-	if (!rgba) return NULL;
-
-	int const w = rgba->w;
-	int const h = rgba->h;
-	std::vector<Uint32> in(w * h);
-	for (int y = 0; y < h; ++y)
-	{
-		memcpy(&in[y * w], (Uint8 *)rgba->pixels + y * rgba->pitch, w * 4);
-	}
-
-	auto isKey = [&](Uint32 p)
-	{
-		return ((p >> 16) & 0xFF) == kr && ((p >> 8) & 0xFF) == kg && (p & 0xFF) == kb;
-	};
-
-	for (int y = 0; y < h; ++y)
-	{
-		Uint32 *row = (Uint32 *)((Uint8 *)rgba->pixels + y * rgba->pitch);
-		for (int x = 0; x < w; ++x)
-		{
-			Uint32 const p = in[y * w + x];
-			if (!isKey(p))
-			{
-				row[x] = p | 0xFF000000;
-				continue;
-			}
-
-			// Transparent, or a soft fringe next to the outline.
-			int n = 0;
-			Uint32 r = 0, g = 0, b = 0;
-			for (int dy = -1; dy <= 1; ++dy)
-			for (int dx = -1; dx <= 1; ++dx)
-			{
-				int const nx = x + dx, ny = y + dy;
-				if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-				Uint32 const q = in[ny * w + nx];
-				if (isKey(q)) continue;
-				r += (q >> 16) & 0xFF; g += (q >> 8) & 0xFF; b += q & 0xFF;
-				++n;
-			}
-			if (n == 0)
-			{
-				row[x] = 0;
-			}
-			else
-			{
-				Uint32 const alpha = (Uint32)(n * 160 / 9);     // at most ~60% opaque
-				row[x] = (alpha << 24) | ((r / n) << 16) | ((g / n) << 8) | (b / n);
-			}
-		}
-	}
-
-	SDL_SetSurfaceBlendMode(rgba, SDL_BLENDMODE_BLEND);
-	return rgba;
-}
-
 // A keyed copy of a cursor's HD art (aui_Surface::HiRes), in the original's
 // pixel format, so the cursor does not depend on the HD surface's memory.
 static SDL_Surface *CopyHiRes(aui_Surface *hiRes, SDL_Surface *source)
@@ -388,35 +319,10 @@ static SDL_Surface *CopyHiRes(aui_Surface *hiRes, SDL_Surface *source)
 	return copy;
 }
 
-// A keyed surface enlarged by a whole factor, each pixel repeated.
-static SDL_Surface *EnlargeNearest(SDL_Surface *source, int factor)
-{
-	SDL_Surface *scaled = SDL_CreateRGBSurfaceWithFormat(0, source->w * factor, source->h * factor,
-		source->format->BitsPerPixel, source->format->format);
-	if (!scaled) return NULL;
-
-	Uint32 key = 0;
-	bool const hasKey = SDL_GetColorKey(source, &key) == 0;
-	if (hasKey)
-	{
-		SDL_SetColorKey(scaled, SDL_TRUE, key);
-	}
-	SDL_FillRect(scaled, NULL, key);
-	SDL_BlendMode mode;
-	SDL_GetSurfaceBlendMode(source, &mode);
-	SDL_SetSurfaceBlendMode(source, SDL_BLENDMODE_NONE);
-	SDL_SetColorKey(source, SDL_FALSE, 0);
-	SDL_BlitScaled(source, NULL, scaled, NULL);
-	if (hasKey) SDL_SetColorKey(source, SDL_TRUE, key);
-	SDL_SetSurfaceBlendMode(source, mode);
-	return scaled;
-}
-
 // Resizes a 32-bit ARGB surface by area averaging: each new pixel is the mean
 // of the part of the old image it covers, weighted by opacity so transparent
-// pixels do not darken the edges. Used for sizes the art does not divide
-// evenly (3x from the 2x HD art), where repeating pixels would make some
-// twice as wide as others. NULL if it can't be made.
+// pixels do not darken the edges. Smooth and crisp at sizes the art does not
+// divide evenly (75 % and 150 %). NULL if it can't be made.
 static SDL_Surface *ResampleArea(SDL_Surface *src, int dw, int dh)
 {
 	if (!src || src->format->format != SDL_PIXELFORMAT_ARGB8888 || dw <= 0 || dh <= 0) return NULL;
@@ -473,109 +379,99 @@ static SDL_Surface *ResampleArea(SDL_Surface *src, int dw, int dh)
 	return dst;
 }
 
-// The cursor size in real pixels per pixel of the original art: CursorScale,
-// or the interface's scale when it follows the interface (0).
+// The cursor size in percent of the original art (CursorScale): 75 smaller,
+// 100 normal, 150 larger. Any other value (0 to 4 from an earlier build
+// included) is normal.
 static sint32 WantedCursorScale()
 {
-	sint32 scale = g_theProfileDB ? g_theProfileDB->GetCursorScale() : 0;
-	if (scale <= 0)
-	{
-		scale = g_uiScale > 1 ? g_uiScale : 1;
-	}
-	return std::min<sint32>(scale, k_MAX_CURSOR_SCALE);
+	sint32 const scale = g_theProfileDB ? g_theProfileDB->GetCursorScale() : 100;
+	return (scale == k_CURSOR_SMALLER || scale == k_CURSOR_LARGER) ? scale : k_CURSOR_NORMAL;
 }
 
-// The image for a cursor at the given scale, and its hotspot. NULL means the
-// original surface as it is (scale 1). Larger cursors are made from the HD
-// art when it is installed (aui_Surface::HiRes, see doc/HIGHRES.md),
-// otherwise from the original:
-// - at the HD art's scale or a whole multiple of it, its pixels repeated;
-// - at other sizes (3x from 2x art) the HD art resized by area averaging,
-//   after its edges are softened, so no pixel is wider than its neighbours;
-// - without HD art, the original's pixels repeated.
-// The enlarged keyed image then gets soft edges (SoftenCursorEdges).
-static SDL_Surface *MakeCursorImage(aui_Cursor *cursor, sint32 scale, POINT &hotspot)
+// A 32-bit ARGB copy of a keyed surface: key pixels transparent, the others
+// opaque. NULL if it can't be made.
+static SDL_Surface *KeyedToARGB(SDL_Surface *keyed)
+{
+	Uint32 key = 0;
+	bool const hasKey = SDL_GetColorKey(keyed, &key) == 0;
+	if (hasKey) SDL_SetColorKey(keyed, SDL_FALSE, 0);
+	SDL_Surface *argb = SDL_ConvertSurfaceFormat(keyed, SDL_PIXELFORMAT_ARGB8888, 0);
+	if (hasKey) SDL_SetColorKey(keyed, SDL_TRUE, key);
+	if (!argb) return NULL;
+
+	Uint32 k = 0xFFFFFFFF;    // no pixel matches when there is no key
+	if (hasKey)
+	{
+		Uint8 kr, kg, kb;
+		SDL_GetRGB(key, keyed->format, &kr, &kg, &kb);
+		k = (Uint32(kr) << 16) | (Uint32(kg) << 8) | kb;
+	}
+	for (int y = 0; y < argb->h; ++y)
+	{
+		Uint32 *row = (Uint32 *)((Uint8 *)argb->pixels + y * argb->pitch);
+		for (int x = 0; x < argb->w; ++x)
+		{
+			row[x] = ((row[x] & 0xFFFFFF) == k) ? 0 : (row[x] | 0xFF000000);
+		}
+	}
+	SDL_SetSurfaceBlendMode(argb, SDL_BLENDMODE_BLEND);
+	return argb;
+}
+
+// The image for a cursor at the given size (percent of the original art) and
+// its hotspot. NULL means the original surface as it is (normal size).
+// Other sizes are resampled smoothly (ResampleArea) from the HD art when it
+// is installed (aui_Surface::HiRes, see doc/HIGHRES.md), otherwise from the
+// original: smaller (75 %) and, from the 2x HD art, larger (150 %) are both
+// reductions, so the edges come out anti-aliased and no pixel is wider than
+// its neighbours.
+static SDL_Surface *MakeCursorImage(aui_Cursor *cursor, sint32 percent, POINT &hotspot)
 {
 	aui_Surface *    cursorSurface = cursor->TheSurface();
 	aui_SDLSurface * sdl           = dynamic_cast<aui_SDLSurface *>(cursorSurface);
 	SDL_Surface *    source        = sdl ? sdl->GetSDLSurface() : NULL;
 
 	cursor->GetHotspot(hotspot);
-	if (!source || scale <= 1) return NULL;
+	if (!source || percent == k_CURSOR_NORMAL) return NULL;
 
-	SDL_Surface * keyed     = NULL;    // enlarged by a whole factor, still keyed
-	int           remaining = 1;       // further enlargement (x remaining / hdScale)
-	int           hdScale   = 1;
-
+	SDL_Surface * art   = NULL;
 	aui_Surface * hiRes = cursorSurface->HiRes();
-	if (hiRes && hiRes->Scale() > 1 && scale >= hiRes->Scale())
+	if (hiRes && hiRes->Scale() > 1)
 	{
-		hdScale = hiRes->Scale();
 		SDL_Surface *hd = CopyHiRes(hiRes, source);
 		if (hd)
 		{
-			if (scale % hdScale == 0)
-			{
-				keyed = (scale == hdScale) ? hd : EnlargeNearest(hd, scale / hdScale);
-				if (keyed != hd) SDL_FreeSurface(hd);
-			}
-			else
-			{
-				keyed     = hd;
-				remaining = scale;
-			}
+			art = KeyedToARGB(hd);
+			SDL_FreeSurface(hd);
 		}
 	}
-	if (!keyed)
+	if (!art)
 	{
-		keyed     = EnlargeNearest(source, scale);
-		remaining = 1;
+		art = KeyedToARGB(source);
 	}
-	if (!keyed) return NULL;
+	if (!art) return NULL;
 
-	SDL_Surface *image = SoftenCursorEdges(keyed);
-	if (image)
-	{
-		SDL_FreeSurface(keyed);
-	}
-	else
-	{
-		image = keyed;
-	}
+	int const w = std::max(1, (source->w * percent + 50) / 100);
+	int const h = std::max(1, (source->h * percent + 50) / 100);
+	SDL_Surface *image = ResampleArea(art, w, h);
+	SDL_FreeSurface(art);
+	if (!image) return NULL;
 
-	if (remaining > 1)
-	{
-		SDL_Surface *argb = image;
-		if (argb->format->format != SDL_PIXELFORMAT_ARGB8888)
-		{
-			argb = SDL_ConvertSurfaceFormat(image, SDL_PIXELFORMAT_ARGB8888, 0);
-		}
-		SDL_Surface *resized = argb ? ResampleArea(argb, source->w * scale, source->h * scale) : NULL;
-		if (argb && argb != image) SDL_FreeSurface(argb);
-		if (resized)
-		{
-			SDL_FreeSurface(image);
-			image = resized;
-		}
-		else
-		{
-			// Can't resize: show the HD art at its own size instead.
-			scale = hdScale;
-		}
-	}
-
-	hotspot.x *= scale;
-	hotspot.y *= scale;
+	// The pixel under the centre of the original hotspot pixel.
+	hotspot.x = std::min<long>(w - 1, long((hotspot.x + 0.5) * percent / 100.0));
+	hotspot.y = std::min<long>(h - 1, long((hotspot.y + 0.5) * percent / 100.0));
 	return image;
 }
 
 // cursordump:<folder> on the command line saves every cursor at every size
 // as a BMP (with alpha) to <folder>, for checking the art. Each file is named
-// <art>_x<size>_ui<UIScale>_hs<hotspot x>-<hotspot y>.bmp.
+// <art>_p<percent>_ui<UIScale>_hs<hotspot x>-<hotspot y>.bmp.
 static void DumpCursors(aui_Cursor * const *cursors, size_t count)
 {
 	static bool dumped = false;
 	if (dumped || !g_cursorDumpFolder[0]) return;
+
+	sint32 const sizes[] = { k_CURSOR_SMALLER, k_CURSOR_NORMAL, k_CURSOR_LARGER };
 
 	std::vector<aui_Cursor *> done;
 	for (size_t i = 0; i < count; ++i)
@@ -591,42 +487,23 @@ static void DumpCursors(aui_Cursor * const *cursors, size_t count)
 		base[sizeof(base) - 1] = 0;
 		if (char *dot = strrchr(base, '.')) *dot = 0;
 
-		for (sint32 scale = 1; scale <= k_MAX_CURSOR_SCALE; ++scale)
+		for (sint32 percent : sizes)
 		{
 			POINT        hotspot;
-			SDL_Surface *image = MakeCursorImage(cursor, scale, hotspot);
-			SDL_Surface *save  = image;
-			if (!save)
+			SDL_Surface *image = MakeCursorImage(cursor, percent, hotspot);
+			if (!image)
 			{
 				aui_SDLSurface *sdl = dynamic_cast<aui_SDLSurface *>(cursor->TheSurface());
-				SDL_Surface    *src = sdl ? sdl->GetSDLSurface() : NULL;
-				save = src ? SDL_ConvertSurfaceFormat(src, SDL_PIXELFORMAT_ARGB8888, 0) : NULL;
-				Uint32 key = 0;
-				if (save && SDL_GetColorKey(src, &key) == 0)
-				{
-					// Key pixels transparent, as the cursor shows them.
-					Uint8 kr, kg, kb;
-					SDL_GetRGB(key, src->format, &kr, &kg, &kb);
-					Uint32 const k = (Uint32(kr) << 16) | (Uint32(kg) << 8) | kb;
-					for (int y = 0; y < save->h; ++y)
-					{
-						Uint32 *row = (Uint32 *)((Uint8 *)save->pixels + y * save->pitch);
-						for (int x = 0; x < save->w; ++x)
-						{
-							row[x] = ((row[x] & 0xFFFFFF) == k) ? 0 : (row[x] | 0xFF000000);
-						}
-					}
-				}
+				image = (sdl && sdl->GetSDLSurface()) ? KeyedToARGB(sdl->GetSDLSurface()) : NULL;
 			}
-			if (save)
+			if (image)
 			{
 				char path[_MAX_PATH];
-				snprintf(path, sizeof(path), "%s%s%s_x%d_ui%d_hs%ld-%ld.bmp", g_cursorDumpFolder, FILE_SEP,
-					base, (int)scale, (int)g_uiScale, (long)hotspot.x, (long)hotspot.y);
-				SDL_SaveBMP(save, path);
-				if (save != image) SDL_FreeSurface(save);
+				snprintf(path, sizeof(path), "%s%s%s_p%03d_ui%d_hs%ld-%ld.bmp", g_cursorDumpFolder, FILE_SEP,
+					base, (int)percent, (int)g_uiScale, (long)hotspot.x, (long)hotspot.y);
+				SDL_SaveBMP(image, path);
+				SDL_FreeSurface(image);
 			}
-			if (image) SDL_FreeSurface(image);
 		}
 	}
 	dumped = !done.empty();     // once the cursors are loaded

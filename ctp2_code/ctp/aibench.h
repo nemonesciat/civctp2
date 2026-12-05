@@ -36,7 +36,7 @@
 //                          levels with frame dumps, a picking check and a pan
 //                          timing, then quit (aibench.cpp, mapshots_Frame).
 //   cursordump:<folder>    Save every mouse cursor at every size (CursorScale
-//                          1 to 4) as a BMP to <folder>, to check the art
+//                          75, 100, 150) as a BMP to <folder>, to check the art
 //                          (see doc/HIGHRES.md). Works without the benchmark.
 //
 // Scenario tests (see tools/scentest/README.md), with a save given by -l:

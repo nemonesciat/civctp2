@@ -48,8 +48,8 @@ Interface, audio and graphics.
   - [x] UI scale factor (`UIScale`) with HD art and natively rendered text.
   - [x] Interface size switch in Graphics options; HD mouse cursors; map labels that keep
         their size and stay crisp at every zoom level.
-  - [x] Cursor size of its own (`CursorScale`): follows the interface, or small, medium,
-        large or very large, switched on the Graphics options screen at once.
+  - [x] Cursor size of its own (`CursorScale`): normal (the original art, also with the
+        2x interface), smaller or larger, switched on the Graphics options screen at once.
   - [ ] Left over: wonder movie placement with `UIScale` (unchecked), label centring on
         lopsided button art, a top-bar menu once seen staying on screen.
 - [x] **Interface:** known UI bugs: the wages slider (#27, already fixed upstream), the
@@ -212,7 +212,7 @@ For Linux, see the upstream [README](README.md#building-on-linux).
 | Scaling switches | `feature/widescreen-layout` | Sharp Scaling and Whole-Number Scaling switches on the Graphics options screen, applied at once. |
 | UI scale | `feature/ui-scale`, `feature/ui-scale-text`, `feature/ui-scale-hd-art` | `UIScale=2`: the game renders at full resolution (for example 4K) with the interface laid out as at half that size, text drawn natively and HD art used where installed. See the [plan](doc/HIGHRES.md). |
 | UI bugs | `fix/ui-bugs` | The AI waits while the diplomacy window shows the outcome of its talks with you (#245); an immediate message when you pirate your own import (#221); pact targets and turns left in the treaty tooltip (#231). |
-| Cursor size | `feature/cursor-size` | `CursorScale`: the mouse cursor's size set apart from the interface's (1x to 4x, or following `UIScale`), from the HD cursor art where installed, with a switch on the Graphics options screen that applies at once. |
+| Cursor size | `feature/cursor-size` | `CursorScale`: the mouse cursor's size set apart from the interface's (normal, the original art; smaller, 75 %; larger, 150 %, resampled smoothly from the HD cursor art where installed), with a switch on the Graphics options screen that applies at once. |
 | Map zoom | `feature/map-zoom` | Closer zoom levels (tiles up to 192 pixels); with `UIScale=2` the map draws at full resolution, keeping full detail when zoomed out. |
 | Map controls | `feature/wheel-zoom`, `feature/smooth-pan`, `feature/mouse-options` | Smooth scrolling and dragging with the middle button; wheel zoom with a chosen key (or off); screen-edge scrolling can be turned off. |
 | Sprite fixes | `fix/sprites` | The Nuke animates and turns while moving (#394); corrupt rows in a stock sprite are skipped (#454). |

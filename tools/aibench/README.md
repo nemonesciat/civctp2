@@ -22,7 +22,7 @@ turn, and compares two sets of games, so that AI changes can be measured.
   | `windowsize:<w>x<h>` | window size, the frame scaled into it (e.g. a 4K game on a smaller display) |
   | `framedump:<prefix>` | the Pause key saves the frame at its real resolution as `<prefix>NNN.bmp` |
   | `mapshots` | with `framedump`: a scripted tour of the map (every zoom level dumped, a tile picking check, a pan timing), then quit; log in `<prefix>log.txt` (see doc/HIGHRES.md, HD terrain) |
-  | `cursordump:<folder>` | save every mouse cursor at every size (`CursorScale` 1 to 4) as a BMP to `<folder>` (works without the benchmark too; see `doc/HIGHRES.md`) |
+  | `cursordump:<folder>` | save every mouse cursor at every size (`CursorScale` 75, 100, 150) as a BMP to `<folder>` (works without the benchmark too; see `doc/HIGHRES.md`) |
 
   The game finds `-l` and `-s` anywhere in its command line, so no other argument may
   contain them (the scripts check this). Use relative paths without spaces.
