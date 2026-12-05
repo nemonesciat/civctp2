@@ -137,6 +137,9 @@ SPRITELISTERR SpriteGroupList::LoadSprite(uint32 index, GROUPTYPE type, LOADTYPE
 	if(newSpriteGroup==NULL)
 	   return SPRITELISTERR_NOTFOUND;
 
+	// Its HD version (SpriteGroup::GetHD) is loaded again, the same way.
+	newSpriteGroup->SetSource(inFile, loadType, action);
+
 	switch(loadType)
 	{
 	case LOADTYPE_BASIC:

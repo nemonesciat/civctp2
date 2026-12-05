@@ -1345,7 +1345,11 @@ SPRITEFILEERR SpriteFile::Open(SPRITEFILETYPE *type)
     {
         c3files_fclose(m_file);
     }
-    m_file = c3files_fopen(C3DIR_SPRITES, m_filename, "rb");
+    // A name with a folder (an HD sprite file in hd2x/sprites/, see
+    // SpriteGroup::GetHD) is opened as it is, a plain name in the sprite
+    // folders.
+    bool const hasFolder = (strchr(m_filename, '\\') || strchr(m_filename, '/'));
+    m_file = c3files_fopen(hasFolder ? C3DIR_DIRECT : C3DIR_SPRITES, m_filename, "rb");
 
 //	Assert(m_file != NULL);
 	if (m_file == NULL) return SPRITEFILEERR_NOOPEN;

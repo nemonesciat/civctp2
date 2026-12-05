@@ -105,6 +105,13 @@ void UnitSpriteGroup::DeallocateFullLoadAnims(void)
 void UnitSpriteGroup::Draw(UNITACTION action, sint32 frame, sint32 drawX, sint32 drawY, sint32 facing, double scale,
 		uint16 transparency, Pixel16 outlineColor, uint16 flags, bool directionalAttack)
 {
+	// Drawn larger than the art: the HD version at half the scale, if any.
+	if (UnitSpriteGroup * hd = static_cast<UnitSpriteGroup *>(GetHD(scale)))
+	{
+		hd->Draw(action, frame, drawX, drawY, facing, scale / 2.0, transparency, outlineColor, flags, directionalAttack);
+		return;
+	}
+
 	if (action == UNITACTION_FAKE_DEATH) {
 		action = UNITACTION_MOVE;
 	}
@@ -143,6 +150,12 @@ BOOL UnitSpriteGroup::HitTest(POINT mousePt, UNITACTION action, sint32 frame, si
 							double scale, uint16 transparency, Pixel16 outlineColor, uint16 flags,
 							bool directionalAttack)
 {
+	if (UnitSpriteGroup * hd = static_cast<UnitSpriteGroup *>(GetHD(scale)))
+	{
+		return hd->HitTest(mousePt, action, frame, drawX, drawY, facing, scale / 2.0, transparency, outlineColor,
+		                   flags, directionalAttack);
+	}
+
 	if (action == UNITACTION_FAKE_DEATH) {
 		action = UNITACTION_MOVE;
 	}
@@ -171,6 +184,12 @@ BOOL UnitSpriteGroup::HitTest(POINT mousePt, UNITACTION action, sint32 frame, si
 void UnitSpriteGroup::DrawDirect(aui_Surface *surf, UNITACTION action, sint32 frame, sint32 drawX, sint32 drawY,
 		sint32 facing, double scale, uint16 transparency, Pixel16 outlineColor, uint16 flags)
 {
+	if (UnitSpriteGroup * hd = static_cast<UnitSpriteGroup *>(GetHD(scale)))
+	{
+		hd->DrawDirect(surf, action, frame, drawX, drawY, facing, scale / 2.0, transparency, outlineColor, flags);
+		return;
+	}
+
 	if (action == UNITACTION_FAKE_DEATH) {
 		action = UNITACTION_MOVE;
 	}
