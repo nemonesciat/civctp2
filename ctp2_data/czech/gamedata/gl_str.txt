@@ -781,6 +781,7 @@ BUILD_LIST_SEQUENCE_CITIES_AT_MAX_SIZE		"Mìsta s maximální velikostí"
 BUILD_LIST_SEQUENCE_DIRTY_CITIES		"Zneèištìní"
 BUILD_LIST_SEQUENCE_OVERCROWDED_CITIES		"Pøelidnìná mìsta"
 BUILD_LIST_SEQUENCE_FIGHT_DEFICIT		"Boj s deficitem"
+BUILD_LIST_SEQUENCE_EXPANSION		"Expanze"
 
 ##Risk strings moved from junk_str.txt ##
 RISK_NO_DANGER_HERE				"Žádné nebezpeèí"

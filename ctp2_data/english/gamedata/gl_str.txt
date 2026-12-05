@@ -781,6 +781,7 @@ BUILD_LIST_SEQUENCE_CITIES_AT_MAX_SIZE		"Maxiumum Sized Cities"
 BUILD_LIST_SEQUENCE_DIRTY_CITIES		"Pollution"
 BUILD_LIST_SEQUENCE_OVERCROWDED_CITIES		"Overcrowded Cities"
 BUILD_LIST_SEQUENCE_FIGHT_DEFICIT		"Fight Deficit"
+BUILD_LIST_SEQUENCE_EXPANSION		"Expansion"
 
 ##Risk strings moved from junk_str.txt ##
 RISK_NO_DANGER_HERE				"No Danger Here"
