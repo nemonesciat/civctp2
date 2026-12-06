@@ -955,6 +955,11 @@ public:
 #endif
 
 	sint32 StyleHappinessIncr() const;
+
+	// Occupation (doc/EMPIRE_TRAITS.md): the city's culture (city style)
+	// differs from its owner's: one unhappy citizen more, 5% fewer shields.
+	bool   IsOtherCulture() const;
+	sint32 OccupationHappiness() const { return IsOtherCulture() ? -1 : 0; }
 	sint32 GoodHappinessIncr() const;									//EMOD 4-27-2006
 	bool CanCollectGood(sint32 good) const;        						//EMOD 4-27-2006
 	bool IsBuildingOperational(sint32 type) const; 						//EMOD 5-15-2006

@@ -218,6 +218,7 @@
 #include "c3.h"
 #include "citydata.h"
 #include "Diffcly.h"                    // diffutil_GetPlayerLevel
+#include "CivilisationRecord.h"         // g_theCivilisationDB: empire traits
 
 #include "AdvanceRecord.h"
 #include "Advances.h"
@@ -2395,7 +2396,15 @@ void CityData::AddShieldsToBuilding()
 	// Do not add shields to the store when the build-queue is empty.
 	if (m_build_queue.GetHead() != NULL)
 	{
-		SetShieldstore(m_shieldstore + m_net_production);
+		sint32 shields = m_net_production;
+
+		// Empire trait (doc/EMPIRE_TRAITS.md): extra shields toward wonders.
+		if (m_build_queue.GetHead()->m_category == k_GAME_OBJ_TYPE_WONDER)
+		{
+			shields += static_cast<sint32>(m_net_production * g_theCivilisationDB->Get(g_player[m_owner]->m_civilisation->GetCivilisation(), g_player[m_owner]->GetGovernmentType())->GetWonderPercent());
+		}
+
+		SetShieldstore(m_shieldstore + shields);
 	}
 }
 
@@ -3723,6 +3732,9 @@ void CityData::CalculateCoeffFood()
 		m_bonusFoodCoeff += styleRec->GetFoodPercent();
 	}
 
+	// The owner's empire trait (doc/EMPIRE_TRAITS.md).
+	m_bonusFoodCoeff += g_theCivilisationDB->Get(g_player[m_owner]->m_civilisation->GetCivilisation(), g_player[m_owner]->GetGovernmentType())->GetFoodPercent();
+
 	for(sint32 i = 0; i < g_theResourceDB->NumRecords(); ++i)
 	{
 		if(HasNeededGood(i))
@@ -3829,8 +3841,14 @@ void CityData::CalculateCoeffProd()
 	m_bonusProdCoeff += static_cast<double>(featPercent) / 100.0;
 	m_bonusProdCoeff += wonderutil_GetIncreaseProduction(g_player[m_owner]->m_builtWonders) * 0.01;
 
-	//EMOD Civilization bonuses
-//	m_bonusProdCoeff += g_theCivilisationDB->Get(g_player[m_owner]->m_civilisation->GetCivilisation(), m_government_type)->GetProductionPercent();
+	// Occupation: a city of another culture than its owner's.
+	if (IsOtherCulture())
+	{
+		m_bonusProdCoeff -= 0.05;
+	}
+
+	// The owner's empire trait (doc/EMPIRE_TRAITS.md).
+	m_bonusProdCoeff += g_theCivilisationDB->Get(g_player[m_owner]->m_civilisation->GetCivilisation(), g_player[m_owner]->GetGovernmentType())->GetProductionPercent();
 
 	//EMOD Citystyle bonuses
 	const CityStyleRecord *styleRec = g_theCityStyleDB->Get(GetCityStyle(), g_player[m_owner]->GetGovernmentType());
@@ -4025,13 +4043,14 @@ void CityData::CalculateCoeffGold()
 
 	//EMOD these three EMODs moved inside the less than 0 to prevent multiplication of percent to zero values
 	//EMOD Civilization and Citystyle bonuses
-//	m_bonusGoldCoeff += g_theCivilisationDB->Get(g_player[m_owner]->m_civilisation->GetCivilisation(), m_government_type)->GetCommercePercent();
-
 	const CityStyleRecord *styleRec = g_theCityStyleDB->Get(GetCityStyle(), g_player[m_owner]->GetGovernmentType());
 	if(styleRec)
 	{
 		m_bonusGoldCoeff += styleRec->GetCommercePercent();
 	}
+
+	// The owner's empire trait (doc/EMPIRE_TRAITS.md).
+	m_bonusGoldCoeff += g_theCivilisationDB->Get(g_player[m_owner]->m_civilisation->GetCivilisation(), g_player[m_owner]->GetGovernmentType())->GetCommercePercent();
 
 	//Added by E - EXPORT BONUSES TO GOODS if has good than a commerce bonus  (11-JAN-2006)
 	//Added by E - EXPORT BONUSES TO GOODS This causes a crime effect if negative and efficiency if positive
@@ -4173,6 +4192,9 @@ void CityData::CalculateCoeffScie()
 	{
 		m_bonusScieCoeff += styleRec->GetSciencePercent();
 	}
+
+	// The owner's empire trait (doc/EMPIRE_TRAITS.md).
+	m_bonusScieCoeff += g_theCivilisationDB->Get(g_player[m_owner]->m_civilisation->GetCivilisation(), g_player[m_owner]->GetGovernmentType())->GetSciencePercent();
 
 	//Added by E - EXPORT BONUSES TO GOODS if has good than a science bonus (11-JAN-2006)
 	//Added by E - EXPORT BONUSES TO GOODS This causes a crime effect if negative and efficiency if positive
@@ -11274,6 +11296,16 @@ void CityData::GetSpecialistsEffect(sint32 ring, double &farmersEff, double &lab
 // Remark(s)  : -
 //
 //----------------------------------------------------------------------------
+bool CityData::IsOtherCulture() const
+{
+	Player const * owner = g_player[m_owner];
+	if (m_owner == PLAYER_INDEX_VANDALS || !owner || !owner->m_civilisation)
+		return false;
+
+	return g_theCivilisationDB->Get(owner->m_civilisation->GetCivilisation())->GetCityStyleIndex()
+	    != GetCityStyle();
+}
+
 sint32 CityData::StyleHappinessIncr() const
 {
 	CityStyleRecord const * style   =
