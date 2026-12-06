@@ -1881,6 +1881,17 @@ void aibench_NewYear()
 		}
 	}
 
+	// Every 25 rounds: how AIs answered peace offers so far.
+	if (rel > 0 && rel % 25 == 0)
+	{
+		sint32 const * a = Diplomat::s_peaceAnswers;
+		Log("peace answers: no priority %d, low regard %d, hot attack %d, cold attack %d, low trust %d, "
+		    "wants war %d, incursion %d, accept %d, accept outmatched %d",
+		    a[Diplomat::PEACE_NO_PRIORITY], a[Diplomat::PEACE_LOW_REGARD], a[Diplomat::PEACE_HOT_ATTACK],
+		    a[Diplomat::PEACE_COLD_ATTACK], a[Diplomat::PEACE_LOW_TRUST], a[Diplomat::PEACE_DESIRE_WAR],
+		    a[Diplomat::PEACE_INCURSION], a[Diplomat::PEACE_ACCEPT], a[Diplomat::PEACE_ACCEPT_OUTMATCHED]);
+	}
+
 	// Every 25 rounds: how each player regards the others it has met, by
 	// kind of regard event (aibench log), to see what drives AI diplomacy.
 	if (rel > 0 && rel % 25 == 0)
