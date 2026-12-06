@@ -37,6 +37,15 @@ DEFAULT_PLAYERS = 3     # including the barbarians
 DEFAULT_MAPSIZE = 0     # small
 
 
+def test_turns(path):
+    """Rounds a test asks for itself, with a line '// scentest-turns: <n>'; 0 if none."""
+    with open(path, encoding='utf-8', errors='replace') as f:
+        for line in f:
+            if line.startswith('// scentest-turns:'):
+                return int(line.split(':', 1)[1])
+    return 0
+
+
 def start(bench, exe, options, load=None):
     for o in options:
         common.check_safe(o)
@@ -125,7 +134,7 @@ def main():
             shutil.copyfile(path, os.path.join(bench, script))
             if os.path.isfile(os.path.join(bench, out)):
                 os.remove(os.path.join(bench, out))
-            opts = ['scentest:' + script, 'scentestout:' + out, 'aibench:%d' % args.turns]
+            opts = ['scentest:' + script, 'scentestout:' + out, 'aibench:%d' % max(args.turns, test_turns(path))]
             if args.display >= 0:
                 opts.append('windowdisplay:%d' % args.display)
             if args.watch:
