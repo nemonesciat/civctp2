@@ -365,6 +365,13 @@ private:
 
 	sint32 GetNeededWonderType(const CityData *city, const WonderBuildListRecord *build_list_rec ) const;
 
+	// Wonders (AI): whether a build list sequence element builds wonders,
+	// and how much larger the share of wonder cities is for this player.
+	static bool IsWonderSequence(const StrategyRecord::BuildListSequenceElement * elem);
+	double WonderCityShareBonus() const;
+	// Whether the city can finish one of the element's wonders in time.
+	bool CanFinishAWonder(const CityData * city, const StrategyRecord::BuildListSequenceElement * elem) const;
+
 	sint32 GetNeededFreightType(sint32 & list_num) const;
 
 	sint32 ComputeBestUnitType(const UnitBuildListRecord *build_list_rec, const CityData *city = NULL) const;

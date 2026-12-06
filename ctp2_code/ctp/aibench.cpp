@@ -83,7 +83,11 @@
 #include "ctp2_Window.h"
 #include "AgreementMatrix.h"          // aibench CSV: alliances, pacts, wars
 #include "Diffcly.h"                 // diffutil_GetPlayerLevel
-#include "GameSettings.h"            // aibench log: empire traits setting
+#include "GameSettings.h"
+#include "bldque.h"                   // BuildNode
+#include "UnitData.h"
+#include "citydata.h"                 // aibench log: best city
+#include "BuildListSequenceRecord.h"   // aibench log: build list sequences            // aibench log: empire traits setting
 #include "Diplomat.h"                // aibench log: personalities
 #include "spnewgamewindow.h"       // setupshots: the new game screens
 #include "spnewgameplayersscreen.h"
@@ -243,6 +247,15 @@ namespace
 		return round;
 	}
 
+	// Wonders the player owns.
+	sint32 WonderCount(Player const * player)
+	{
+		uint64 built = player->m_builtWonders;
+		sint32 count = 0;
+		for (; built; built &= built - 1) ++count;
+		return count;
+	}
+
 	void CivName(sint32 index, Player * player, char * name, size_t size)
 	{
 		name[0] = '\0';
@@ -333,7 +346,7 @@ namespace
 			{
 				fprintf(s_csv, "turn,rel_turn,player,civ,alive,score,cities,population,advances,"
 				               "gold,military,units,units_lost,knowledge,land,turn_ms,"
-				               "alliances,pacts,wars,power,fears,best_regard,peace,embassies\n");
+				               "alliances,pacts,wars,power,fears,best_regard,peace,embassies,wonders\n");
 				fflush(s_csv);
 			}
 			else
@@ -1786,7 +1799,7 @@ void aibench_NewYear()
 					if (player->HasEmbassyWith(j))                                                     ++embassies;
 				}
 
-				fprintf(s_csv, "%d,%d,%d,%s,1,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%d,%d,%d,%d,%d,%d,%d,%d\n",
+				fprintf(s_csv, "%d,%d,%d,%s,1,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
 				        round, rel, i, name,
 				        player->m_score->GetTotalScore(),
 				        player->m_all_cities->Num(),
@@ -1803,12 +1816,13 @@ void aibench_NewYear()
 				        static_cast<sint32>(player->GetDiplomaticPower()),
 				        // the runaway leader it fears, 0 if none
 				        std::max<sint32>(0, Diplomat::GetDiplomat(i).GetPowerLeader()),
-				        bestRegard, peace, embassies);
+				        bestRegard, peace, embassies,
+				        WonderCount(player));
 			}
 			else
 			{
 				sint32 const score = (player && player->m_score) ? player->m_score->GetTotalScore() : 0;
-				fprintf(s_csv, "%d,%d,%d,%s,0,%d,0,0,0,0,0,0,%d,0,0,%u,0,0,0,0,0,0,0,0\n",
+				fprintf(s_csv, "%d,%d,%d,%s,0,%d,0,0,0,0,0,0,%d,0,0,%u,0,0,0,0,0,0,0,0,0\n",
 				        round, rel, i, name, score, s_unitsLost[i], turnMs);
 			}
 		}
@@ -1818,6 +1832,39 @@ void aibench_NewYear()
 	if (s_testFile[0])
 	{
 		Log("new round %d (%d played) after player %d's turn", round, rel, s_lastPlayer);
+	}
+
+	// Every 25 rounds: each player's best production city - its build list
+	// sequence, what it builds, and whether it could build a wonder (to see
+	// why the AI builds wonders late).
+	if (rel > 0 && rel % 25 == 0)
+	{
+		for (sint32 i = 1; i < k_MAX_PLAYERS; ++i)
+		{
+			Player * player = g_player[i];
+			if (!player || player->IsDead() || !player->m_all_cities || player->m_all_cities->Num() == 0) continue;
+
+			CityData * best = NULL;
+			for (sint32 c = 0; c < player->m_all_cities->Num(); ++c)
+			{
+				CityData * cd = player->m_all_cities->Access(c).GetData()->GetCityData();
+				if (!best || cd->GetNetCityProduction() > best->GetNetCityProduction()) best = cd;
+			}
+			sint32 wondersPossible = 0;
+			for (sint32 w = 0; w < g_theWonderDB->NumRecords(); ++w)
+			{
+				if (best->CanBuildWonder(w)) ++wondersPossible;
+			}
+			sint32 const seq = best->GetBuildListSequenceIndex();
+			BuildNode const * head = best->GetBuildQueue()->GetHead();
+			Log("bestcity p%d %s: size %d, shields %d, sequence %s, building %s %d, wonders it can build %d, cities %d",
+			    i, best->GetName(), best->PopCount(), best->GetNetCityProduction(),
+			    seq >= 0 ? g_theBuildListSequenceDB->Get(seq)->GetIDText() : "-",
+			    head ? (head->m_category == k_GAME_OBJ_TYPE_WONDER ? "wonder" :
+			            head->m_category == k_GAME_OBJ_TYPE_UNIT ? "unit" :
+			            head->m_category == k_GAME_OBJ_TYPE_IMPROVEMENT ? "building" : "other") : "nothing",
+			    head ? head->m_type : -1, wondersPossible, player->m_all_cities->Num());
+		}
 	}
 
 	// Every 25 rounds: proposals by type so far, considered / sent / agreed.

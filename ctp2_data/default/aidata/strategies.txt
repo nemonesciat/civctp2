@@ -500,12 +500,11 @@ STRATEGY_DEFAULT {
     }
 
     BuildListSequenceElement {
-        Priority 11000
+        Priority 12600
         BuildListSequence BUILD_LIST_SEQUENCE_WONDERS
         MinNumUnits 2
-        MinTransporters 2
         MinNumCities 4
-        Top 0.1
+        Top 0.2
         ProductionCities
         Advice BUILD_WONDERS_ADVICE
         ImproveProductionBonus  10
@@ -1812,12 +1811,11 @@ STRATEGY_SCIENTIST_DEFAULT {
     }
 
     BuildListSequenceElement {
-        Priority 11000
+        Priority 12600
         BuildListSequence BUILD_LIST_SEQUENCE_WONDERS_SCIENTIST
         MinNumUnits 2
-        MinTransporters 2
         MinNumCities 4
-        Top 0.1
+        Top 0.2
         ProductionCities
         Advice BUILD_WONDERS_ADVICE
         ImproveProductionBonus  10
@@ -2414,12 +2412,11 @@ STRATEGY_MILITARIST_DEFAULT {
     }
 
     BuildListSequenceElement {
-        Priority 11000
+        Priority 12600
         BuildListSequence BUILD_LIST_SEQUENCE_WONDERS_MILITARIST
         MinNumUnits 2
-        MinTransporters 2
         MinNumCities 4
-        Top 0.1
+        Top 0.2
         ProductionCities
         Advice BUILD_WONDERS_ADVICE
         ImproveProductionBonus  10
@@ -3019,12 +3016,11 @@ STRATEGY_ECONOMIC_DEFAULT {
     }
 
     BuildListSequenceElement {
-        Priority 11000
+        Priority 12600
         BuildListSequence BUILD_LIST_SEQUENCE_WONDERS_ECONOMIC
         MinNumUnits 2
-        MinTransporters 2
         MinNumCities 4
-        Top 0.1
+        Top 0.2
         ProductionCities
         Advice BUILD_WONDERS_ADVICE
         ImproveProductionBonus  40
@@ -3621,12 +3617,11 @@ STRATEGY_ECOTOPIAN_DEFAULT {
     }
 
     BuildListSequenceElement {
-        Priority 11000
+        Priority 12600
         BuildListSequence BUILD_LIST_SEQUENCE_WONDERS_ECOTOPIAN
         MinNumUnits 2
-        MinTransporters 2
         MinNumCities 4
-        Top 0.1
+        Top 0.2
         ProductionCities
         Advice BUILD_WONDERS_ADVICE
         ImproveProductionBonus  50
@@ -4219,12 +4214,11 @@ STRATEGY_DIPLOMATIC_DEFAULT {
     }
 
     BuildListSequenceElement {
-        Priority 11000
+        Priority 12600
         BuildListSequence BUILD_LIST_SEQUENCE_WONDERS_DIPLOMATIC
         MinNumUnits 2
-        MinTransporters 2
         MinNumCities 4
-        Top 0.1
+        Top 0.2
         ProductionCities
         Advice BUILD_WONDERS_ADVICE
         ImproveProductionBonus  10
