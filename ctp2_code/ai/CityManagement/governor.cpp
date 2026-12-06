@@ -127,6 +127,8 @@
 
 #include "c3.h"                 // Pre-compiled header
 #include "governor.h"           // Own declarations: consistency check
+#include "CivilisationRecord.h"
+#include "Diffcly.h"
 
 #include "AdvanceRecord.h"
 #include "AgreementMatrix.h"
@@ -4771,6 +4773,12 @@ const StrategyRecord::BuildListSequenceElement * Governor::GetMatchingSequenceEl
 		if(elem->GetCanBuildWonders() && !canBuildWonders)
 			continue;
 
+		// Spare resources: an AI city takes a wonder list only if it can
+		// finish one of its wonders within the strategy's MaxWonderBuildTurns
+		// (see GetNeededWonderType); else it goes on with its other lists.
+		if (g_player[m_playerId]->IsRobot() && IsWonderSequence(elem) && !CanFinishAWonder(city, elem))
+			continue;
+
 		if(elem->GetMinNumUnits(minNumUnits))
 		{
 			if(g_theWorld->GetCell(city->GetHomeCity()->GetPos())->GetNumUnits() < minNumUnits)
@@ -4903,7 +4911,12 @@ const StrategyRecord::BuildListSequenceElement * Governor::GetMatchingSequenceEl
 		// / rank < 1.0 - top_value, so 1.0 / 0.0 are the false-forcing
 		// seeds there.)
 		double top_value = -1.0;
-		if (elem->GetTop(top_value) &&
+		bool const hasTop = elem->GetTop(top_value);
+		if (hasTop && IsWonderSequence(elem))
+		{
+			top_value = std::min(0.6, top_value + WonderCityShareBonus());
+		}
+		if (hasTop &&
 		    (rank >= 1.0 - top_value)
 		   )
 		{
@@ -5596,6 +5609,69 @@ sint32 Governor::GetNeededBuildingType(const CityData *city, const BuildingBuild
 	return CTPRecord::INDEX_INVALID;
 }
 
+//----------------------------------------------------------------------------
+//
+// Name       : Governor::IsWonderSequence
+//
+// Description: Whether a strategy's build list sequence element builds
+//              wonders (its sequence has a wonder build list).
+//
+//----------------------------------------------------------------------------
+bool Governor::IsWonderSequence(const StrategyRecord::BuildListSequenceElement * elem)
+{
+	if (!elem || elem->GetBuildListSequenceIndex() < 0)
+		return false;
+
+	BuildListSequenceRecord const * sequence =
+		g_theBuildListSequenceDB->Get(elem->GetBuildListSequenceIndex());
+	for (sint32 i = 0; sequence && i < sequence->GetNumBuildListElement(); ++i)
+	{
+		if (sequence->GetBuildListElement(i)->HasWonderBuildList())
+			return true;
+	}
+	return false;
+}
+
+//----------------------------------------------------------------------------
+//
+// Name       : Governor::WonderCityShareBonus
+//
+// Description: How much larger the share of an AI's cities that builds
+//              wonders is (added to the strategy's Top for its wonder
+//              sequence): 5% per difficulty level above Prince, and half
+//              the empire's wonder trait (Egypt's +50% adds 25%), so the
+//              AIs with the resources and the bent for wonders build more.
+//
+//----------------------------------------------------------------------------
+bool Governor::CanFinishAWonder(const CityData * city, const StrategyRecord::BuildListSequenceElement * elem) const
+{
+	BuildListSequenceRecord const * sequence =
+		g_theBuildListSequenceDB->Get(elem->GetBuildListSequenceIndex());
+	for (sint32 i = 0; sequence && i < sequence->GetNumBuildListElement(); ++i)
+	{
+		BuildListSequenceRecord::BuildListElement const * part = sequence->GetBuildListElement(i);
+		if (part->HasWonderBuildList() &&
+		    GetNeededWonderType(city, part->GetWonderBuildListPtr()) >= 0)
+			return true;
+	}
+	return false;
+}
+
+double Governor::WonderCityShareBonus() const
+{
+	Player const * player = g_player[m_playerId];
+	if (!player || !player->IsRobot())
+		return 0.0;
+
+	double bonus = 0.5 * player->GetTraitsRecord()->GetWonderPercent();
+	sint32 const levelAbovePrince = diffutil_GetPlayerLevel(m_playerId) - 2;
+	if (levelAbovePrince > 0)
+	{
+		bonus += 0.05 * levelAbovePrince;
+	}
+	return bonus;
+}
+
 sint32 Governor::GetNeededWonderType(const CityData *city, const WonderBuildListRecord *build_list_rec ) const
 {
 	Assert(g_player[m_playerId]);
@@ -5609,8 +5685,25 @@ sint32 Governor::GetNeededWonderType(const CityData *city, const WonderBuildList
 		if (g_theWonderTracker->IsBuildingWonder(wonder_type, m_playerId))
 			continue;
 
-		if ( city->CanBuildWonder(wonder_type))
-			return wonder_type;
+		if (!city->CanBuildWonder(wonder_type))
+			continue;
+
+		// The strategies' MaxWonderBuildTurns was never applied: AI cities
+		// started wonders that would take a hundred turns. Robots now leave
+		// out a wonder they could not finish in that time, counting the
+		// empire's wonder trait.
+		sint32 maxTurns = 0;
+		if (g_player[m_playerId]->IsRobot() &&
+		    Diplomat::GetDiplomat(m_playerId).GetCurrentStrategy().GetMaxWonderBuildTurns(maxTurns) &&
+		    maxTurns > 0)
+		{
+			double const shields = std::max<sint32>(1, city->GetNetCityProduction())
+			    * (1.0 + g_player[m_playerId]->GetTraitsRecord()->GetWonderPercent());
+			if (wonderutil_GetProductionCost(wonder_type) > shields * maxTurns)
+				continue;
+		}
+
+		return wonder_type;
 	}
 
 	return CTPRecord::INDEX_INVALID;

@@ -129,8 +129,18 @@ Improve the experience, or build a new one on this foundation. Candidates:
         Rules screen: Empire traits Historical / Shuffled (within tiers) / Wild /
         Off, saved with the game; the Players screen shows the chosen empire's
         traits.
-  - [ ] Next, asked for: wonders when resources are spare, and difficulty bonuses
-        spent well. Translations of the new setup texts (English for now). More
+  - [x] AI wonders: the AI built no wonder before turn 100 (its best city stayed on
+        the expansion build list until size 7), and the strategies'
+        MaxWonderBuildTurns was never applied. Now an AI city with four cities in
+        the empire builds a wonder when it can finish one within that limit (spare
+        production), the share of wonder cities grows with difficulty and with a
+        wonder trait (Egypt), and wonders a city cannot finish in time are left
+        out. Prince, turn 100: 0.32 wonders per empire (was 0.03); turn 150: score
+        +4.3%, cities +4.3%, military +12.5%. Deity: wonders much earlier (0.55 by
+        turn 50, was 0.05). Difficulty bonuses: the Deity start gold (8000) is spent
+        within 25 turns on rush buys (twice the cities by turn 25).
+  - [ ] Next, asked for: difficulty bonuses spent well beyond the start (Deity AIs
+        end with a third more gold, saving for wonders). Translations of the new setup texts (English for now). More
         balance games for the empire traits.
   - Earlier: fixes for #233 (heal before attacking) and #180 (air fuel) made no
     measurable difference to AI strength, and #239 (razing) is unfinished; all three are
