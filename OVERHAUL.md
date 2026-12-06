@@ -121,6 +121,14 @@ Improve the experience, or build a new one on this foundation. Candidates:
         Balance by random-empire benchmarks (tools/aibench/civbalance.py): food was
         worth far more than its cost and was halved, wonder bonuses cut by a third;
         per-empire differences are within the noise of 48 games.
+  - [x] Empire trait tiers and setting: the great empires of history (Romans,
+        Egyptians, Chinese, Greeks, Persians, Mongols, English, Americans,
+        Arabians, Spaniards, French, Germans, Russians, Japanese) get about 65
+        points of traits, major empires about 25, minor nations about 12; in
+        random-empire games the tiers now finish in that order (1.05, 0.84, 0.73).
+        Rules screen: Empire traits Historical / Shuffled (within tiers) / Wild /
+        Off, saved with the game; the Players screen shows the chosen empire's
+        traits.
   - [ ] Next, asked for: wonders when resources are spare, and difficulty bonuses
         spent well. Translations of the new setup texts (English for now). More
         balance games for the empire traits.

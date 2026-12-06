@@ -264,6 +264,7 @@ private:
 
     sint32    m_attackEveryone;
     sint32    m_nonRandomCivs; //1
+    sint32    m_empireTraits;     // EMPIRE_TRAITS_... (GameSettings.h)
 
     MBCHAR	m_gameWatchDirectory[_MAX_PATH];
 
@@ -570,6 +571,7 @@ public:
     void SetGameWatchDirectory(MBCHAR *dir)             { strcpy(m_gameWatchDirectory, dir); }
     void SetAutoTurnCycle(BOOL on)                      { m_autoTurnCycle = on; }
     void SetNonRandomCivs(BOOL on)                      { m_nonRandomCivs = on; } //2
+    void SetEmpireTraits(sint32 mode)                   { m_empireTraits = mode; }
 
     void SetZoomedCombatAlways(BOOL on)                 { m_zoomedCombatAlways = on; }
     void SetAutoEndMultiple(BOOL on)                    { m_autoEndMultiple = on; }
@@ -776,6 +778,7 @@ public:
     BOOL        IsAutoSelectFirstUnit() const   { return m_autoSelectFirstUnit; }
     BOOL        IsAutoTurnCycle() const         { return m_autoTurnCycle; }
     BOOL        IsNonRandomCivs() const         { return m_nonRandomCivs; } //3
+    sint32      GetEmpireTraits() const         { return m_empireTraits; }
     BOOL        IsZoomedCombatAlways() const    { return m_zoomedCombatAlways; }
     BOOL        IsAutoEndMulitpleTurns() const  { return m_autoEndMultiple; }
     const double     *GetMapSettings(sint32 pass, sint32 &count);

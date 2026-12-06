@@ -557,7 +557,7 @@ SPNewGamePlayersScreen {
 	string	xanchor		"center"
 	string	yanchor		"center"
 	int	widthpix	760
-	int	heightpix	480
+	int	heightpix	506
 
 	Name:CTP_GREY_TITLE_FONT {
 		string	parent	"c3_PopupTitle"
@@ -1204,7 +1204,7 @@ SPNewGamePlayersScreen {
 	# angle bracket characters stop this file from being read.
 	PrevButton:SP_RULES_BUTTON {
 		int xpix 28
-		int ypix 424
+		int ypix 450
 		int widthpix 66
 		int heightpix 22
 	}
@@ -1215,23 +1215,35 @@ SPNewGamePlayersScreen {
 		string just "center"
 		bool vertcenter TRUE
 		int xpix 98
-		int ypix 424
+		int ypix 450
 		int widthpix 156
 		int heightpix 22
 	}
 	NextButton:SP_RULES_BUTTON {
 		int xpix 258
-		int ypix 424
+		int ypix 450
 		int widthpix 66
 		int heightpix 22
 	}
 	AllRandomButton:SP_RULES_BUTTON {
 		int xpix 352
-		int ypix 424
+		int ypix 450
 		int widthpix 130
 		int heightpix 22
 		string text "str_ldl_SPNGPS_AllRandom"
 		string statustext "str_ldl_SPNGPS_AllRandomTip"
+	}
+	# The traits of the empire chosen last (doc/EMPIRE_TRAITS.md).
+	TraitsText:SP_POPUP_LABEL {
+		int fontcolorred 0
+		int fontcolorgreen 0
+		int fontcolorblue 0
+		string just "left"
+		bool vertcenter TRUE
+		int xpix 28
+		int ypix 418
+		int widthpix 704
+		int heightpix 24
 	}
 }
 
@@ -1495,6 +1507,14 @@ SPNewGameRulesScreen {
 			string	string0	"str_tbl_ldl_NoGoodyHuts_Off"
 			string	string1	"str_tbl_ldl_NoGoodyHuts_On"
 		}
+	}
+
+	# Empire traits: Historical, Shuffled, Wild, Off (doc/EMPIRE_TRAITS.md).
+	EmpireTraits:SP_RULES_BUTTON {
+		int	ypix	260
+		int	xpix	325
+		int	widthpix	275
+		int	heightpix	24
 	}
 
 	RuleDetail:CTP2_STANDARD_FONT {

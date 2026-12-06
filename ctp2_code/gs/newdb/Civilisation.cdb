@@ -69,6 +69,11 @@ Civilisation{
    Float                 WonderPercent        = 0.0
    Float                 MilitaryUpkeepReduction = 0.0
 
+   // The empire's tier in doc/EMPIRE_TRAITS.md: 1 great, 2 major, 3 minor
+   // (0: none). The Shuffled empire traits setting swaps trait sets only
+   // within a tier.
+   Int                   TraitTier            = 0
+
    Bit(Float)            OffenseBonusLand
    Bit(Float)            OffenseBonusWater
    Bit(Float)            OffenseBonusAir

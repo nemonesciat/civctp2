@@ -15,7 +15,8 @@ must not touch the data a game in use reads.
 
 Trait codes (see the document): P production, F food, T trade, S science,
 W wonders (all "+X%"), H one content citizen, L/N/A land/naval/air attack
-"+X%", HP one hit point, B one ship move, U military upkeep "-X%".
+"+X%", HP one hit point, B one ship move, U military upkeep "-X%". Each
+empire also gets TraitTier from its section (1 great, 2 major, 3 minor).
 """
 
 import os
@@ -68,9 +69,19 @@ def parse_traits(text):
 def read_doc():
     doc = open(DOC, encoding='utf-8').read()
     empires = {}
-    for name, culture, traits in re.findall(
-            r'^\| ([A-Z][A-Za-z ]+?) \| (%s) \| ([^|]+) \|' % '|'.join(CULTURES), doc, re.M):
-        empires[name] = (culture, parse_traits(traits))
+    # The tier is the section an empire's row is in (TraitTier: the
+    # Shuffled setting swaps traits within a tier).
+    tiers = [(m.start(), t) for m, t in
+             [(re.search(r'^### Great empires', doc, re.M), 1),
+              (re.search(r'^### Major empires', doc, re.M), 2),
+              (re.search(r'^### Minor nations', doc, re.M), 3)] if m]
+    for m in re.finditer(r'^\| ([A-Z][A-Za-z ]+?) \| (%s) \| ([^|]+) \|' % '|'.join(CULTURES), doc, re.M):
+        name, culture, traits = m.groups()
+        tier = max([t for start, t in tiers if start < m.start()] or [0])
+        fields = parse_traits(traits)
+        if tier:
+            fields.append(('TraitTier', str(tier)))
+        empires[name] = (culture, fields)
     cultures = {}
     for culture, bonus in re.findall(r'^\| (%s) \([^)]*\) \| +\d+ \| ([^|]+) \|' % '|'.join(CULTURES), doc, re.M):
         fields = []

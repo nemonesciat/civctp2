@@ -12,6 +12,8 @@ AUI_ERRCODE spnewgamerulesscreen_Initialize( aui_Control::ControlActionCallback 
 AUI_ERRCODE spnewgamerulesscreen_Cleanup();
 
 void spnewgamerulesscreen_agesPress(aui_Control *control, uint32 action, uint32 data, Cookie cookie);
+void spnewgamerulesscreen_empireTraitsPress(aui_Control *control, uint32 action, uint32 data, Cookie cookie);
+void spnewgamerulesscreen_updateEmpireTraits(bool showDetail);
 void spnewgamerulesscreen_checkPress(aui_Control *control, uint32 action, uint32 data, Cookie cookie);
 void spnewgamerulesscreen_exitPress(aui_Control *control, uint32 action, uint32 data, Cookie cookie);
 

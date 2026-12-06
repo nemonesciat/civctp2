@@ -63,6 +63,7 @@
 // Export overview
 //----------------------------------------------------------------------------
 
+class CivilisationRecord;
 class Player;
 
 enum ATTITUDE_TYPE
@@ -891,6 +892,14 @@ public:
 	ATTITUDE_TYPE GetAttitude(PLAYER_INDEX player) const ;
 	void SetAttitude(PLAYER_INDEX player, ATTITUDE_TYPE attitude) ;
 	double GetDiplomaticPower() const;
+
+	// Empire traits (doc/EMPIRE_TRAITS.md): the empire record whose trait
+	// fields apply to this player, with its government's variant. Its own
+	// empire, another one when the traits are shuffled, or the barbarians'
+	// (no traits) when they are off. Culture stays the player's own.
+	CivilisationRecord const * GetTraitsRecord() const;
+	// The empire whose traits empire civ plays with in this game.
+	static sint32 GetTraitsCiv(sint32 civ);
 	DIPLOMATIC_STRENGTH GetRelativeStrength(PLAYER_INDEX him) const;
 
 	sint32 GetKnowledgeStrength() const;

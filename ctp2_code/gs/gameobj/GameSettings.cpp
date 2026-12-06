@@ -33,6 +33,7 @@
 
 #include "profileDB.h"
 #include "civarchive.h"
+#include "RandGen.h"                     // g_rand: the empire traits shuffle seed
 #include "network.h"
 #include "player.h"
 #include "EndGame.h"
@@ -88,6 +89,17 @@ GameSettings::GameSettings()
 
 	m_startingAge = g_network.GetStartingAge();
 	m_endingAge = g_network.GetEndingAge();
+
+	// Empire traits: the mode from the profile; a seed for the random modes
+	// only (drawing it in the historical mode would change every game).
+	sint32 traitMode = g_theProfileDB->GetEmpireTraits();
+	if (traitMode < 0 || traitMode >= EMPIRE_TRAITS_MAX)
+	{
+		traitMode = EMPIRE_TRAITS_HISTORICAL;
+	}
+	SetEmpireTraits(traitMode);
+	SetTraitSeed((traitMode == EMPIRE_TRAITS_SHUFFLED || traitMode == EMPIRE_TRAITS_WILD) && g_rand
+	             ? 1 + g_rand->Next(0xFFFF) : 0);
 }
 
 GameSettings::GameSettings(CivArchive &archive)
@@ -136,4 +148,5 @@ void GameSettings::SaveToProfile() const
 	g_theProfileDB->SetGoldPerUnitSupport(IsGoldPerUnitSupport());
 	g_theProfileDB->SetGoldPerCity(IsGoldPerCity());
 	g_theProfileDB->SetNoCityLimit(IsNoCityLimit());
+	g_theProfileDB->SetEmpireTraits(GetEmpireTraits());
 }

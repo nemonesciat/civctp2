@@ -209,7 +209,7 @@ double MilitaryReadiness::GetSupportCost(const Unit &u)
 	unitCost *= g_theGovernmentDB->Get(g_player[m_owner]->m_government_type)->GetSupportCoef();
 
 	// Empire trait (doc/EMPIRE_TRAITS.md): cheaper armies.
-	unitCost *= 1.0 - g_theCivilisationDB->Get(g_player[m_owner]->m_civilisation->GetCivilisation(), g_player[m_owner]->GetGovernmentType())->GetMilitaryUpkeepReduction();
+	unitCost *= 1.0 - g_player[m_owner]->GetTraitsRecord()->GetMilitaryUpkeepReduction();
 
 	return unitCost;
 }
@@ -251,7 +251,7 @@ sint32 MilitaryReadiness::GetSupportCostGold(const Unit &u)
 		unitCostGold *= g_theGovernmentDB->Get(g_player[m_owner]->m_government_type)->GetSupportCoef();
 
 		// Empire trait (doc/EMPIRE_TRAITS.md): cheaper armies.
-		unitCostGold *= 1.0 - g_theCivilisationDB->Get(g_player[m_owner]->m_civilisation->GetCivilisation(), g_player[m_owner]->GetGovernmentType())->GetMilitaryUpkeepReduction();
+		unitCostGold *= 1.0 - g_player[m_owner]->GetTraitsRecord()->GetMilitaryUpkeepReduction();
 	}
 
 	return static_cast<sint32>(unitCostGold);
