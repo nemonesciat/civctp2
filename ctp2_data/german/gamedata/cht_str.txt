@@ -59,6 +59,7 @@
 # Single-Player Game Launch Screen
 #
 str_ldl_Editor				"Editor starten"
+str_ldl_CAPS_Editor				"EDITOR STARTEN"
 
 #
 # Cheat Toolbar

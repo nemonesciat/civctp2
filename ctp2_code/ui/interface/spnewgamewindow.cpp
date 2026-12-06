@@ -367,7 +367,7 @@ void SPNewGameWindow::Update( void )
 			m_scenarioName->SetText(g_scenarioName);
 			m_scenarioName->ShouldDraw(TRUE);
 		}
-		m_spScenario->SetText(g_theStringDB->GetNameStr("str_ldl_SP_STANDARD_GAME"));
+		m_spScenario->SetText(g_theStringDB->GetNameStr("str_ldl_CAPS_SP_STANDARD_GAME"));
 		m_spScenario->ShouldDraw(TRUE);
 		m_scenarioName->Show();
 		m_scenarioStaticText->Show();
@@ -389,7 +389,7 @@ void SPNewGameWindow::Update( void )
 		m_scenarioStaticText->Hide();
 		m_scenarioName->ShouldDraw(TRUE);
 
-		m_spScenario->SetText(g_theStringDB->GetNameStr("str_ldl_SP_SCENARIO_PICKER"));
+		m_spScenario->SetText(g_theStringDB->GetNameStr("str_ldl_CAPS_SP_SCENARIO_PICKER"));
 		m_spScenario->ShouldDraw(TRUE);
 
 		sint32 ages		= g_theAgeDB->NumRecords();

@@ -299,7 +299,7 @@ HighScoreWindowPopup {
 		string	xanchor	"center"
 		int		ypix	260
 
-		string	text	"str_ldl_CREDITS"
+		string	text	"str_ldl_CAPS_CREDITS"
 	}
 
 	QuitButton : highscore_buttons {

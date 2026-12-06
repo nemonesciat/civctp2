@@ -581,7 +581,7 @@ SPNewGameWindow {
 	EditorButton:CUSTOM_BUTTON {
 		int	xpix	455
 		int	widthpix	180
-		string	text	"str_ldl_Editor"
+		string	text	"str_ldl_CAPS_Editor"
 		int	ypix	400
 	}
 	ScenerioButtonLabel:CTP_GREY_TITLE_FONT {
@@ -592,7 +592,7 @@ SPNewGameWindow {
 	}
 	ScenarioButton:CUSTOM_BUTTON {
 		int	widthpix	180
-		string	text	"str_ldl_SP_SCENARIO_PICKER"
+		string	text	"str_ldl_CAPS_SP_SCENARIO_PICKER"
 		int	ypix	400
 		int 	xpix    165
 		
@@ -657,7 +657,7 @@ SPNewGameWindow {
 	ReturnButton:SP_BUTTON_BIG_STONE {
 		int	widthpix	140
 		int	heightpix	32
-		string	text	"str_ldl_BACK"
+		string	text	"str_ldl_CAPS_BACK"
 		int	xpix	36
 		int	ypix	558
 	}
