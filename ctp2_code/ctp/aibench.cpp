@@ -146,6 +146,9 @@ namespace
 	sint32          s_players       = 0;        // new game players, 0: profile
 	sint32          s_mapSize       = -1;       // new game map size, -1: profile
 	bool            s_watch         = false;
+	sint32          s_capture       = -1;       // aibenchcapture: city capture options rule, -1: save's
+	sint32          s_captured[k_MAX_PLAYERS];  // cities captured, by new owner
+	sint32          s_razed[k_MAX_PLAYERS];     // captured cities an AI razed
 	uint32          s_turnDelayMs   = 0;     // aibenchdelay: pause at each round start (watching)
 	uint32          s_holdUntil     = 0;
 	bool            s_holding       = false;
@@ -518,6 +521,28 @@ STDEHANDLER(AiBench_KillUnitEvent)
 	return GEV_HD_Continue;
 }
 
+// Counts captured cities per new owner.
+STDEHANDLER(AiBench_CaptureCityEvent)
+{
+	Unit    city;
+	sint32  newOwner;
+
+	if (args->GetCity(0, city) && args->GetPlayer(0, newOwner) && newOwner >= 0 && newOwner < k_MAX_PLAYERS)
+	{
+		++s_captured[newOwner];
+	}
+
+	return GEV_HD_Continue;
+}
+
+void aibench_CityRazed(sint32 player)
+{
+	if (g_aiBenchAutoplay && player >= 0 && player < k_MAX_PLAYERS)
+	{
+		++s_razed[player];
+	}
+}
+
 // Logs a player leaving the game (Player::StartDeath).
 STDEHANDLER(AiBench_KillPlayerEvent)
 {
@@ -564,6 +589,16 @@ namespace
 
 		g_gevManager->AddCallback(GEV_KillUnit, GEV_PRI_Pre, &s_AiBench_KillUnitEvent);
 		g_gevManager->AddCallback(GEV_KillPlayer, GEV_PRI_Pre, &s_AiBench_KillPlayerEvent);
+		g_gevManager->AddCallback(GEV_CaptureCity, GEV_PRI_Pre, &s_AiBench_CaptureCityEvent);
+		memset(s_captured, 0, sizeof(s_captured));
+		memset(s_razed,    0, sizeof(s_razed));
+
+		// The rule is stored in the save (the start saves have it off).
+		if (s_capture >= 0 && g_theGameSettings)
+		{
+			g_theGameSettings->SetCityCaptureOptions(s_capture != 0);
+		}
+		Log("city capture options %s", (g_theGameSettings && g_theGameSettings->IsCityCaptureOptions()) ? "on" : "off");
 
 		s_startRound   = CurrentRound();
 		s_roundStart   = GetTickCount();
@@ -725,6 +760,10 @@ void aibench_ParseCommandLine(const char * cmdLine)
 	{
 		strcpy(s_saveFile, value);
 		s_enabled = true;
+	}
+	if (GetOption(cmdLine, "aibenchcapture:", value, sizeof(value)))
+	{
+		s_capture = (atoi(value) != 0) ? 1 : 0;
 	}
 	if (strstr(cmdLine, "aibenchwatch"))
 	{
@@ -2226,6 +2265,19 @@ void aibench_NewYear()
 				    stat[Diplomat::STAT_CONSIDERED], stat[Diplomat::STAT_SENT], stat[Diplomat::STAT_AGREED]);
 			}
 		}
+	}
+
+	// Every 25 rounds: cities captured and razed so far.
+	if (rel > 0 && rel % 25 == 0)
+	{
+		sint32 captured = 0;
+		sint32 razed    = 0;
+		for (sint32 i = 0; i < k_MAX_PLAYERS; ++i)
+		{
+			captured += s_captured[i];
+			razed    += s_razed[i];
+		}
+		Log("cities captured %d, razed %d", captured, razed);
 	}
 
 	// Every 25 rounds: how AIs answered peace offers so far.
