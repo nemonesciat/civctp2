@@ -929,7 +929,7 @@ SPANISH	#13
 	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
 	CommercePercent         0.15
 	OffenseBonusWater       0.10
-	OffenseBonusLand        0.05
+	ProductionPercent       0.05
 	# Empire traits end
 
 }
@@ -1145,9 +1145,9 @@ VIKING	#16
 	CityName		VIKING_CITY_49
 	CityName		VIKING_CITY_50
 	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
-	OffenseBonusWater       0.20
-	IncreaseBoatMovement    100
-	OffenseBonusLand        0.10
+	OffenseBonusWater       0.15
+	OffenseBonusLand        0.15
+	ProductionPercent       0.05
 	# Empire traits end
 
 }
@@ -2245,7 +2245,7 @@ INCAN	#32
 	CityName		INCAN_CITY_50
 	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
 	ProductionPercent       0.10
-	WonderPercent           0.15
+	WonderPercent           0.10
 	FoodPercent             0.03
 	# Empire traits end
 
@@ -3104,6 +3104,7 @@ ARABIAN	#45
 	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
 	SciencePercent          0.15
 	CommercePercent         0.10
+	ProductionPercent       0.05
 	# Empire traits end
 
 }

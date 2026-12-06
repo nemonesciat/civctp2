@@ -71,8 +71,8 @@ Points in brackets. Barbarians get no traits.
 | Mongols | Middle Eastern | L +20%, U -50% (24) | Horse archers living off the land |
 | English | Northern European | N +15%, B, T +10% (25) | Navy and trading empire |
 | Americans | Western | P +10%, T +10%, A +10% (24) | Industry, commerce, air power |
-| Arabians | Middle Eastern | S +15%, T +10% (25) | Golden age of science; caravans |
-| Spaniards | Mediterranean | T +15%, N +10%, L +5% (24) | New World gold, galleons, tercios |
+| Arabians | Middle Eastern | S +15%, T +10%, P +5% (30) | Golden age of science; caravans |
+| Spaniards | Mediterranean | T +15%, N +10%, P +5% (26) | New World gold, galleons, tercios |
 
 ### Other empires (about 20)
 
@@ -102,7 +102,7 @@ Points in brackets. Barbarians get no traits.
 | Harappans | Middle Eastern | F +5%, P +10% (20) | Planned cities with granaries |
 | Hebrews | Middle Eastern | S +10%, H (18) | Learning and faith |
 | Hittites | Middle Eastern | L +15%, P +10% (19) | Iron and chariots |
-| Incans | American | P +10%, W +15%, F +3% (24) | Terraces and Machu Picchu |
+| Incans | American | P +10%, W +10%, F +3% (21) | Terraces and Machu Picchu |
 | Indians | Middle Eastern | F +5%, S +5%, H (23) | Fertile plains, mathematics, faith |
 | Indonesians | Far Eastern | T +15%, N +5% (18) | Spice trade |
 | Irish | Northern European | H, F +5% (18) | Monasteries and farms |
@@ -135,13 +135,23 @@ Points in brackets. Barbarians get no traits.
 | Swedes | Northern European | L +10%, P +10%, S +5% (21) | Iron and discipline |
 | Thai | Far Eastern | F +8%, H (24) | Rice and independence |
 | Turks | Middle Eastern | L +10%, P +10%, W +10% (21) | Janissaries; mosques |
-| Vikings | Northern European | N +20%, B, L +10% (24) | Longships and raids |
+| Vikings | Northern European | N +15%, L +15%, P +5% (23) | Longships and raids |
 | Welsh | Northern European | L +10%, P +5%, HP (17) | Longbows; mines |
 | Yamato | Far Eastern | L +10%, H (14) | Early Japanese warrior state |
 | Zulus | Western | L +20%, U -25% (18) | Impi regiments |
 
 The 11, 14 and 15 point empires (Nubians, Celts, Yamato, Shang) will get a small
 second trait once the benchmark shows where they stand.
+
+## Balance checks
+
+December 2026, 96 games from 72 start saves with random empires (each empire's
+final score against the mean of its game, with and without traits): food was
+worth about three times its first cost and was halved, wonder bonuses were cut
+by a third. After that only one empire of 53 differed from its baseline by
+more than two standard errors, fewer than chance alone would give; the
+Arabians, Vikings and Spaniards (sea traits are worth less in the AI's hands)
+got a little more, the Incans a little less wonder bonus.
 
 ## How it will be checked
 

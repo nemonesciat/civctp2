@@ -2,6 +2,9 @@
 
 usage: civbalance.py RESULTS [BASELINE] [--metric score] [--min 3]
 
+RESULTS and BASELINE may each be several result sets joined by commas; their
+games are pooled.
+
 For each game of a result set (folder under <bench>/results, or a path), each
 empire's value of the metric at the last turn is divided by the mean of the
 empires of that game (barbarians left out; an empire that died counts with
@@ -65,8 +68,15 @@ def main():
     def resolve(a):
         return a if os.path.isdir(a) else os.path.join(bench, 'results', a)
 
-    res = relative(resolve(args.results), args.metric)
-    base = relative(resolve(args.baseline), args.metric) if args.baseline else {}
+    def pooled(arg):
+        out = {}
+        for part in arg.split(','):
+            for civ, vals in relative(resolve(part), args.metric).items():
+                out.setdefault(civ, []).extend(vals)
+        return out
+
+    res = pooled(args.results)
+    base = pooled(args.baseline) if args.baseline else {}
 
     rows = []
     for civ, vals in res.items():
