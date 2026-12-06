@@ -438,8 +438,8 @@ void Player::InitPlayer(const PLAYER_INDEX o, sint32 diff, PLAYER_TYPE pt)
 	if(!treatAsRobot) {
 		m_gold->SetLevel(m_difficulty->GetStartingGold());
 	} else {
-		m_gold->SetLevel(g_theDifficultyDB->Get(g_theGameSettings->GetDifficulty())->GetAIStartGold());
-		m_materialPool->SetLevel(g_theDifficultyDB->Get(g_theGameSettings->GetDifficulty())->GetAIStartPublicWorks());
+		m_gold->SetLevel(g_theDifficultyDB->Get(diffutil_GetPlayerLevel(m_owner))->GetAIStartGold());
+		m_materialPool->SetLevel(g_theDifficultyDB->Get(diffutil_GetPlayerLevel(m_owner))->GetAIStartPublicWorks());
 	}
 
 	m_is_turn_over = FALSE;
@@ -2213,7 +2213,7 @@ sint32 Player::CalcUnitSupportGold()
 	 Multiplying by wages is currently too much, and while gold is deducted
 	 from savings it makes no sense to the player to multiply by wages.
 	sint32 goldPerUnitSupport;
-	if(g_theDifficultyDB->Get(g_theGameSettings->GetDifficulty())->GetGoldPerUnitSupport(goldPerUnitSupport)
+	if(g_theDifficultyDB->Get(diffutil_GetPlayerLevel(m_owner))->GetGoldPerUnitSupport(goldPerUnitSupport)
 	&& IsHuman()
 	){
 	totalWonderGold += goldPerUnitSupport * m_readiness->TotalUnitGoldSupport() * GetWagesPerPerson()
@@ -2225,7 +2225,7 @@ sint32 Player::CalcUnitSupportGold()
 
 	// diffDB.txt entry, can define exact modifier to unit gold support.
 	// If it exists, this method takes precedence above the userprofile/rules window choice.
-	if (g_theDifficultyDB->Get(g_theGameSettings->GetDifficulty())->GetGoldPerUnitSupport(goldPerUnitSupport))
+	if (g_theDifficultyDB->Get(diffutil_GetPlayerLevel(m_owner))->GetGoldPerUnitSupport(goldPerUnitSupport))
 	{
 		if (IsHuman())
 		{
@@ -2234,7 +2234,7 @@ sint32 Player::CalcUnitSupportGold()
 		}
 		else
 		{
-			if (g_theDifficultyDB->Get(g_theGameSettings->GetDifficulty())->GetAINoGoldHunger())
+			if (g_theDifficultyDB->Get(diffutil_GetPlayerLevel(m_owner))->GetAINoGoldHunger())
 			{
 				// do nothing.
 			}
@@ -2257,7 +2257,7 @@ sint32 Player::CalcUnitSupportGold()
 		}
 		else
 		{
-			if (g_theDifficultyDB->Get(g_theGameSettings->GetDifficulty())->GetAINoGoldHunger())
+			if (g_theDifficultyDB->Get(diffutil_GetPlayerLevel(m_owner))->GetAINoGoldHunger())
 			{
 				// do nothing.
 			}
@@ -9171,7 +9171,7 @@ void Player::SetPlayerType(PLAYER_TYPE pt)
 
 bool Player::HasFreeUnitUpgrades() const
 {
-	return (g_theDifficultyDB->Get(g_theGameSettings->GetDifficulty())->GetAIFreeUpgrade()
+	return (g_theDifficultyDB->Get(diffutil_GetPlayerLevel(m_owner))->GetAIFreeUpgrade()
 	        && IsRobot());
 //	    || HasFreeUpgradeWonder like Civ2's Leonardo's workshop
 //	    || FreeUpgradeFeat

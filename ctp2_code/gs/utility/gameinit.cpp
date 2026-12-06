@@ -77,6 +77,7 @@
 #include "CriticalMessagesPrefs.h"
 #include "ctp2_Window.h"
 #include "ctpai.h"
+#include "Diffcly.h"                 // diffutil_GetPlayerLevel
 #include "Diplomat.h"                 // Diplomat::SetPersonalityName (Players screen)
 #include "PersonalityRecord.h"       // g_thePersonalityDB
 #include "CivilisationRecord.h"      // g_theCivilisationDB
@@ -523,11 +524,12 @@ sint32 gameinit_PlaceInitalUnits(sint32 nPlayers, MapPoint player_start_list[k_M
 			{
 				if (g_player[i]->IsRobot())
 				{
-					nUnits = drec->GetAIStartUnits();
+					// The AI's own level (Players screen).
+					nUnits = g_theDifficultyDB->Get(diffutil_GetPlayerLevel(i))->GetAIStartUnits();
 				}
 			}
 
-			if (g_player_start_score[which] < sint32(drec->GetExtraSettlerChance()))
+			if (g_player_start_score[which] < sint32(g_theDifficultyDB->Get(diffutil_GetPlayerLevel(i))->GetExtraSettlerChance()))
 			//add additional free start units here
 			{
 				nUnits++;
@@ -2128,8 +2130,15 @@ sint32 gameinit_Initialize(sint32 mWidth, sint32 mHeight, CivArchive *archive)
 					g_player[i]->m_gold->SetLevel(nsaipi->m_civpoints);
 					s_networkSettlers[i] = nsaipi->m_settlers;
 				} else {
+					// The AI's own difficulty, if one was chosen for it.
+					sint32 robotDiff = UseSlotChoices() ? g_theProfileDB->GetSlotDifficulty(i)
+					                                    : k_SLOT_DIFFICULTY_GAME;
+					if (robotDiff < 0 || robotDiff >= g_theDifficultyDB->NumRecords())
+					{
+						robotDiff = diff;
+					}
 					g_player[i] = new Player(PLAYER_INDEX(i),
-											 diff,
+											 robotDiff,
 											 PLAYER_TYPE_ROBOT,
 											 slotCiv[i],
 											 GENDER_RANDOM);

@@ -556,7 +556,7 @@ SPNewGamePlayersScreen {
 	string	pattern	"uptg20e.tga"
 	string	xanchor		"center"
 	string	yanchor		"center"
-	int	widthpix	640
+	int	widthpix	760
 	int	heightpix	480
 
 	Name:CTP_GREY_TITLE_FONT {
@@ -581,7 +581,7 @@ SPNewGamePlayersScreen {
 		bool wordwrap TRUE
 		int xpix 28
 		int ypix 52
-		int widthpix 190
+		int widthpix 220
 		int heightpix 32
 	}
 	NumPlayerSpinner:CTP2_SPINNER {
@@ -601,13 +601,13 @@ SPNewGamePlayersScreen {
 		int fontcolorblue 0
 		string text "str_ldl_SPNGPS_MaxPlayerLabel"
 		bool wordwrap TRUE
-		int xpix 234
+		int xpix 276
 		int ypix 52
-		int widthpix 190
+		int widthpix 220
 		int heightpix 32
 	}
 	MaxPlayerSpinner:CTP2_SPINNER {
-		int xpix 234
+		int xpix 276
 		int ypix 86
 		int widthpix 90
 		int minxval 0
@@ -623,13 +623,13 @@ SPNewGamePlayersScreen {
 		int fontcolorblue 0
 		string text "str_ldl_SPNGPS_PlayerLabel"
 		bool wordwrap TRUE
-		int xpix 440
+		int xpix 524
 		int ypix 52
-		int widthpix 190
+		int widthpix 220
 		int heightpix 32
 	}
 	PlayerSpinner:CTP2_SPINNER {
-		int xpix 440
+		int xpix 524
 		int ypix 86
 		int widthpix 90
 		int minxval 1
@@ -640,40 +640,51 @@ SPNewGamePlayersScreen {
 		string tipwindow "str_ldl_SPNGPS_PlayerSpinner"
 	}
 
-	# One row per empire: its slot (in the slot's colour), its empire and its
-	# AI personality. The human's row shows the empire chosen on the Empire
-	# screen instead of the lists.
+	# One row per empire: its slot (in the slot's colour), its empire, its AI
+	# personality and its difficulty. The human's row shows the empire chosen
+	# on the Empire screen and the game's difficulty instead of the lists.
 	HeaderPlayer:SP_POPUP_LABEL {
+		string just "left"
 		int fontcolorred 0
 		int fontcolorgreen 0
 		int fontcolorblue 0
 		string text "str_ldl_SPNGPS_HeaderPlayer"
-		bool wordwrap TRUE
 		int xpix 28
 		int ypix 118
-		int widthpix 128
+		int widthpix 120
 		int heightpix 20
 	}
 	HeaderEmpire:SP_POPUP_LABEL {
+		string just "left"
 		int fontcolorred 0
 		int fontcolorgreen 0
 		int fontcolorblue 0
 		string text "str_ldl_SPNGPS_HeaderEmpire"
-		bool wordwrap TRUE
-		int xpix 164
+		int xpix 152
 		int ypix 118
-		int widthpix 200
+		int widthpix 190
 		int heightpix 20
 	}
 	HeaderPersonality:SP_POPUP_LABEL {
+		string just "left"
 		int fontcolorred 0
 		int fontcolorgreen 0
 		int fontcolorblue 0
 		string text "str_ldl_SPNGPS_HeaderPersonality"
-		bool wordwrap TRUE
-		int xpix 372
+		int xpix 350
 		int ypix 118
 		int widthpix 236
+		int heightpix 20
+	}
+	HeaderDifficulty:SP_POPUP_LABEL {
+		string just "left"
+		int fontcolorred 0
+		int fontcolorgreen 0
+		int fontcolorblue 0
+		string text "str_ldl_SPNGPS_HeaderDifficulty"
+		int xpix 594
+		int ypix 118
+		int widthpix 138
 		int heightpix 20
 	}
 	Row0Label:SP_POPUP_LABEL {
@@ -683,7 +694,7 @@ SPNewGamePlayersScreen {
 		bool vertcenter TRUE
 		int xpix 28
 		int ypix 142
-		int widthpix 128
+		int widthpix 120
 		int heightpix 24
 	}
 	Row0Fixed:SP_POPUP_LABEL {
@@ -691,24 +702,41 @@ SPNewGamePlayersScreen {
 		int fontcolorgreen 0
 		int fontcolorblue 0
 		bool vertcenter TRUE
-		int xpix 172
+		int xpix 160
 		int ypix 142
-		int widthpix 444
+		int widthpix 426
+		int heightpix 24
+	}
+	Row0FixedDifficulty:SP_POPUP_LABEL {
+		int fontcolorred 0
+		int fontcolorgreen 0
+		int fontcolorblue 0
+		bool vertcenter TRUE
+		int xpix 602
+		int ypix 142
+		int widthpix 130
 		int heightpix 24
 	}
 	Row0Empire:CTP2_DROPDOWN {
-		int xpix 164
+		int xpix 152
 		int ypix 142
-		int widthpix 200
+		int widthpix 190
 		int heightpix 24
 		string statustext "str_ldl_SPNGPS_EmpireTip"
 	}
 	Row0Personality:CTP2_DROPDOWN {
-		int xpix 372
+		int xpix 350
 		int ypix 142
 		int widthpix 236
 		int heightpix 24
 		string statustext "str_ldl_SPNGPS_PersonalityTip"
+	}
+	Row0Difficulty:CTP2_DROPDOWN {
+		int xpix 594
+		int ypix 142
+		int widthpix 138
+		int heightpix 24
+		string statustext "str_ldl_SPNGPS_DifficultyTip"
 	}
 	Row1Label:SP_POPUP_LABEL {
 		int fontcolorred 0
@@ -717,7 +745,7 @@ SPNewGamePlayersScreen {
 		bool vertcenter TRUE
 		int xpix 28
 		int ypix 169
-		int widthpix 128
+		int widthpix 120
 		int heightpix 24
 	}
 	Row1Fixed:SP_POPUP_LABEL {
@@ -725,24 +753,41 @@ SPNewGamePlayersScreen {
 		int fontcolorgreen 0
 		int fontcolorblue 0
 		bool vertcenter TRUE
-		int xpix 172
+		int xpix 160
 		int ypix 169
-		int widthpix 444
+		int widthpix 426
+		int heightpix 24
+	}
+	Row1FixedDifficulty:SP_POPUP_LABEL {
+		int fontcolorred 0
+		int fontcolorgreen 0
+		int fontcolorblue 0
+		bool vertcenter TRUE
+		int xpix 602
+		int ypix 169
+		int widthpix 130
 		int heightpix 24
 	}
 	Row1Empire:CTP2_DROPDOWN {
-		int xpix 164
+		int xpix 152
 		int ypix 169
-		int widthpix 200
+		int widthpix 190
 		int heightpix 24
 		string statustext "str_ldl_SPNGPS_EmpireTip"
 	}
 	Row1Personality:CTP2_DROPDOWN {
-		int xpix 372
+		int xpix 350
 		int ypix 169
 		int widthpix 236
 		int heightpix 24
 		string statustext "str_ldl_SPNGPS_PersonalityTip"
+	}
+	Row1Difficulty:CTP2_DROPDOWN {
+		int xpix 594
+		int ypix 169
+		int widthpix 138
+		int heightpix 24
+		string statustext "str_ldl_SPNGPS_DifficultyTip"
 	}
 	Row2Label:SP_POPUP_LABEL {
 		int fontcolorred 0
@@ -751,7 +796,7 @@ SPNewGamePlayersScreen {
 		bool vertcenter TRUE
 		int xpix 28
 		int ypix 196
-		int widthpix 128
+		int widthpix 120
 		int heightpix 24
 	}
 	Row2Fixed:SP_POPUP_LABEL {
@@ -759,24 +804,41 @@ SPNewGamePlayersScreen {
 		int fontcolorgreen 0
 		int fontcolorblue 0
 		bool vertcenter TRUE
-		int xpix 172
+		int xpix 160
 		int ypix 196
-		int widthpix 444
+		int widthpix 426
+		int heightpix 24
+	}
+	Row2FixedDifficulty:SP_POPUP_LABEL {
+		int fontcolorred 0
+		int fontcolorgreen 0
+		int fontcolorblue 0
+		bool vertcenter TRUE
+		int xpix 602
+		int ypix 196
+		int widthpix 130
 		int heightpix 24
 	}
 	Row2Empire:CTP2_DROPDOWN {
-		int xpix 164
+		int xpix 152
 		int ypix 196
-		int widthpix 200
+		int widthpix 190
 		int heightpix 24
 		string statustext "str_ldl_SPNGPS_EmpireTip"
 	}
 	Row2Personality:CTP2_DROPDOWN {
-		int xpix 372
+		int xpix 350
 		int ypix 196
 		int widthpix 236
 		int heightpix 24
 		string statustext "str_ldl_SPNGPS_PersonalityTip"
+	}
+	Row2Difficulty:CTP2_DROPDOWN {
+		int xpix 594
+		int ypix 196
+		int widthpix 138
+		int heightpix 24
+		string statustext "str_ldl_SPNGPS_DifficultyTip"
 	}
 	Row3Label:SP_POPUP_LABEL {
 		int fontcolorred 0
@@ -785,7 +847,7 @@ SPNewGamePlayersScreen {
 		bool vertcenter TRUE
 		int xpix 28
 		int ypix 223
-		int widthpix 128
+		int widthpix 120
 		int heightpix 24
 	}
 	Row3Fixed:SP_POPUP_LABEL {
@@ -793,24 +855,41 @@ SPNewGamePlayersScreen {
 		int fontcolorgreen 0
 		int fontcolorblue 0
 		bool vertcenter TRUE
-		int xpix 172
+		int xpix 160
 		int ypix 223
-		int widthpix 444
+		int widthpix 426
+		int heightpix 24
+	}
+	Row3FixedDifficulty:SP_POPUP_LABEL {
+		int fontcolorred 0
+		int fontcolorgreen 0
+		int fontcolorblue 0
+		bool vertcenter TRUE
+		int xpix 602
+		int ypix 223
+		int widthpix 130
 		int heightpix 24
 	}
 	Row3Empire:CTP2_DROPDOWN {
-		int xpix 164
+		int xpix 152
 		int ypix 223
-		int widthpix 200
+		int widthpix 190
 		int heightpix 24
 		string statustext "str_ldl_SPNGPS_EmpireTip"
 	}
 	Row3Personality:CTP2_DROPDOWN {
-		int xpix 372
+		int xpix 350
 		int ypix 223
 		int widthpix 236
 		int heightpix 24
 		string statustext "str_ldl_SPNGPS_PersonalityTip"
+	}
+	Row3Difficulty:CTP2_DROPDOWN {
+		int xpix 594
+		int ypix 223
+		int widthpix 138
+		int heightpix 24
+		string statustext "str_ldl_SPNGPS_DifficultyTip"
 	}
 	Row4Label:SP_POPUP_LABEL {
 		int fontcolorred 0
@@ -819,7 +898,7 @@ SPNewGamePlayersScreen {
 		bool vertcenter TRUE
 		int xpix 28
 		int ypix 250
-		int widthpix 128
+		int widthpix 120
 		int heightpix 24
 	}
 	Row4Fixed:SP_POPUP_LABEL {
@@ -827,24 +906,41 @@ SPNewGamePlayersScreen {
 		int fontcolorgreen 0
 		int fontcolorblue 0
 		bool vertcenter TRUE
-		int xpix 172
+		int xpix 160
 		int ypix 250
-		int widthpix 444
+		int widthpix 426
+		int heightpix 24
+	}
+	Row4FixedDifficulty:SP_POPUP_LABEL {
+		int fontcolorred 0
+		int fontcolorgreen 0
+		int fontcolorblue 0
+		bool vertcenter TRUE
+		int xpix 602
+		int ypix 250
+		int widthpix 130
 		int heightpix 24
 	}
 	Row4Empire:CTP2_DROPDOWN {
-		int xpix 164
+		int xpix 152
 		int ypix 250
-		int widthpix 200
+		int widthpix 190
 		int heightpix 24
 		string statustext "str_ldl_SPNGPS_EmpireTip"
 	}
 	Row4Personality:CTP2_DROPDOWN {
-		int xpix 372
+		int xpix 350
 		int ypix 250
 		int widthpix 236
 		int heightpix 24
 		string statustext "str_ldl_SPNGPS_PersonalityTip"
+	}
+	Row4Difficulty:CTP2_DROPDOWN {
+		int xpix 594
+		int ypix 250
+		int widthpix 138
+		int heightpix 24
+		string statustext "str_ldl_SPNGPS_DifficultyTip"
 	}
 	Row5Label:SP_POPUP_LABEL {
 		int fontcolorred 0
@@ -853,7 +949,7 @@ SPNewGamePlayersScreen {
 		bool vertcenter TRUE
 		int xpix 28
 		int ypix 277
-		int widthpix 128
+		int widthpix 120
 		int heightpix 24
 	}
 	Row5Fixed:SP_POPUP_LABEL {
@@ -861,24 +957,41 @@ SPNewGamePlayersScreen {
 		int fontcolorgreen 0
 		int fontcolorblue 0
 		bool vertcenter TRUE
-		int xpix 172
+		int xpix 160
 		int ypix 277
-		int widthpix 444
+		int widthpix 426
+		int heightpix 24
+	}
+	Row5FixedDifficulty:SP_POPUP_LABEL {
+		int fontcolorred 0
+		int fontcolorgreen 0
+		int fontcolorblue 0
+		bool vertcenter TRUE
+		int xpix 602
+		int ypix 277
+		int widthpix 130
 		int heightpix 24
 	}
 	Row5Empire:CTP2_DROPDOWN {
-		int xpix 164
+		int xpix 152
 		int ypix 277
-		int widthpix 200
+		int widthpix 190
 		int heightpix 24
 		string statustext "str_ldl_SPNGPS_EmpireTip"
 	}
 	Row5Personality:CTP2_DROPDOWN {
-		int xpix 372
+		int xpix 350
 		int ypix 277
 		int widthpix 236
 		int heightpix 24
 		string statustext "str_ldl_SPNGPS_PersonalityTip"
+	}
+	Row5Difficulty:CTP2_DROPDOWN {
+		int xpix 594
+		int ypix 277
+		int widthpix 138
+		int heightpix 24
+		string statustext "str_ldl_SPNGPS_DifficultyTip"
 	}
 	Row6Label:SP_POPUP_LABEL {
 		int fontcolorred 0
@@ -887,7 +1000,7 @@ SPNewGamePlayersScreen {
 		bool vertcenter TRUE
 		int xpix 28
 		int ypix 304
-		int widthpix 128
+		int widthpix 120
 		int heightpix 24
 	}
 	Row6Fixed:SP_POPUP_LABEL {
@@ -895,24 +1008,41 @@ SPNewGamePlayersScreen {
 		int fontcolorgreen 0
 		int fontcolorblue 0
 		bool vertcenter TRUE
-		int xpix 172
+		int xpix 160
 		int ypix 304
-		int widthpix 444
+		int widthpix 426
+		int heightpix 24
+	}
+	Row6FixedDifficulty:SP_POPUP_LABEL {
+		int fontcolorred 0
+		int fontcolorgreen 0
+		int fontcolorblue 0
+		bool vertcenter TRUE
+		int xpix 602
+		int ypix 304
+		int widthpix 130
 		int heightpix 24
 	}
 	Row6Empire:CTP2_DROPDOWN {
-		int xpix 164
+		int xpix 152
 		int ypix 304
-		int widthpix 200
+		int widthpix 190
 		int heightpix 24
 		string statustext "str_ldl_SPNGPS_EmpireTip"
 	}
 	Row6Personality:CTP2_DROPDOWN {
-		int xpix 372
+		int xpix 350
 		int ypix 304
 		int widthpix 236
 		int heightpix 24
 		string statustext "str_ldl_SPNGPS_PersonalityTip"
+	}
+	Row6Difficulty:CTP2_DROPDOWN {
+		int xpix 594
+		int ypix 304
+		int widthpix 138
+		int heightpix 24
+		string statustext "str_ldl_SPNGPS_DifficultyTip"
 	}
 	Row7Label:SP_POPUP_LABEL {
 		int fontcolorred 0
@@ -921,7 +1051,7 @@ SPNewGamePlayersScreen {
 		bool vertcenter TRUE
 		int xpix 28
 		int ypix 331
-		int widthpix 128
+		int widthpix 120
 		int heightpix 24
 	}
 	Row7Fixed:SP_POPUP_LABEL {
@@ -929,24 +1059,41 @@ SPNewGamePlayersScreen {
 		int fontcolorgreen 0
 		int fontcolorblue 0
 		bool vertcenter TRUE
-		int xpix 172
+		int xpix 160
 		int ypix 331
-		int widthpix 444
+		int widthpix 426
+		int heightpix 24
+	}
+	Row7FixedDifficulty:SP_POPUP_LABEL {
+		int fontcolorred 0
+		int fontcolorgreen 0
+		int fontcolorblue 0
+		bool vertcenter TRUE
+		int xpix 602
+		int ypix 331
+		int widthpix 130
 		int heightpix 24
 	}
 	Row7Empire:CTP2_DROPDOWN {
-		int xpix 164
+		int xpix 152
 		int ypix 331
-		int widthpix 200
+		int widthpix 190
 		int heightpix 24
 		string statustext "str_ldl_SPNGPS_EmpireTip"
 	}
 	Row7Personality:CTP2_DROPDOWN {
-		int xpix 372
+		int xpix 350
 		int ypix 331
 		int widthpix 236
 		int heightpix 24
 		string statustext "str_ldl_SPNGPS_PersonalityTip"
+	}
+	Row7Difficulty:CTP2_DROPDOWN {
+		int xpix 594
+		int ypix 331
+		int widthpix 138
+		int heightpix 24
+		string statustext "str_ldl_SPNGPS_DifficultyTip"
 	}
 	Row8Label:SP_POPUP_LABEL {
 		int fontcolorred 0
@@ -955,7 +1102,7 @@ SPNewGamePlayersScreen {
 		bool vertcenter TRUE
 		int xpix 28
 		int ypix 358
-		int widthpix 128
+		int widthpix 120
 		int heightpix 24
 	}
 	Row8Fixed:SP_POPUP_LABEL {
@@ -963,24 +1110,41 @@ SPNewGamePlayersScreen {
 		int fontcolorgreen 0
 		int fontcolorblue 0
 		bool vertcenter TRUE
-		int xpix 172
+		int xpix 160
 		int ypix 358
-		int widthpix 444
+		int widthpix 426
+		int heightpix 24
+	}
+	Row8FixedDifficulty:SP_POPUP_LABEL {
+		int fontcolorred 0
+		int fontcolorgreen 0
+		int fontcolorblue 0
+		bool vertcenter TRUE
+		int xpix 602
+		int ypix 358
+		int widthpix 130
 		int heightpix 24
 	}
 	Row8Empire:CTP2_DROPDOWN {
-		int xpix 164
+		int xpix 152
 		int ypix 358
-		int widthpix 200
+		int widthpix 190
 		int heightpix 24
 		string statustext "str_ldl_SPNGPS_EmpireTip"
 	}
 	Row8Personality:CTP2_DROPDOWN {
-		int xpix 372
+		int xpix 350
 		int ypix 358
 		int widthpix 236
 		int heightpix 24
 		string statustext "str_ldl_SPNGPS_PersonalityTip"
+	}
+	Row8Difficulty:CTP2_DROPDOWN {
+		int xpix 594
+		int ypix 358
+		int widthpix 138
+		int heightpix 24
+		string statustext "str_ldl_SPNGPS_DifficultyTip"
 	}
 	Row9Label:SP_POPUP_LABEL {
 		int fontcolorred 0
@@ -989,7 +1153,7 @@ SPNewGamePlayersScreen {
 		bool vertcenter TRUE
 		int xpix 28
 		int ypix 385
-		int widthpix 128
+		int widthpix 120
 		int heightpix 24
 	}
 	Row9Fixed:SP_POPUP_LABEL {
@@ -997,28 +1161,47 @@ SPNewGamePlayersScreen {
 		int fontcolorgreen 0
 		int fontcolorblue 0
 		bool vertcenter TRUE
-		int xpix 172
+		int xpix 160
 		int ypix 385
-		int widthpix 444
+		int widthpix 426
+		int heightpix 24
+	}
+	Row9FixedDifficulty:SP_POPUP_LABEL {
+		int fontcolorred 0
+		int fontcolorgreen 0
+		int fontcolorblue 0
+		bool vertcenter TRUE
+		int xpix 602
+		int ypix 385
+		int widthpix 130
 		int heightpix 24
 	}
 	Row9Empire:CTP2_DROPDOWN {
-		int xpix 164
+		int xpix 152
 		int ypix 385
-		int widthpix 200
+		int widthpix 190
 		int heightpix 24
 		string statustext "str_ldl_SPNGPS_EmpireTip"
 	}
 	Row9Personality:CTP2_DROPDOWN {
-		int xpix 372
+		int xpix 350
 		int ypix 385
 		int widthpix 236
 		int heightpix 24
 		string statustext "str_ldl_SPNGPS_PersonalityTip"
 	}
+	Row9Difficulty:CTP2_DROPDOWN {
+		int xpix 594
+		int ypix 385
+		int widthpix 138
+		int heightpix 24
+		string statustext "str_ldl_SPNGPS_DifficultyTip"
+	}
 
 	# Paging through more than ten empires, and setting every AI back to a
-	# random empire with its leader's own personality.
+	# random empire with its leader's own personality at the game's
+	# difficulty. The page buttons' arrow texts are set by the game: the
+	# angle bracket characters stop this file from being read.
 	PrevButton:SP_RULES_BUTTON {
 		int xpix 28
 		int ypix 424
@@ -1052,32 +1235,61 @@ SPNewGamePlayersScreen {
 	}
 }
 
-# A line of the Empire list and of the Personality list on the Players
-# screen: no wider than the list without its scroll bar (200 and 236 wide,
-# the bar 16), else aui_ListBox shows no column of it at all.
+# A line of the Empire, Personality and Difficulty lists on the Players
+# screen: no wider than its list without the scroll bar (16), else
+# aui_ListBox shows no column of it at all. The label sits in a box: the
+# list moves the line's own parts to its left edge.
 SPPlayersEmpireItem:CTP2_LIST_ITEM {
-	int widthpix 180
+	int widthpix 170
 	int heightpix 20
-	label:CTP2_STANDARD_FONT {
+	box {
 		string objecttype "ctp2_Static"
-		string just "left"
-		bool vertcenter TRUE
-		int xpix 6
-		int widthpix 174
+		int widthpix 170
 		int heightpix 20
+		label:CTP2_STANDARD_FONT {
+			string objecttype "ctp2_Static"
+			string just "left"
+			bool vertcenter TRUE
+			int xpix 6
+			int widthpix 164
+			int heightpix 20
+		}
 	}
 }
 
 SPPlayersPersonalityItem:CTP2_LIST_ITEM {
 	int widthpix 216
 	int heightpix 20
-	label:CTP2_STANDARD_FONT {
+	box {
 		string objecttype "ctp2_Static"
-		string just "left"
-		bool vertcenter TRUE
-		int xpix 6
-		int widthpix 210
+		int widthpix 216
 		int heightpix 20
+		label:CTP2_STANDARD_FONT {
+			string objecttype "ctp2_Static"
+			string just "left"
+			bool vertcenter TRUE
+			int xpix 6
+			int widthpix 210
+			int heightpix 20
+		}
+	}
+}
+
+SPPlayersDifficultyItem:CTP2_LIST_ITEM {
+	int widthpix 118
+	int heightpix 20
+	box {
+		string objecttype "ctp2_Static"
+		int widthpix 118
+		int heightpix 20
+		label:CTP2_STANDARD_FONT {
+			string objecttype "ctp2_Static"
+			string just "left"
+			bool vertcenter TRUE
+			int xpix 6
+			int widthpix 112
+			int heightpix 20
+		}
 	}
 }
 

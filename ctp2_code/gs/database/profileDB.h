@@ -121,6 +121,8 @@ enum WORLD_SHAPE
 sint32 const k_SLOT_CIV_RANDOM           = -1;
 sint32 const k_SLOT_PERSONALITY_DEFAULT  = -1;
 sint32 const k_SLOT_PERSONALITY_RANDOM   = -2;
+// Difficulty: a difficulty level, or k_SLOT_DIFFICULTY_GAME (the game's).
+sint32 const k_SLOT_DIFFICULTY_GAME      = -1;
 #define k_NUM_MAP_PASSES		4
 #define k_NUM_MAP_SETTINGS		2
 
@@ -309,6 +311,7 @@ private:
     SimpleDynamicArray<double> *m_map_settings[k_NUM_MAP_PASSES];
     MBCHAR m_slotCivs[k_MAX_NAME_LEN];           // "AIEmpires"
     MBCHAR m_slotPersonalities[k_MAX_NAME_LEN];  // "AIPersonalities"
+    MBCHAR m_slotDifficulties[k_MAX_NAME_LEN];   // "AIDifficulties"
     char m_map_plugin_name[k_NUM_MAP_PASSES][MAX_PATH];
     sint32 m_is_diplomacy_log_on;
     sint32 m_cheat_age;
@@ -583,6 +586,7 @@ public:
     void SetMaxPlayers(sint32 max)                      { m_max_players = max; }
     void SetSlotCiv(sint32 slot, sint32 civ);
     void SetSlotPersonality(sint32 slot, sint32 personality);
+    void SetSlotDifficulty(sint32 slot, sint32 difficulty);
 	void SetAlienEndGame(BOOL on);
     void SetAllowAISettleMoveCheat(BOOL on)             { m_allow_ai_settle_move_cheat = on; }
     void SetAllUnitCompleteMessages(BOOL on)            { m_unitCompleteMessages = on; }
@@ -804,6 +808,7 @@ public:
     // The Players screen's choice for a player slot (see k_SLOT_CIV_RANDOM).
     sint32      GetSlotCiv(sint32 slot) const;
     sint32      GetSlotPersonality(sint32 slot) const;
+    sint32      GetSlotDifficulty(sint32 slot) const;
 
     BOOL        IsAlienEndGameOn() const        { return m_alienEndGame; }
     BOOL        AllowAISettleMoveCheat() const  { return m_allow_ai_settle_move_cheat; }

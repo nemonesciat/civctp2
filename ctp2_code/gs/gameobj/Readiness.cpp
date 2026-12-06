@@ -36,6 +36,7 @@
 
 #include "c3.h"
 #include "Readiness.h"
+#include "Diffcly.h"                    // diffutil_GetPlayerLevel
 
 #include "civarchive.h"
 #include "DB.h"
@@ -175,7 +176,7 @@ void MilitaryReadiness::SupportUnitGold(const Unit &u, sint32 gov)
 double MilitaryReadiness::GetSupportCost(const Unit &u)
 {
 	//EMOD for AI
-	if(g_theDifficultyDB->Get(g_theGameSettings->GetDifficulty())->GetAINoShieldHunger()
+	if(g_theDifficultyDB->Get(diffutil_GetPlayerLevel(m_owner))->GetAINoShieldHunger()
 	   && g_player[m_owner]->IsRobot())
 	{
 		return 0.0;
@@ -213,7 +214,7 @@ double MilitaryReadiness::GetSupportCost(const Unit &u)
 sint32 MilitaryReadiness::GetSupportCostGold(const Unit &u)
 {
 	//EMOD for AI
-	if(g_theDifficultyDB->Get(g_theGameSettings->GetDifficulty())->GetAINoGoldHunger()
+	if(g_theDifficultyDB->Get(diffutil_GetPlayerLevel(m_owner))->GetAINoGoldHunger()
 	   && g_player[m_owner]->IsRobot())
 	{
 		return 0;
@@ -364,7 +365,7 @@ void MilitaryReadiness::KillUnitsOverBudget(sint32 gov, DynamicArray<Army> &m_al
 		return;
 
 	//EMOD AI can run deficit? but cant build production?
-	if(g_theDifficultyDB->Get(g_theGameSettings->GetDifficulty())->GetNoAIProductionDeficit()
+	if(g_theDifficultyDB->Get(diffutil_GetPlayerLevel(m_owner))->GetNoAIProductionDeficit()
 		&& g_player[m_owner]->IsRobot())
 		return;
 

@@ -1461,10 +1461,13 @@ str_ldl_SPNGPS_PlayerYou			"Player %d (you)"
 str_ldl_SPNGPS_Random			"Random"
 str_ldl_SPNGPS_LeaderOwn			"Leader's own"
 str_ldl_SPNGPS_AllRandom			"All random"
-str_ldl_SPNGPS_AllRandomTip			"Every AI gets a random empire and its leader's own personality."
+str_ldl_SPNGPS_AllRandomTip			"Every AI gets a random empire, its leader's own personality and the game's difficulty."
 str_ldl_SPNGPS_EmpireTip			"The empire this AI plays. Random: drawn when the game starts."
 str_ldl_SPNGPS_PersonalityTip			"How this AI plays: warlike, peaceful, trading or researching. Leader's own: the personality of the empire's leader."
 str_ldl_SPNGPS_Page			"Players %d to %d of %d"
+str_ldl_SPNGPS_HeaderDifficulty			"Difficulty"
+str_ldl_SPNGPS_GameDifficulty			"Game's (%s)"
+str_ldl_SPNGPS_DifficultyTip			"This AI's difficulty: its bonuses (start gold, units and advances, cheaper production and research). Game's: the level set with the Difficulty button."
 
 ### Added Disclaimer Strings ###
 

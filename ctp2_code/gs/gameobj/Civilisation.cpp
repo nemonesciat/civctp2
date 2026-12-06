@@ -31,6 +31,7 @@
 
 #include "c3.h"
 #include "Civilisation.h"
+#include "Diffcly.h"                    // diffutil_GetPlayerLevel
 
 #include "civarchive.h"
 #include "player.h"			    // g_player
@@ -149,8 +150,9 @@ PLAYER_INDEX civilisation_NewCivilisationOrVandals(PLAYER_INDEX old_owner)
 //----------------------------------------------------------------------------
 void civilisation_CreateNewPlayer(sint32 pi, sint32 old_owner)
 {
+	// The new empire plays at its parent's difficulty (before, level 0).
 	g_player[pi] = new Player
-	    (PLAYER_INDEX(pi), 0, PLAYER_TYPE_ROBOT, CIV_INDEX_RANDOM, GENDER_RANDOM);
+	    (PLAYER_INDEX(pi), diffutil_GetPlayerLevel(old_owner), PLAYER_TYPE_ROBOT, CIV_INDEX_RANDOM, GENDER_RANDOM);
 
 	if (g_network.IsActive())
 	{

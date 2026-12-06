@@ -35,10 +35,12 @@
 #include "mapanalysis.h"
 #include "TurnYearStatus.h"
 #include "StrDB.h"
+#include "GameSettings.h"         // g_theGameSettings
+#include "player.h"               // g_player
 
 Difficulty::Difficulty(sint32 diff_level, PLAYER_INDEX owner, BOOL isHuman)
 {
-	m_pad                        = 0;
+	m_levelPlusOne               = diff_level + 1;
 	m_owner                      = owner;
 
 	m_max_martial_law_units      = 0;
@@ -82,6 +84,20 @@ Difficulty::Difficulty(sint32 diff_level, PLAYER_INDEX owner, BOOL isHuman)
 	} else {
 		m_distance_from_capitol_adjustment = g_theDifficultyDB->Get(diff_level)->GetAIDistanceFromCapitolAdjustment();
 	}
+}
+
+sint32 diffutil_GetPlayerLevel(sint32 player)
+{
+	if (player >= 0 && player < k_MAX_PLAYERS && g_player && g_player[player])
+	{
+		Difficulty const * difficulty = g_player[player]->GetDifficulty();
+		sint32 const level = difficulty ? difficulty->GetLevel() : -1;
+		if (level >= 0 && level < g_theDifficultyDB->NumRecords())
+		{
+			return level;
+		}
+	}
+	return g_theGameSettings->GetDifficulty();
 }
 
 void Difficulty::Serialize(CivArchive &archive)

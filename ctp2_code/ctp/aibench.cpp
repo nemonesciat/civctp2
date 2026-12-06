@@ -81,6 +81,7 @@
 #include "MessageBoxDialog.h"       // uishots, menushots
 #include "radarwindow.h"            // g_radarWindow (mapshots)
 #include "ctp2_Window.h"
+#include "Diffcly.h"                 // diffutil_GetPlayerLevel
 #include "Diplomat.h"                // aibench log: personalities
 #include "spnewgamewindow.h"       // setupshots: the new game screens
 #include "spnewgameplayersscreen.h"
@@ -304,9 +305,9 @@ namespace
 			if (!g_player[i]) continue;
 			char name[k_MAX_NAME_LEN + 1];
 			CivName(i, g_player[i], name, sizeof(name));
-			Log("player %d: %s (civ %d), personality %s", i, name,
+			Log("player %d: %s (civ %d), personality %s, difficulty %d", i, name,
 			    g_player[i]->m_civilisation ? g_player[i]->m_civilisation->GetCivilisation() : -1,
-			    Diplomat::GetDiplomat(i).GetPersonalityName().c_str());
+			    Diplomat::GetDiplomat(i).GetPersonalityName().c_str(), diffutil_GetPlayerLevel(i));
 		}
 
 		if (s_testFile[0])

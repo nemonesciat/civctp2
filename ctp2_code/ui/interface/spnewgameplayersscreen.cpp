@@ -32,10 +32,11 @@
 //   be maximal in the game. The maximum number of players in one game is
 //   currently 32 and is hard encoded somewhere else.
 // - Initialized local variables. (Sep 9th 2005 Martin Gühmann)
-// - One row per empire: the empire and the AI personality of every AI
-//   player can be chosen (stored in the profile as AIEmpires and
-//   AIPersonalities, used by gameinit.cpp). The maximum number of empires
-//   is shown as the number of empires (0: as many as at the start) instead
+// - One row per empire: the empire, the AI personality and the difficulty
+//   of every AI player can be chosen (stored in the profile as AIEmpires,
+//   AIPersonalities and AIDifficulties, used by gameinit.cpp). The maximum
+//   number of empires is shown as the number of empires (0: as many as at
+//   the start) instead
 //   of the profile value minus one, which turned an untouched 0 into 1 (no
 //   new empires from civil wars) when the screen was closed. (Dec 2026)
 //
@@ -53,6 +54,7 @@
 #include "c3_static.h"
 #include "c3ui.h"
 #include "CivilisationRecord.h"         // g_theCivilisationDB
+#include "DifficultyRecord.h"          // g_theDifficultyDB
 #include "colorset.h"                   // g_colorSet
 #include "ctp2_button.h"
 #include "ctp2_dropdown.h"
@@ -81,14 +83,17 @@ c3_Static *         s_num_player          = NULL;
 c3_Static *         s_max_player          = NULL;
 c3_Static *         s_player              = NULL;
 
-c3_Static *         s_headers[3]          = { NULL, NULL, NULL };
+sint32 const        k_HEADERS             = 4;
+c3_Static *         s_headers[k_HEADERS]  = { NULL, NULL, NULL, NULL };
 
 struct PlayerRow
 {
 	c3_Static *     label;          // "Player 3", in the slot's colour
 	c3_Static *     fixed;          // the human's row: the chosen empire
+	c3_Static *     fixedDifficulty; // the human's row: the game's difficulty
 	ctp2_DropDown * empire;
 	ctp2_DropDown * personality;
+	ctp2_DropDown * difficulty;
 };
 PlayerRow           s_rows[k_ROWS];
 
@@ -106,6 +111,7 @@ bool                s_updating            = false;
 // Personality list stands for.
 std::vector<sint32> s_civOfItem;
 std::vector<sint32> s_personalityOfItem;
+std::vector<sint32> s_difficultyOfItem;
 
 template <typename T>
 void CleanupControl(T * & a_Control)
@@ -129,7 +135,9 @@ ctp2_ListItem * NewItem(MBCHAR const * block, MBCHAR const * text)
 	Assert(item);
 	if (item)
 	{
-		ctp2_Static * label = (ctp2_Static *) item->GetChildByIndex(0);
+		// The line's label is in a box (the list moves the box to the left).
+		aui_Region * box   = item->GetChildByIndex(0);
+		ctp2_Static * label = box ? (ctp2_Static *) box->GetChildByIndex(0) : NULL;
 		if (label) label->SetText(text);
 	}
 	return item;
@@ -203,6 +211,35 @@ void FillPersonalityList(ctp2_DropDown * list)
 	}
 }
 
+// Difficulty list: the game's (named), then every level.
+void FillDifficultyList(ctp2_DropDown * list)
+{
+	if (s_difficultyOfItem.empty())
+	{
+		s_difficultyOfItem.push_back(k_SLOT_DIFFICULTY_GAME);
+		for (sint32 i = 0; i < g_theDifficultyDB->NumRecords(); ++i)
+		{
+			s_difficultyOfItem.push_back(i);
+		}
+	}
+
+	for (size_t i = 0; i < s_difficultyOfItem.size(); ++i)
+	{
+		sint32 const level = s_difficultyOfItem[i];
+		MBCHAR text[k_MAX_NAME_LEN];
+		if (level == k_SLOT_DIFFICULTY_GAME)
+		{
+			snprintf(text, sizeof(text), Text("str_ldl_SPNGPS_GameDifficulty"),
+			         g_theDifficultyDB->Get(g_theProfileDB->GetDifficulty())->GetNameText());
+		}
+		else
+		{
+			snprintf(text, sizeof(text), "%s", g_theDifficultyDB->Get(level)->GetNameText());
+		}
+		list->AddItem(NewItem("SPPlayersDifficultyItem", text));
+	}
+}
+
 sint32 ItemOf(std::vector<sint32> const & items, sint32 value)
 {
 	for (size_t i = 0; i < items.size(); ++i)
@@ -252,14 +289,17 @@ void UpdateRows()
 		sint32 const slot = s_firstSlot + r;
 		bool const shown  = s_showRows && slot <= slots;
 
-		if (!row.label || !row.fixed || !row.empire || !row.personality) continue;
+		if (!row.label || !row.fixed || !row.fixedDifficulty
+		 || !row.empire || !row.personality || !row.difficulty) continue;
 
 		SetShown(row.label, shown);
 		if (!shown)
 		{
 			SetShown(row.fixed, false);
+			SetShown(row.fixedDifficulty, false);
 			SetShown(row.empire, false);
 			SetShown(row.personality, false);
+			SetShown(row.difficulty, false);
 			continue;
 		}
 
@@ -278,6 +318,10 @@ void UpdateRows()
 		{
 			SetShown(row.empire, false);
 			SetShown(row.personality, false);
+			SetShown(row.difficulty, false);
+			row.fixedDifficulty->SetText(g_theDifficultyDB->Get(g_theProfileDB->GetDifficulty())->GetNameText());
+			SetShown(row.fixedDifficulty, true);
+			row.fixedDifficulty->ShouldDraw();
 			if (humanCiv > 0 && humanCiv < g_theCivilisationDB->NumRecords())
 			{
 				row.fixed->SetText(g_theStringDB->GetNameStr(g_theCivilisationDB->Get(humanCiv)->GetPluralCivName()));
@@ -296,12 +340,16 @@ void UpdateRows()
 		}
 
 		SetShown(row.fixed, false);
+		SetShown(row.fixedDifficulty, false);
 		SetShown(row.empire, true);
 		SetShown(row.personality, true);
+		SetShown(row.difficulty, true);
 		row.empire->SetSelectedItem(ItemOf(s_civOfItem, civ));
 		row.personality->SetSelectedItem(ItemOf(s_personalityOfItem, g_theProfileDB->GetSlotPersonality(slot)));
+		row.difficulty->SetSelectedItem(ItemOf(s_difficultyOfItem, g_theProfileDB->GetSlotDifficulty(slot)));
 		row.empire->ShouldDraw();
 		row.personality->ShouldDraw();
+		row.difficulty->ShouldDraw();
 	}
 
 	bool const paged = s_showRows && slots > k_ROWS && s_prev && s_next && s_page;
@@ -319,7 +367,7 @@ void UpdateRows()
 		s_next->Enable(s_firstSlot + k_ROWS <= slots);
 	}
 	SetShown(s_allRandom, s_showRows);
-	for (int h = 0; h < 3; ++h) SetShown(s_headers[h], s_showRows);
+	for (int h = 0; h < k_HEADERS; ++h) SetShown(s_headers[h], s_showRows);
 
 	s_updating = false;
 }
@@ -360,6 +408,17 @@ void PersonalitySelect(aui_Control * control, uint32 action, uint32 data, Cookie
 	g_theProfileDB->SetSlotPersonality(s_firstSlot + r, s_personalityOfItem[item]);
 }
 
+void DifficultySelect(aui_Control * control, uint32 action, uint32 data, Cookie cookie)
+{
+	if (action != (uint32) AUI_DROPDOWN_ACTION_SELECT || s_updating) return;
+
+	sint32 const r    = cookie.m_sin32Type;
+	sint32 const item = s_rows[r].difficulty->GetSelectedItem();
+	if (item < 0 || item >= static_cast<sint32>(s_difficultyOfItem.size())) return;
+
+	g_theProfileDB->SetSlotDifficulty(s_firstSlot + r, s_difficultyOfItem[item]);
+}
+
 void PrevPress(aui_Control * control, uint32 action, uint32 data, Cookie cookie)
 {
 	if (action != (uint32) AUI_BUTTON_ACTION_EXECUTE) return;
@@ -381,6 +440,7 @@ void AllRandomPress(aui_Control * control, uint32 action, uint32 data, Cookie co
 	{
 		g_theProfileDB->SetSlotCiv(slot, k_SLOT_CIV_RANDOM);
 		g_theProfileDB->SetSlotPersonality(slot, k_SLOT_PERSONALITY_DEFAULT);
+		g_theProfileDB->SetSlotDifficulty(slot, k_SLOT_DIFFICULTY_GAME);
 	}
 	UpdateRows();
 }
@@ -553,8 +613,9 @@ AUI_ERRCODE spnewgameplayersscreen_Initialize( aui_Control::ControlActionCallbac
 	sprintf(controlBlock, "%s.%s", windowBlock, "Row0Empire");
 	if (aui_Ldl::IsValid(controlBlock))
 	{
-		MBCHAR const * headers[3] = { "HeaderPlayer", "HeaderEmpire", "HeaderPersonality" };
-		for (int h = 0; h < 3; ++h)
+		MBCHAR const * headers[k_HEADERS] =
+		    { "HeaderPlayer", "HeaderEmpire", "HeaderPersonality", "HeaderDifficulty" };
+		for (int h = 0; h < k_HEADERS; ++h)
 		{
 			s_headers[h] = NewStatic(windowBlock, headers[h]);
 			if (s_headers[h]) s_spNewGamePlayersScreen->AddControl(s_headers[h]);
@@ -570,6 +631,8 @@ AUI_ERRCODE spnewgameplayersscreen_Initialize( aui_Control::ControlActionCallbac
 			row.label = NewStatic(windowBlock, name);
 			sprintf(name, "Row%dFixed", r);
 			row.fixed = NewStatic(windowBlock, name);
+			sprintf(name, "Row%dFixedDifficulty", r);
+			row.fixedDifficulty = NewStatic(windowBlock, name);
 
 			sprintf(controlBlock, "%s.Row%dEmpire", windowBlock, r);
 			row.empire = new ctp2_DropDown(&errcode, aui_UniqueId(), controlBlock, EmpireSelect, cookie);
@@ -581,10 +644,17 @@ AUI_ERRCODE spnewgameplayersscreen_Initialize( aui_Control::ControlActionCallbac
 			row.personality->DoneInstantiating();
 			FillPersonalityList(row.personality);
 
+			sprintf(controlBlock, "%s.Row%dDifficulty", windowBlock, r);
+			row.difficulty = new ctp2_DropDown(&errcode, aui_UniqueId(), controlBlock, DifficultySelect, cookie);
+			row.difficulty->DoneInstantiating();
+			FillDifficultyList(row.difficulty);
+
 			if (row.label)       s_spNewGamePlayersScreen->AddControl(row.label);
 			if (row.fixed)       s_spNewGamePlayersScreen->AddControl(row.fixed);
 			if (row.empire)      s_spNewGamePlayersScreen->AddControl(row.empire);
 			if (row.personality) s_spNewGamePlayersScreen->AddControl(row.personality);
+			if (row.fixedDifficulty) s_spNewGamePlayersScreen->AddControl(row.fixedDifficulty);
+			if (row.difficulty)  s_spNewGamePlayersScreen->AddControl(row.difficulty);
 		}
 
 		sprintf(controlBlock, "%s.%s", windowBlock, "PrevButton");
@@ -631,11 +701,14 @@ void spnewgameplayersscreen_Cleanup()
 		CleanupControl(s_num_player);
 		CleanupControl(s_max_player);
 		CleanupControl(s_player);
-		for (int h = 0; h < 3; ++h) CleanupControl(s_headers[h]);
+		for (int h = 0; h < k_HEADERS; ++h) CleanupControl(s_headers[h]);
 		for (sint32 r = 0; r < k_ROWS; ++r)
 		{
 			CleanupControl(s_rows[r].label);
 			CleanupControl(s_rows[r].fixed);
+			CleanupControl(s_rows[r].fixedDifficulty);
+			if (s_rows[r].difficulty)  s_rows[r].difficulty->Clear();
+			CleanupControl(s_rows[r].difficulty);
 			if (s_rows[r].empire)      s_rows[r].empire->Clear();
 			if (s_rows[r].personality) s_rows[r].personality->Clear();
 			CleanupControl(s_rows[r].empire);
@@ -659,6 +732,7 @@ void spnewgameplayersscreen_Cleanup()
 	// The databases may change (another mod) before the screen is next made.
 	s_civOfItem.clear();
 	s_personalityOfItem.clear();
+	s_difficultyOfItem.clear();
 }
 
 //----------------------------------------------------------------------------

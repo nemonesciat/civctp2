@@ -143,6 +143,7 @@
 
 #include "c3.h"
 #include "ArmyData.h"
+#include "Diffcly.h"                    // diffutil_GetPlayerLevel
 
 #include "Agreement.h"
 #include "AgreementMatrix.h"
@@ -12141,7 +12142,7 @@ bool ArmyData::CheckSink()
 	sint32 chance = g_theConstDB->Get(0)->GetChanceLostAtSea();
 	if( chance > 0
 	&&(!g_player[m_owner]->IsRobot()
-	|| !g_theDifficultyDB->Get(g_theGameSettings->GetDifficulty())->GetAINoSinking())
+	|| !g_theDifficultyDB->Get(diffutil_GetPlayerLevel(m_owner))->GetAINoSinking())
 	){
 		for(sint32 i = 0; i < m_nElements; i++)
 		{

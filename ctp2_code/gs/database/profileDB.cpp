@@ -280,6 +280,7 @@ ProfileDB::ProfileDB()
 {
 	m_slotCivs[0]           = 0;
 	m_slotPersonalities[0]  = 0;
+	m_slotDifficulties[0]   = 0;
 
 	m_gameName[0]           = 0;
 	m_leaderName[0]         = 0;
@@ -340,6 +341,7 @@ ProfileDB::ProfileDB()
 	Var("SaveNote"                   , PV_STRING, NULL, (char*)m_saveNote             , false);
 	Var("AIEmpires"                  , PV_STRING, NULL, (char*)m_slotCivs             , false);
 	Var("AIPersonalities"            , PV_STRING, NULL, (char*)m_slotPersonalities    , false);
+	Var("AIDifficulties"             , PV_STRING, NULL, (char*)m_slotDifficulties     , false);
 	Var("Gender"                     , PV_NUM   , (sint32 *)&m_gender           , NULL, false);
 
 	Var("NoHumansOnHost"             , PV_BOOL  , &m_noHumansOnHost             , NULL, false);
@@ -571,6 +573,16 @@ sint32 ProfileDB::GetSlotCiv(sint32 slot) const
 sint32 ProfileDB::GetSlotPersonality(sint32 slot) const
 {
 	return GetSlotValue(m_slotPersonalities, slot, k_SLOT_PERSONALITY_DEFAULT);
+}
+
+sint32 ProfileDB::GetSlotDifficulty(sint32 slot) const
+{
+	return GetSlotValue(m_slotDifficulties, slot, k_SLOT_DIFFICULTY_GAME);
+}
+
+void ProfileDB::SetSlotDifficulty(sint32 slot, sint32 difficulty)
+{
+	SetSlotValue(m_slotDifficulties, sizeof(m_slotDifficulties), slot, difficulty, k_SLOT_DIFFICULTY_GAME);
 }
 
 void ProfileDB::SetSlotCiv(sint32 slot, sint32 civ)

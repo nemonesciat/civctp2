@@ -961,7 +961,7 @@ sint32 Advances::GetCost(const AdvanceType adv) const
 
 	double techCostKnownMod = 0.0;
 
-	if (g_theDifficultyDB->Get(g_theGameSettings->GetDifficulty())->
+	if (g_theDifficultyDB->Get(diffutil_GetPlayerLevel(m_owner))->
 		GetTechCostKnownDeduction(techCostKnownMod))
 	{
 		double knownToCivs = 0.0;
@@ -1008,12 +1008,12 @@ sint32 Advances::GetCost(const AdvanceType adv) const
 		sint32 age = 0;
 
 		cost = static_cast<sint32>(ceil(static_cast<double>(cost) *
-			diffutil_GetAiTechnologyCost(g_theGameSettings->GetDifficulty(), m_owner, age)));
+			diffutil_GetAiTechnologyCost(diffutil_GetPlayerLevel(m_owner), m_owner, age)));
 	}
 	else
 	{
 		cost += static_cast<sint32>(ceil(static_cast<double>(cost) *
-			g_theDifficultyDB->Get(g_theGameSettings->GetDifficulty())->GetHumanScienceBonus()));
+			g_theDifficultyDB->Get(diffutil_GetPlayerLevel(m_owner))->GetHumanScienceBonus()));
 	}
 
 	return cost;

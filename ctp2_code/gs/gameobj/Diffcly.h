@@ -83,7 +83,10 @@ class Difficulty {
 	sint32 m_base_score;
 
 	sint32 m_vision_bonus;
-	sint32 m_pad;
+	// The difficulty level this was made with, plus one; 0 in games saved
+	// before it was kept (this was unused padding: the class is saved and
+	// sent whole, so its layout must not change).
+	sint32 m_levelPlusOne;
 
 	friend class NetDifficulty;
 	friend class Score;
@@ -111,6 +114,8 @@ public:
 	sint32 GetStartingGold() const { return m_starting_gold; }
 	sint32 GetVisionBonus() const {return m_vision_bonus; }
 	sint32 GetBaseScore() const {return m_base_score; }
+	// The difficulty level, -1 if not known (an older save).
+	sint32 GetLevel() const { return m_levelPlusOne - 1; }
 	double GetDistanceFromCapitolAdjustment() const { return m_distance_from_capitol_adjustment; }
 
 	void Serialize(CivArchive &archive) ;
@@ -133,5 +138,11 @@ sint32 diffutil_GetYearIncrementFromTurn(sint32 diff, sint32 turn);
 const char *diffutil_GetYearStringFromTurn(sint32 diff, sint32 turn);
 
 uint32 Diffcly_Difficulty_GetVersion(void) ;
+
+// The difficulty level of a player: the one it was created with (each AI
+// can have its own, Players screen), else the game's. Use it for every rule
+// that favours or burdens one player; rules for the whole game (barbarians,
+// the calendar) keep g_theGameSettings->GetDifficulty().
+sint32 diffutil_GetPlayerLevel(sint32 player);
 
 #endif
