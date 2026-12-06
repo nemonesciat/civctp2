@@ -91,9 +91,16 @@ Improve the experience, or build a new one on this foundation. Candidates:
   - [x] Idle gold: the AI rush buys again. Its reserve no longer counts research as an
         expense, and big cities are no longer skipped while it has a small one.
         Gold left at turn 150 fell 64% (1548 to 564), score rose 2.9%.
+  - [x] New game setup: the Players screen has a row per empire, where each AI's
+        empire, personality and difficulty can be chosen (a Civ IV style custom
+        game). Each player keeps its own difficulty level, and every rule that
+        helps or burdens one player uses it; barbarians and the calendar keep
+        the game's level. Map size and world shape are lists on the new game
+        screen instead of two popups. Also fixed: a white bar on the new game
+        screen at UIScale 2, and "most empires at once" turning 0 into 1.
   - [ ] Next, asked for: diplomacy by real and perceived power, AIs allying against a
-        runaway leader, wonders when resources are spare, difficulty bonuses spent
-        well, and a setup screen with empire, personality and difficulty per AI.
+        runaway leader, wonders when resources are spare, and difficulty bonuses
+        spent well. Translations of the new setup texts (English for now).
   - Earlier: fixes for #233 (heal before attacking) and #180 (air fuel) made no
     measurable difference to AI strength, and #239 (razing) is unfinished; all three are
     parked on `feature/ai-gaps`. Next time, start from where the AI is weak (slow

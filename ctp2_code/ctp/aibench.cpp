@@ -1333,6 +1333,19 @@ namespace
 		if (list) list->ShowListBoxWindow(FALSE);
 		return spnewgameplayersscreen_removeMyWindow(action);
 	}
+	// The new game screen's World Shape list opened.
+	void SsOpenShapeList()
+	{
+		aui_DropDown * list = static_cast<aui_DropDown *>(aui_Ldl::GetObject("SPNewGameWindow.WorldShapeList"));
+		if (list) list->ShowListBoxWindow(TRUE);
+		else MsLog("  no WorldShapeList");
+	}
+	sint32 SsCloseShapeList(uint32 action)
+	{
+		aui_DropDown * list = static_cast<aui_DropDown *>(aui_Ldl::GetObject("SPNewGameWindow.WorldShapeList"));
+		if (list) list->ShowListBoxWindow(FALSE);
+		return 1;
+	}
 	// The Players screen's second page (its > button pressed).
 	void SsOpenPlayersPage2()
 	{
@@ -1345,6 +1358,7 @@ namespace
 
 	SetupShot const s_setupShots[] =
 	{
+		{ "setup_shape_list", SsOpenShapeList, SsCloseShapeList },
 		{ "setup_empire",   SsOpenTribe,    SsCloseTribe },
 		{ "setup_players",  SsOpenPlayers,  spnewgameplayersscreen_removeMyWindow },
 		{ "setup_players_list",  SsOpenPlayersList,  SsClosePlayersList },

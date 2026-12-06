@@ -57,6 +57,9 @@
 #include "civscenarios.h"
 #include "Globals.h"
 #include "profileDB.h"                  // g_theProfileDB
+#include "ctp2_dropdown.h"              // the map size and world shape lists
+#include "ctp2_listitem.h"
+#include "ctp2_Static.h"
 #include "CivilisationRecord.h"
 #include "CivilisationPool.h"
 #include "c3textfield.h"
@@ -70,6 +73,46 @@
 extern LoadSaveMapWindow			*g_loadSaveMapWindow;
 
 extern MBCHAR g_scenarioName[k_SCENARIO_NAME_MAX];
+
+namespace
+{
+	sint32 const k_MAP_SIZES    = 4;   // small .. gigantic
+	sint32 const k_WORLD_SHAPES = 4;   // earth, doughnut, flat, uranus
+	bool         s_updatingLists = false;
+
+	MAPSIZE const k_MAP_SIZE_OF_ITEM[k_MAP_SIZES] =
+	    { MAPSIZE_SMALL, MAPSIZE_MEDIUM, MAPSIZE_LARGE, MAPSIZE_GIGANTIC };
+
+	ctp2_ListItem * NewListItem(MBCHAR const * text)
+	{
+		ctp2_ListItem * item = (ctp2_ListItem *) aui_Ldl::BuildHierarchyFromRoot("SPNewGameListItem");
+		Assert(item);
+		if (item)
+		{
+			// The label is in a box: the list moves the line's parts left.
+			aui_Region * box    = item->GetChildByIndex(0);
+			ctp2_Static * label = box ? (ctp2_Static *) box->GetChildByIndex(0) : NULL;
+			if (label) label->SetText(text);
+		}
+		return item;
+	}
+
+	void MapSizeSelect(aui_Control * control, uint32 action, uint32 data, Cookie cookie)
+	{
+		if (action != (uint32) AUI_DROPDOWN_ACTION_SELECT || s_updatingLists) return;
+		sint32 const item = ((ctp2_DropDown *) control)->GetSelectedItem();
+		if (item < 0 || item >= k_MAP_SIZES) return;
+		g_theProfileDB->SetMapSize(k_MAP_SIZE_OF_ITEM[item]);
+	}
+
+	void WorldShapeSelect(aui_Control * control, uint32 action, uint32 data, Cookie cookie)
+	{
+		if (action != (uint32) AUI_DROPDOWN_ACTION_SELECT || s_updatingLists) return;
+		sint32 const item = ((ctp2_DropDown *) control)->GetSelectedItem();
+		if (item < 0 || item >= k_WORLD_SHAPES) return;
+		g_theProfileDB->SetWorldShape(static_cast<WORLD_SHAPE>(item));
+	}
+}
 
 SPNewGameWindow::SPNewGameWindow(AUI_ERRCODE *retval, uint32 id,
 		const MBCHAR *ldlBlock, sint32 bpp, AUI_WINDOW_TYPE type, bool bevel)
@@ -93,6 +136,8 @@ SPNewGameWindow::SPNewGameWindow(AUI_ERRCODE *retval, uint32 id,
 	m_mapTypeButton         (NULL),
 	m_mapTypeLabel          (NULL),
 	m_worldShapeButton      (NULL),
+	m_mapSizeList           (NULL),
+	m_worldShapeList        (NULL),
 	m_worldShapeLabel       (NULL),
     m_useCustomMap          (false),
     m_civilizationLabel     (NULL),
@@ -117,7 +162,6 @@ SPNewGameWindow::SPNewGameWindow(AUI_ERRCODE *retval, uint32 id,
 	m_scenarioStaticText = spNew_c3_Static(retval, ldlBlock, "ScenarioStaticText");
 	m_spTribe		= spNew_ctp2_Button( retval, ldlBlock, "TribeButton", spnewgamescreen_tribePress );
 	m_spDifficulty	= spNew_ctp2_Button( retval, ldlBlock, "DifficultyButton", spnewgamescreen_difficultyPress );
-	m_spMapSize		= spNew_ctp2_Button( retval, ldlBlock, "MapSizeButton", spnewgamescreen_mapSizePress );
 	m_spPlayers		= spNew_ctp2_Button( retval, ldlBlock, "PlayersButton", spnewgamescreen_playersPress );
 	m_spMap			= spNew_ctp2_Button( retval, ldlBlock, "MapButton", spnewgamescreen_mapPress );
 	m_spRules		= spNew_ctp2_Button( retval, ldlBlock, "RulesButton", spnewgamescreen_rulesPress );
@@ -125,7 +169,40 @@ SPNewGameWindow::SPNewGameWindow(AUI_ERRCODE *retval, uint32 id,
 	m_spScenario = spNew_ctp2_Button(retval, ldlBlock, "ScenarioButton", spnewgamescreen_scenarioPress);
 	m_spName = spNewTextEntry(retval,ldlBlock,"Name");
 	m_worldShapeLabel = spNew_c3_Static( retval, ldlBlock, "WorldShapeLabel" );
-	m_worldShapeButton = spNew_ctp2_Button( retval, ldlBlock, "WorldShapeButton", spnewgamescreen_worldShapePress );
+	m_string			= spNewStringTable(retval,"SPNewGameStrings");
+
+	// Map size and world shape: lists on this screen, or (older layouts)
+	// buttons opening a popup each.
+	MBCHAR block[k_AUI_LDL_MAXBLOCK + 1];
+	sprintf(block, "%s.%s", ldlBlock, "MapSizeList");
+	if (aui_Ldl::IsValid(block))
+	{
+		m_mapSizeList = new ctp2_DropDown(retval, aui_UniqueId(), block, MapSizeSelect, nullptr);
+		m_mapSizeList->DoneInstantiating();
+		for (sint32 i = 0; i < k_MAP_SIZES; ++i)
+		{
+			m_mapSizeList->AddItem(NewListItem(m_string->GetString(SP_NEWGAME_STR_SMALL + i)));
+		}
+	}
+	else
+	{
+		m_spMapSize = spNew_ctp2_Button( retval, ldlBlock, "MapSizeButton", spnewgamescreen_mapSizePress );
+	}
+
+	sprintf(block, "%s.%s", ldlBlock, "WorldShapeList");
+	if (aui_Ldl::IsValid(block))
+	{
+		m_worldShapeList = new ctp2_DropDown(retval, aui_UniqueId(), block, WorldShapeSelect, nullptr);
+		m_worldShapeList->DoneInstantiating();
+		for (sint32 i = 0; i < k_WORLD_SHAPES; ++i)
+		{
+			m_worldShapeList->AddItem(NewListItem(m_string->GetString(SP_NEWGAME_STR_EARTH + i)));
+		}
+	}
+	else
+	{
+		m_worldShapeButton = spNew_ctp2_Button( retval, ldlBlock, "WorldShapeButton", spnewgamescreen_worldShapePress );
+	}
 	m_civilizationLabel = spNew_c3_Static( retval, ldlBlock, "CivilizationLabel" );
 	m_leaderNameLabel = spNew_c3_Static( retval, ldlBlock, "LeaderNameLabel" );
 	m_difficultyLabel = spNew_c3_Static( retval, ldlBlock, "DifficultyLabel" );
@@ -136,7 +213,6 @@ SPNewGameWindow::SPNewGameWindow(AUI_ERRCODE *retval, uint32 id,
 	m_quitButton = spNew_ctp2_Button( retval, ldlBlock, "QuitButton", spnewgamescreen_quitPress );
 	m_spTitle			= spNew_c3_Static(retval,ldlBlock,"Title");
 	m_spBackground		= spNew_c3_Static(retval,ldlBlock,"Background");
-	m_string			= spNewStringTable(retval,"SPNewGameStrings");
 
 	// Reset failsafe start/end ages here, so they're correct before agesscreen is initialized.
 	g_theProfileDB->SetSPStartingAge(0);
@@ -166,6 +242,10 @@ SPNewGameWindow::~SPNewGameWindow()
 	delete m_mapTypeButton;
 	delete m_mapTypeLabel;
 	delete m_worldShapeButton;
+	if (m_mapSizeList)    m_mapSizeList->Clear();
+	if (m_worldShapeList) m_worldShapeList->Clear();
+	delete m_mapSizeList;
+	delete m_worldShapeList;
 	delete m_worldShapeLabel;
 	delete m_civilizationLabel;
 	delete m_leaderNameLabel;
@@ -258,19 +338,25 @@ void SPNewGameWindow::Update( void )
 //Added by Martin Gühmann
 //Makes sure that the game doesn't crash if the according map size string is invalid.
 	sprintf( s, "%s", m_string->GetString(SP_NEWGAME_STR_SMALL + index) );
-	m_spMapSize->SetText( s );
+	if (m_spMapSize) m_spMapSize->SetText( s );
+	s_updatingLists = true;
+	if (m_mapSizeList) m_mapSizeList->SetSelectedItem(index);
+	s_updatingLists = false;
 
 	sint32 shape = g_theProfileDB->GetWorldShape();
 //Added by Martin Gühmann
 //Makes sure that the game doesn't crash if the according world shape string is invalid.
 	sprintf( s, "%s", m_string->GetString(SP_NEWGAME_STR_EARTH + shape) );
-	m_worldShapeButton->SetText( s );
+	if (m_worldShapeButton) m_worldShapeButton->SetText( s );
+	s_updatingLists = true;
+	if (m_worldShapeList) m_worldShapeList->SetSelectedItem(shape);
+	s_updatingLists = false;
 
 
 	sint32 numPlayers = g_theProfileDB->GetNPlayers() - 1;
 
 	// Removed the alteration to the value when it was below 3 - JJB
-	sprintf( s, "%d", numPlayers);
+	sprintf( s, g_theStringDB->GetNameStr("str_ldl_SPNG_EmpiresButton"), numPlayers);
 	m_spPlayers->SetText( s );
 
 	// Make sure start and end ages are still within range.
