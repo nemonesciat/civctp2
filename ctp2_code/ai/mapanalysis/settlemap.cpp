@@ -302,11 +302,15 @@ double SettleMap::GetValue(const MapPoint & rc_pos, const PLAYER_INDEX & player)
 	return value;
 }
 
-// A site at the edge of what the player has explored: a human settles toward
-// the fog as well, guessing the land there (k_unknown_tile_value).
+// A site at most k_settle_fog_margin tiles from what the player has
+// explored: a human settles toward the fog as well, guessing the land there
+// (k_unknown_tile_value). With one tile, a new civilisation found no site at
+// all for its first turns (a city sees two or three tiles, sites must be
+// MinSettleDistance from it), its settlers wandered as explorers and only
+// one site at a time appeared.
 bool SettleMap::IsNextToExplored(const MapPoint & pos, Player const * player_ptr)
 {
-	SquareIterator it(pos, 1);
+	SquareIterator it(pos, k_settle_fog_margin);
 	for (it.Start(); !it.End(); it.Next())
 	{
 		if (player_ptr->IsExplored(it.Pos()))

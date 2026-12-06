@@ -50,6 +50,8 @@ size_t const    k_settle_best_tiles         = 8;    // tiles a young city works
 // What a tile the player has not explored counts for in a site's value:
 // about average good land (60 was tried too: fewer cities still).
 double const    k_unknown_tile_value        = 90.0;
+// How far into the fog a settle site may be (tiles from explored land).
+sint32 const    k_settle_fog_margin         = 2;
 
 #include "mapgrid.h"
 #include "MapPoint.h"
@@ -112,7 +114,7 @@ public:
 	/// What one tile is worth to a city founded nearby (see settlemap.cpp).
 	static double TileValue(const MapPoint & pos);
 
-	/// A tile next to the site (or the site) is explored by the player.
+	/// A tile within k_settle_fog_margin of the site is explored by the player.
 	static bool IsNextToExplored(const MapPoint & pos, Player const * player_ptr);
 
 private:
