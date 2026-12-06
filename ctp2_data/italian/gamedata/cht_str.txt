@@ -59,6 +59,7 @@
 # Single-Player Game Launch Screen
 #
 str_ldl_Editor				"Lancia editor"
+str_ldl_CAPS_Editor				"LANCIA EDITOR"
 
 #
 # Cheat Toolbar

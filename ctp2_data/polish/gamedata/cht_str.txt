@@ -14,6 +14,7 @@
 # Single-Player Game Launch Screen
 #
 str_ldl_Editor					"Uruchom Edytor"
+str_ldl_CAPS_Editor				"URUCHOM EDYTOR"
 
 #
 # Cheat Toolbar

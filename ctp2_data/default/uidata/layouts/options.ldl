@@ -175,7 +175,7 @@ OptionsWindow {
 
 		int		ypix		110
 
-		string	text	"str_ldl_LOAD_GAME"
+		string	text	"str_ldl_CAPS_LOAD_GAME"
 	}
 
 	RestartButton:OPTIONS_BUTTON  {
@@ -191,7 +191,7 @@ OptionsWindow {
 
 		int		ypix		200
 
-		string	text	"str_ldl_NEW_GAME"
+		string	text	"str_ldl_CAPS_NEW_GAME"
 	}
 
 	QuitToShellButton:OPTIONS_BUTTON  {
@@ -249,7 +249,7 @@ OptionsWindow {
 
 		int 		ypix		65
 
-		string	text	"str_ldl_SAVE_SCENARIO"
+		string	text	"str_ldl_CAPS_SAVE_SCENARIO"
 	}
 
 
