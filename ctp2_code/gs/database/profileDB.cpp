@@ -166,6 +166,7 @@ ProfileDB::ProfileDB()
     m_zoomedCombatAlways                (FALSE),
     m_attackEveryone                    (FALSE),
     m_nonRandomCivs                     (FALSE),
+    m_empireTraits                      (0),
     m_autoEndMultiple                   (FALSE),
     m_wetdry                            (SLIDER_MIDDLE),
     m_warmcold                          (SLIDER_MIDDLE),
@@ -374,6 +375,7 @@ ProfileDB::ProfileDB()
 	Var("ZoomedCombatAlways"         , PV_BOOL  , &m_zoomedCombatAlways         , NULL, false);
 	Var("AttackEveryone"             , PV_BOOL  , &m_attackEveryone             , NULL, false);
 	Var("NonRandomCivs"              , PV_BOOL  , &m_nonRandomCivs              , NULL, false);
+	Var("EmpireTraits"               , PV_NUM   , &m_empireTraits               , NULL, false);
 	Var("GameWatchDirectory"         , PV_STRING, NULL, (char*)m_gameWatchDirectory   , false);
 	Var("AutoEndMultiple"            , PV_BOOL  , &m_autoEndMultiple            , NULL);
 

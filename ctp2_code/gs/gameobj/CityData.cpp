@@ -2401,7 +2401,7 @@ void CityData::AddShieldsToBuilding()
 		// Empire trait (doc/EMPIRE_TRAITS.md): extra shields toward wonders.
 		if (m_build_queue.GetHead()->m_category == k_GAME_OBJ_TYPE_WONDER)
 		{
-			shields += static_cast<sint32>(m_net_production * g_theCivilisationDB->Get(g_player[m_owner]->m_civilisation->GetCivilisation(), g_player[m_owner]->GetGovernmentType())->GetWonderPercent());
+			shields += static_cast<sint32>(m_net_production * g_player[m_owner]->GetTraitsRecord()->GetWonderPercent());
 		}
 
 		SetShieldstore(m_shieldstore + shields);
@@ -3733,7 +3733,7 @@ void CityData::CalculateCoeffFood()
 	}
 
 	// The owner's empire trait (doc/EMPIRE_TRAITS.md).
-	m_bonusFoodCoeff += g_theCivilisationDB->Get(g_player[m_owner]->m_civilisation->GetCivilisation(), g_player[m_owner]->GetGovernmentType())->GetFoodPercent();
+	m_bonusFoodCoeff += g_player[m_owner]->GetTraitsRecord()->GetFoodPercent();
 
 	for(sint32 i = 0; i < g_theResourceDB->NumRecords(); ++i)
 	{
@@ -3848,7 +3848,7 @@ void CityData::CalculateCoeffProd()
 	}
 
 	// The owner's empire trait (doc/EMPIRE_TRAITS.md).
-	m_bonusProdCoeff += g_theCivilisationDB->Get(g_player[m_owner]->m_civilisation->GetCivilisation(), g_player[m_owner]->GetGovernmentType())->GetProductionPercent();
+	m_bonusProdCoeff += g_player[m_owner]->GetTraitsRecord()->GetProductionPercent();
 
 	//EMOD Citystyle bonuses
 	const CityStyleRecord *styleRec = g_theCityStyleDB->Get(GetCityStyle(), g_player[m_owner]->GetGovernmentType());
@@ -4050,7 +4050,7 @@ void CityData::CalculateCoeffGold()
 	}
 
 	// The owner's empire trait (doc/EMPIRE_TRAITS.md).
-	m_bonusGoldCoeff += g_theCivilisationDB->Get(g_player[m_owner]->m_civilisation->GetCivilisation(), g_player[m_owner]->GetGovernmentType())->GetCommercePercent();
+	m_bonusGoldCoeff += g_player[m_owner]->GetTraitsRecord()->GetCommercePercent();
 
 	//Added by E - EXPORT BONUSES TO GOODS if has good than a commerce bonus  (11-JAN-2006)
 	//Added by E - EXPORT BONUSES TO GOODS This causes a crime effect if negative and efficiency if positive
@@ -4194,7 +4194,7 @@ void CityData::CalculateCoeffScie()
 	}
 
 	// The owner's empire trait (doc/EMPIRE_TRAITS.md).
-	m_bonusScieCoeff += g_theCivilisationDB->Get(g_player[m_owner]->m_civilisation->GetCivilisation(), g_player[m_owner]->GetGovernmentType())->GetSciencePercent();
+	m_bonusScieCoeff += g_player[m_owner]->GetTraitsRecord()->GetSciencePercent();
 
 	//Added by E - EXPORT BONUSES TO GOODS if has good than a science bonus (11-JAN-2006)
 	//Added by E - EXPORT BONUSES TO GOODS This causes a crime effect if negative and efficiency if positive

@@ -83,6 +83,7 @@
 #include "ctp2_Window.h"
 #include "AgreementMatrix.h"          // aibench CSV: alliances, pacts, wars
 #include "Diffcly.h"                 // diffutil_GetPlayerLevel
+#include "GameSettings.h"            // aibench log: empire traits setting
 #include "Diplomat.h"                // aibench log: personalities
 #include "spnewgamewindow.h"       // setupshots: the new game screens
 #include "spnewgameplayersscreen.h"
@@ -306,9 +307,10 @@ namespace
 			if (!g_player[i]) continue;
 			char name[k_MAX_NAME_LEN + 1];
 			CivName(i, g_player[i], name, sizeof(name));
-			Log("player %d: %s (civ %d), personality %s, difficulty %d", i, name,
-			    g_player[i]->m_civilisation ? g_player[i]->m_civilisation->GetCivilisation() : -1,
-			    Diplomat::GetDiplomat(i).GetPersonalityName().c_str(), diffutil_GetPlayerLevel(i));
+			sint32 const civ = g_player[i]->m_civilisation ? g_player[i]->m_civilisation->GetCivilisation() : -1;
+			Log("player %d: %s (civ %d), personality %s, difficulty %d, traits of civ %d (setting %d)", i, name,
+			    civ, Diplomat::GetDiplomat(i).GetPersonalityName().c_str(), diffutil_GetPlayerLevel(i),
+			    civ >= 0 ? Player::GetTraitsCiv(civ) : -1, g_theGameSettings->GetEmpireTraits());
 		}
 
 		if (s_testFile[0])

@@ -57,6 +57,22 @@ class CivArchive;
 #define k_GameSettings_NoCityLimit_Bit               0x00000400
 #define k_GameSettings_Unused_Bit                    0x00000800
 
+// Empire traits (doc/EMPIRE_TRAITS.md): which traits each empire plays with.
+// Kept in spare bits of the saved settings, so the save layout is unchanged
+// and older saves read as historical: the mode in bits 8-9 of m_flags0, the
+// shuffle seed in the upper 16 bits of m_flags1.
+enum EMPIRE_TRAITS
+{
+	EMPIRE_TRAITS_HISTORICAL = 0,   // each empire its own traits
+	EMPIRE_TRAITS_SHUFFLED   = 1,   // swapped at random within each tier
+	EMPIRE_TRAITS_WILD       = 2,   // swapped at random among all empires
+	EMPIRE_TRAITS_OFF        = 3,   // none: every empire the same
+	EMPIRE_TRAITS_MAX
+};
+#define k_GameSettings_EmpireTraits_Shift            8
+#define k_GameSettings_EmpireTraits_Mask             0x00000300
+#define k_GameSettings_TraitSeed_Shift               16
+
 class GameSettings
 {
 private:
@@ -108,6 +124,15 @@ public:
 
 	void SetStartingAge              (sint32 age)       { m_startingAge = age; }
 	void SetEndingAge                (sint32 age)       { m_endingAge   = age; }
+	void SetEmpireTraits             (sint32 mode)
+	{
+		m_flags0 = (m_flags0 & ~k_GameSettings_EmpireTraits_Mask)
+		         | ((mode << k_GameSettings_EmpireTraits_Shift) & k_GameSettings_EmpireTraits_Mask);
+	}
+	void SetTraitSeed                (sint32 seed)
+	{
+		m_flags1 = (m_flags1 & 0x0000FFFF) | ((seed & 0xFFFF) << k_GameSettings_TraitSeed_Shift);
+	}
 
 	void SaveToProfile() const;
 
@@ -115,6 +140,8 @@ public:
 	sint32 GetRisk()                  const { return m_risk;                                                }
 	sint32 GetStartingAge()           const { return m_startingAge;                                         }
 	sint32 GetEndingAge()             const { return m_endingAge;                                           }
+	sint32 GetEmpireTraits()          const { return (m_flags0 & k_GameSettings_EmpireTraits_Mask) >> k_GameSettings_EmpireTraits_Shift; }
+	sint32 GetTraitSeed()             const { return (m_flags1 >> k_GameSettings_TraitSeed_Shift) & 0xFFFF; }
 
 	bool IsAlienEndGame()             const { return HasFlag0(k_GameSettings_AlienEndGame_Bit);             }
 

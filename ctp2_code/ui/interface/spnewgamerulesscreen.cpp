@@ -54,6 +54,8 @@
 
 #include "c3.h"
 #include "c3window.h"
+#include "aui_ldl.h"
+#include "StrDB.h"
 #include "c3_popupwindow.h"
 #include "c3_button.h"
 #include "c3_listitem.h"
@@ -99,6 +101,7 @@ static aui_Switch		*s_genocide			= NULL,
 						*s_NULL				= NULL;
 ctp2_Button				*s_ages				= NULL;
 static c3_Static		*m_ruleDetails		= NULL;
+static ctp2_Button		*s_empireTraits		= NULL;   // cycles the empire traits setting
 static aui_StringTable	*m_ruleDetailsStrings = NULL;
 
 enum
@@ -244,6 +247,15 @@ AUI_ERRCODE spnewgamerulesscreen_Initialize( aui_Control::ControlActionCallback 
 
 	m_ruleDetails		= spNew_c3_Static(&errcode,windowBlock, "RuleDetail");
 
+	// Empire traits (doc/EMPIRE_TRAITS.md): Historical, Shuffled, Wild, Off.
+	MBCHAR traitsBlock[k_AUI_LDL_MAXBLOCK + 1];
+	sprintf(traitsBlock, "%s.%s", windowBlock, "EmpireTraits");
+	if (aui_Ldl::IsValid(traitsBlock))
+	{
+		s_empireTraits = spNew_ctp2_Button(&errcode, windowBlock, "EmpireTraits", spnewgamerulesscreen_empireTraitsPress);
+		spnewgamerulesscreen_updateEmpireTraits(false);
+	}
+
 	//AUI_ERRCODE	errcode = AUI_ERRCODE_OK;
 	m_ruleDetailsStrings = new aui_StringTable(&errcode, "RuleDetailsStringTable");
 	//Assert(errcode == AUI_ERRCODE_OK);
@@ -291,6 +303,7 @@ AUI_ERRCODE spnewgamerulesscreen_Cleanup()
 	mycleanup(s_NOCITYLIMIT);
 	mycleanup(s_ages);
 	mycleanup(m_ruleDetails);
+	mycleanup(s_empireTraits);
 
 	delete m_ruleDetailsStrings;
 	delete s_spNewGameRulesScreen;
@@ -299,6 +312,57 @@ AUI_ERRCODE spnewgamerulesscreen_Cleanup()
 
 	return AUI_ERRCODE_OK;
 #undef mycleanup
+}
+
+//----------------------------------------------------------------------------
+//
+// Name       : spnewgamerulesscreen_updateEmpireTraits
+//
+// Description: Shows the profile's empire traits setting on its button and,
+//              with showDetail, explains it in the rule detail text.
+//
+//----------------------------------------------------------------------------
+void spnewgamerulesscreen_updateEmpireTraits(bool showDetail)
+{
+	sint32 mode = g_theProfileDB->GetEmpireTraits();
+	if (mode < 0 || mode >= EMPIRE_TRAITS_MAX) mode = EMPIRE_TRAITS_HISTORICAL;
+
+	char id[64];
+	if (s_empireTraits)
+	{
+		char text[256];
+		snprintf(id, sizeof(id), "str_ldl_SPNGR_Traits%d", (int) mode);
+		snprintf(text, sizeof(text), g_theStringDB->GetNameStr("str_ldl_SPNGR_EmpireTraits"),
+		         g_theStringDB->GetNameStr(id));
+		s_empireTraits->SetText(text);
+		s_empireTraits->ShouldDraw();
+	}
+
+	if (showDetail && m_ruleDetails)
+	{
+		snprintf(id, sizeof(id), "str_ldl_SPNGR_Traits%dDetail", (int) mode);
+		m_ruleDetails->SetText("", 0);
+		m_ruleDetails->Hide();
+		m_ruleDetails->Show();
+		m_ruleDetails->SetText(g_theStringDB->GetNameStr(id));
+	}
+}
+
+//----------------------------------------------------------------------------
+//
+// Name       : spnewgamerulesscreen_empireTraitsPress
+//
+// Description: Next empire traits setting: Historical, Shuffled, Wild, Off.
+//
+//----------------------------------------------------------------------------
+void spnewgamerulesscreen_empireTraitsPress(aui_Control *control, uint32 action, uint32 data, Cookie cookie)
+{
+	if (action != (uint32) AUI_BUTTON_ACTION_EXECUTE) return;
+
+	sint32 mode = g_theProfileDB->GetEmpireTraits() + 1;
+	if (mode < 0 || mode >= EMPIRE_TRAITS_MAX) mode = EMPIRE_TRAITS_HISTORICAL;
+	g_theProfileDB->SetEmpireTraits(mode);
+	spnewgamerulesscreen_updateEmpireTraits(true);
 }
 
 void spnewgamerulesscreen_agesPress(aui_Control *control, uint32 action, uint32 data, Cookie cookie)

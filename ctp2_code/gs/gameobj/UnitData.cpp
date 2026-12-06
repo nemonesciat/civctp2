@@ -1333,17 +1333,17 @@ double UnitData::GetAttack(const UnitRecord *rec, const Unit defender) const
 	}
 	//EMOD Civ Bonuses July 2, 2006
 	if (defender.GetMovementTypeLand()
-		&& (g_theCivilisationDB->Get(g_player[m_owner]->m_civilisation->GetCivilisation())->GetOffenseBonusLand(value)))
+		&& (g_player[m_owner]->GetTraitsRecord()->GetOffenseBonusLand(value)))
 	{
 		bonuses += value;
 	}
 	if (defender.GetMovementTypeAir()
-		&& (g_theCivilisationDB->Get(g_player[m_owner]->m_civilisation->GetCivilisation())->GetOffenseBonusAir(value)))
+		&& (g_player[m_owner]->GetTraitsRecord()->GetOffenseBonusAir(value)))
 	{
 		bonuses += value;
 	}
 	if (defender.GetMovementTypeShallowWater()
-		&& (g_theCivilisationDB->Get(g_player[m_owner]->m_civilisation->GetCivilisation())->GetOffenseBonusWater(value)))
+		&& (g_player[m_owner]->GetTraitsRecord()->GetOffenseBonusWater(value)))
 	{
 		bonuses += value;
 	}
@@ -3465,22 +3465,19 @@ double UnitData::GetOffense(const Unit &defender) const
 
 	//EMOD Civ Bonuses July 2, 2006
 	if (defender.GetMovementTypeLand()
-		&& (g_theCivilisationDB->Get(g_player[m_owner]->m_civilisation->
-		GetCivilisation())->GetOffenseBonusLand(value)))
+		&& (g_player[m_owner]->GetTraitsRecord()->GetOffenseBonusLand(value)))
 	{
 		bonuses += value;
 	}
 
 	if (defender.GetMovementTypeAir()
-		&& (g_theCivilisationDB->Get(g_player[m_owner]->m_civilisation->
-		GetCivilisation())->GetOffenseBonusAir(value)))
+		&& (g_player[m_owner]->GetTraitsRecord()->GetOffenseBonusAir(value)))
 	{
 		bonuses += value;
 	}
 
 	if (defender.GetMovementTypeShallowWater()
-		&& (g_theCivilisationDB->Get(g_player[m_owner]->m_civilisation->
-		GetCivilisation())->GetOffenseBonusWater(value)))
+		&& (g_player[m_owner]->GetTraitsRecord()->GetOffenseBonusWater(value)))
 	{
 		bonuses += value;
 	}

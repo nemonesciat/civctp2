@@ -1,4 +1,4 @@
-# Empire traits and cultures (draft for review)
+# Empire traits and cultures
 
 Until now all 71 empires played the same: the empire data has bonus fields, but
 none was set. This draft gives every empire its own traits, makes the seven
@@ -7,10 +7,11 @@ balance pass; the benchmark will check that no empire runs away or falls behind.
 
 ## Trait kinds and their cost
 
-Each empire gets about **20 points** of traits; the famous, historically most
-successful empires get their best-known strength and about **24**. Points keep
+The great empires of history get about **65 points** of traits, the major
+empires about **25**, the minor nations about **12** (see Empires). Points keep
 the totals comparable: a trait that helps all game long costs more than a
-narrow one.
+narrow one. Food costs most: in the benchmark it was worth about three times
+production.
 
 | Code | Trait | Effect | Points |
 |------|-------|--------|-------:|
@@ -30,6 +31,23 @@ narrow one.
 P, F, T and S are new as percentages (the old fields add a flat amount per city,
 which is huge on turn 1 and nothing by turn 200). W and U are new; H, L, N, A,
 HP and B use fields the engine already has.
+
+## The setting (Rules screen)
+
+"Empire traits" on the Rules screen of a new game:
+
+- **Historical** (default): every empire plays with its own traits.
+- **Shuffled**: at the start every empire gets the traits of another empire of
+  the same tier (great, major, minor), so a game is as strong as usual but who
+  has what is a surprise.
+- **Wild**: every empire gets the traits of any other empire; a minor nation
+  may get a great empire's traits.
+- **Off**: no traits, as in the original game.
+
+The setting and the shuffle are saved with the game. Culture (city bonuses,
+occupation, kinship) always stays with the empire's own culture. The Players
+screen shows the traits of the empire chosen last, or that they are shuffled
+or off.
 
 ## Cultures
 
@@ -57,93 +75,106 @@ and relations terms (years of peace, trade, common enemies).
 
 ## Empires
 
-Points in brackets. Barbarians get no traits.
+Points in brackets. Barbarians get no traits. Three tiers: the great empires of
+history get about 65 points and the strongest kinds of trait (food, production,
+wonders), the major empires about 25 (food at most +5%), the minor nations
+about 12, as flavour (trade, attack, hardy units, content citizens).
 
-### Great empires (about 24)
-
-| Empire | Culture | Traits | Why |
-|--------|---------|--------|-----|
-| Romans | Mediterranean | P +10%, L +15%, U -25% (25) | Roads, legions, a state that fed its army |
-| Egyptians | African | W +35%, F +5% (28) | Pyramids and temples; the Nile |
-| Chinese | Far Eastern | S +10%, F +5%, W +10% (25) | Inventions, rice, the Great Wall |
-| Greeks | Mediterranean | S +15%, H (23) | Philosophy and democracy |
-| Persians | Middle Eastern | T +15%, H (23) | Royal Road; tolerant rule |
-| Mongols | Middle Eastern | L +20%, U -50% (24) | Horse archers living off the land |
-| English | Northern European | N +15%, B, T +10% (25) | Navy and trading empire |
-| Americans | Western | P +10%, T +10%, A +10% (24) | Industry, commerce, air power |
-| Arabians | Middle Eastern | S +15%, T +10%, P +5% (30) | Golden age of science; caravans |
-| Spaniards | Mediterranean | T +15%, N +10%, P +5% (26) | New World gold, galleons, tercios |
-
-### Other empires (about 20)
+### Great empires (about 65)
 
 | Empire | Culture | Traits | Why |
 |--------|---------|--------|-----|
-| Aborigine | Far Eastern | F +5%, HP (16) | Living off a hard land |
-| Argentinians | Western | F +8%, T +5% (21) | Pampas grain and beef |
-| Armenians | Mediterranean | T +10%, HP (16) | Traders of the crossroads, mountain folk |
-| Assyrians | Middle Eastern | L +15%, P +5%, U -25% (20) | The first professional army |
-| Australians | Western | F +5%, P +10% (20) | Farms and mines |
-| Austrians | Western | S +10%, H (18) | Vienna's science and music |
-| Aztecs | American | L +15%, F +5% (19) | Jaguar warriors; chinampas |
-| Babylonians | Middle Eastern | S +15%, W +10% (20) | Astronomy; the hanging gardens |
-| Bantus | American | F +8%, P +5% (21) | Farming peoples who spread across Africa |
-| Brazilians | Western | F +5%, T +10% (20) | Plantations and ports |
-| Byzantines | Mediterranean | T +10%, W +15%, HP (24) | Constantinople's trade; Hagia Sophia; walls |
-| Canadians | Western | F +5%, H (18) | Prairie grain; peaceful |
-| Carthaginians | Mediterranean | T +15%, N +10% (21) | Merchant republic and fleet |
+| Americans | Western | P +15%, T +15%, F +15%, A +15% (66) | Industry, commerce, farms, air power |
+| Arabians | Middle Eastern | S +20%, T +15%, F +15%, P +5% (70) | Golden age of science; caravans |
+| Chinese | Far Eastern | F +15%, S +15%, W +20%, P +5% (60) | Rice, inventions, the Great Wall |
+| Egyptians | African | W +50%, F +15%, P +5% (60) | Pyramids and temples; the Nile |
+| English | Northern European | N +20%, B, T +15%, F +15%, P +5% (68) | Navy and trading empire |
+| French | Western | T +15%, S +10%, F +15%, W +10%, H (68) | Culture, wealth, farms, cathedrals |
+| Germans | Northern European | P +20%, L +15%, F +15%, S +5% (64) | Industry, armies, science |
+| Greeks | Mediterranean | F +15%, S +20%, W +15%, H (66) | Philosophy, democracy, temples |
+| Japanese | Far Eastern | P +15%, L +15%, F +15%, HP (60) | Craftsmanship and samurai |
+| Mongols | Middle Eastern | L +25%, U -50%, F +15%, P +10% (67) | Horse archers living off the land |
+| Persians | Middle Eastern | F +15%, T +20%, P +10%, H (68) | Royal Road; tolerant rule |
+| Romans | Mediterranean | F +15%, P +15%, W +10%, L +15%, U -25% (65) | Roads, aqueducts, legions, a state that fed its army |
+| Russians | Middle Eastern | F +15%, P +10%, U -25%, HP (52) | Vast lands, huge armies, winters |
+| Spaniards | Mediterranean | T +20%, N +15%, F +15%, P +10% (69) | New World gold and galleons |
+
+### Major empires (about 25)
+
+| Empire | Culture | Traits | Why |
+|--------|---------|--------|-----|
+| Assyrians | Middle Eastern | L +15%, P +10%, U -25% (25) | The first professional army |
+| Austrians | Western | S +10%, H, P +5% (23) | Vienna's science and music |
+| Aztecs | American | L +15%, F +5%, P +5% (24) | Jaguar warriors; chinampas |
+| Babylonians | Middle Eastern | S +15%, W +10%, P +5% (25) | Astronomy; the hanging gardens |
+| Byzantines | Mediterranean | T +10%, W +15%, HP, P +5% (28) | Constantinople's trade; Hagia Sophia; walls |
+| Carthaginians | Mediterranean | T +15%, N +10%, P +5% (26) | Merchant republic and fleet |
+| Dutch | Western | T +20%, N +5%, P +5% (28) | Merchants and the first stock market |
+| Ethiopians | Middle Eastern | H, HP, F +3%, P +5% (25) | Never conquered |
+| Han | Far Eastern | T +10%, S +10%, P +5% (25) | The Silk Road; paper |
+| Hebrews | Middle Eastern | S +10%, H, P +5% (23) | Learning and faith |
+| Hittites | Middle Eastern | L +15%, P +15% (24) | Iron and chariots |
+| Incans | American | P +15%, W +10%, F +3% (26) | Terraces and Machu Picchu |
+| Indians | Middle Eastern | F +5%, S +5%, H, P +5% (28) | Fertile plains, mathematics, faith |
+| Italians | Mediterranean | T +10%, S +10%, P +5% (25) | Banking and the Renaissance |
+| Khmer | Middle Eastern | W +20%, F +5%, P +5% (25) | Angkor Wat; rice |
+| Koreans | Far Eastern | S +10%, N +15%, P +5% (24) | Printing; turtle ships |
+| Macedonians | Mediterranean | L +20%, S +5%, P +5% (22) | Phalanx and Alexander |
+| Malians | African | T +25%, P +5% (30) | Gold of Mansa Musa |
+| Mayans | American | S +15%, W +10%, P +5% (25) | Calendar and pyramids |
+| Phoenicians | Mediterranean | T +15%, B, P +5% (26) | Traders and sailors of the ancient world |
+| Poles | Northern European | L +15%, H, P +5% (22) | Winged hussars |
+| Portuguese | Western | B, N +10%, T +10%, P +5% (27) | Explorers and spice routes |
+| Sumerians | Middle Eastern | F +5%, S +10%, P +5% (25) | First cities and writing |
+| Swedes | Northern European | L +10%, P +15%, S +5% (26) | Iron and discipline |
+| Thai | Far Eastern | F +5%, H, P +5% (23) | Rice and independence |
+| Turks | Middle Eastern | L +10%, P +15%, W +10% (26) | Janissaries; mosques |
+| Vikings | Northern European | N +15%, L +15%, P +10% (28) | Longships and raids |
+| Zulus | Western | L +20%, U -25%, P +5% (23) | Impi regiments |
+
+### Minor nations (about 12)
+
+| Empire | Culture | Traits | Why |
+|--------|---------|--------|-----|
+| Aborigine | Far Eastern | HP, F +3% (12) | Living off a hard land |
+| Argentinians | Western | T +5%, H (13) | Pampas grain and beef |
+| Armenians | Mediterranean | T +5%, HP (11) | Traders of the crossroads, mountain folk |
+| Australians | Western | P +5%, HP (11) | Farms and mines |
+| Bantus | American | P +5%, H (13) | Farming peoples who spread across Africa |
+| Brazilians | Western | T +10% (10) | Plantations and ports |
+| Canadians | Western | H, T +5% (13) | Prairie grain; peaceful |
 | Celts | Northern European | L +10%, H (14) | Fierce warriors, strong clans |
-| Cubans | Western | F +5%, H (18) | Sugar and spirit |
-| Dutch | Western | T +20%, N +5% (23) | Merchants and the first stock market |
-| Ethiopians | Middle Eastern | H, HP, F +3% (20) | Never conquered |
-| Etruscans | Mediterranean | P +10%, T +10% (20) | Metalwork and trade |
-| French | Western | T +10%, S +5%, H (23) | Culture and wealth |
-| Germans | Northern European | P +15%, L +10% (21) | Industry and armies |
-| Han | Far Eastern | T +10%, S +10% (20) | The Silk Road; paper |
-| Harappans | Middle Eastern | F +5%, P +10% (20) | Planned cities with granaries |
-| Hebrews | Middle Eastern | S +10%, H (18) | Learning and faith |
-| Hittites | Middle Eastern | L +15%, P +10% (19) | Iron and chariots |
-| Incans | American | P +10%, W +10%, F +3% (21) | Terraces and Machu Picchu |
-| Indians | Middle Eastern | F +5%, S +5%, H (23) | Fertile plains, mathematics, faith |
-| Indonesians | Far Eastern | T +15%, N +5% (18) | Spice trade |
-| Irish | Northern European | H, F +5% (18) | Monasteries and farms |
-| Italians | Mediterranean | T +10%, S +10% (20) | Banking and the Renaissance |
-| Jamaicans | Northern European | T +10%, H, N +5% (21) | Sugar trade; island spirit |
-| Japanese | Far Eastern | L +10%, P +10%, HP (22) | Samurai and craftsmanship |
-| Khmer | Middle Eastern | W +20%, F +5% (20) | Angkor Wat; rice |
-| Koreans | Far Eastern | S +10%, N +15% (19) | Printing; turtle ships |
-| Kurds | Middle Eastern | HP, L +10%, F +3% (18) | Mountain fighters |
-| Kushites | Middle Eastern | P +10%, L +10% (16) | Iron smelting; archers |
-| Lycians | Mediterranean | T +10%, N +10% (16) | Seafaring league |
-| Macedonians | Mediterranean | L +20%, S +5% (17) | Phalanx and Alexander |
-| Malians | African | T +25% (25) | Gold of Mansa Musa |
-| Mayans | American | S +15%, W +10% (20) | Calendar and pyramids |
-| Mexicans | American | F +5%, T +10% (20) | Maize and silver |
-| Minoans | Mediterranean | T +10%, N +10%, B (22) | Sea kings of Crete |
-| Native Americans | American | F +5%, L +10% (16) | Hunters and farmers |
-| Nicaraguans | African | F +5%, H (18) | Fertile volcanic land |
-| Nigerians | African | F +5%, T +10% (20) | Farming and markets |
+| Cubans | Western | H, T +5% (13) | Sugar and spirit |
+| Etruscans | Mediterranean | P +5%, T +5% (10) | Metalwork and trade |
+| Harappans | Middle Eastern | P +5%, F +3% (11) | Planned cities with granaries |
+| Indonesians | Far Eastern | T +10%, N +5% (13) | Spice trade |
+| Irish | Northern European | H, F +3% (14) | Monasteries and farms |
+| Jamaicans | Northern European | T +5%, H (13) | Sugar trade; island spirit |
+| Kurds | Middle Eastern | HP, L +10% (12) | Mountain fighters |
+| Kushites | Middle Eastern | L +10%, P +5% (11) | Iron smelting; archers |
+| Lycians | Mediterranean | T +5%, N +10% (11) | Seafaring league |
+| Mexicans | American | T +5%, F +3% (11) | Maize and silver |
+| Minoans | Mediterranean | T +5%, B (11) | Sea kings of Crete |
+| Native Americans | American | L +10%, F +3% (12) | Hunters and farmers |
+| Nicaraguans | African | H, T +3% (11) | Fertile volcanic land |
+| Nigerians | African | T +5%, F +3% (11) | Farming and markets |
 | Nubians | African | L +10%, W +10% (11) | Archers; their own pyramids |
-| Phoenicians | Mediterranean | T +15%, B (21) | Traders and sailors of the ancient world |
-| Poles | Northern European | L +15%, H (17) | Winged hussars |
-| Polynesians | Far Eastern | B, N +10%, F +5% (22) | Ocean navigators |
-| Portuguese | Western | B, N +10%, T +10% (22) | Explorers and spice routes |
-| Russians | Middle Eastern | P +10%, U -25%, HP (22) | Vast resources, huge armies, winters |
-| Scots | Northern European | HP, S +10%, P +5% (21) | Highlanders; the Enlightenment |
-| Shang | Far Eastern | P +10%, W +10% (15) | Bronze casting |
-| Slavs | Northern European | F +5%, HP (16) | Farmers of the great plains |
-| Sumerians | Middle Eastern | F +5%, S +10% (20) | First cities and writing |
-| Swedes | Northern European | L +10%, P +10%, S +5% (21) | Iron and discipline |
-| Thai | Far Eastern | F +8%, H (24) | Rice and independence |
-| Turks | Middle Eastern | L +10%, P +10%, W +10% (21) | Janissaries; mosques |
-| Vikings | Northern European | N +15%, L +15%, P +5% (23) | Longships and raids |
-| Welsh | Northern European | L +10%, P +5%, HP (17) | Longbows; mines |
+| Polynesians | Far Eastern | B, N +10% (12) | Ocean navigators |
+| Scots | Northern European | HP, S +5% (11) | Highlanders; the Enlightenment |
+| Shang | Far Eastern | P +5%, W +10% (10) | Bronze casting |
+| Slavs | Northern European | HP, F +3% (12) | Farmers of the great plains |
+| Welsh | Northern European | L +10%, HP (12) | Longbows; mines |
 | Yamato | Far Eastern | L +10%, H (14) | Early Japanese warrior state |
-| Zulus | Western | L +20%, U -25% (18) | Impi regiments |
-
-The 11, 14 and 15 point empires (Nubians, Celts, Yamato, Shang) will get a small
-second trait once the benchmark shows where they stand.
 
 ## Balance checks
+
+Tiers (December 2026, 72 games from random-empire starts, score against the
+game's mean): great empires 1.05, major 0.84, minor 0.73; a great empire has
+the best AI score in 31% of games while great empires hold 18% of the AI
+slots (minor nations: 26% of wins, 40% of slots). Without traits the great
+empires did worst (0.91): many have warlike AI personalities.
+
+Earlier, with about equal points for every empire:
 
 December 2026, 96 games from 72 start saves with random empires (each empire's
 final score against the mean of its game, with and without traits): food was

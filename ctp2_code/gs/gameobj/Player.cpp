@@ -136,6 +136,7 @@
 
 #include "c3.h"
 #include "spectator.h"              // spectator_IsPlayer
+#include <vector>
 #include "player.h"
 
 #include "AchievementTracker.h"
@@ -8928,46 +8929,110 @@ sint32 Player::CountCityHappiness(sint32 &rioting, sint32 &content, sint32 &happ
 // Remark(s)  : -
 //
 //----------------------------------------------------------------------------
+//----------------------------------------------------------------------------
+//
+// Name       : Player::GetTraitsCiv
+//
+// Description: The empire whose traits empire civ plays with in this game,
+//              by the game's empire traits setting: its own (historical),
+//              none (off: the barbarians' record, which has no traits), or
+//              another one by a permutation made from the game's trait seed
+//              (shuffled: within the empire's tier, wild: among all).
+//
+//----------------------------------------------------------------------------
+sint32 Player::GetTraitsCiv(sint32 civ)
+{
+	sint32 const mode = g_theGameSettings ? g_theGameSettings->GetEmpireTraits() : EMPIRE_TRAITS_HISTORICAL;
+	sint32 const count = g_theCivilisationDB->NumRecords();
+	if (civ <= 0 || civ >= count)
+		return civ;
+
+	if (mode == EMPIRE_TRAITS_OFF)
+		return 0;
+	if (mode != EMPIRE_TRAITS_SHUFFLED && mode != EMPIRE_TRAITS_WILD)
+		return civ;
+
+	// The permutation, made again when the seed, mode or database changes.
+	static std::vector<sint32> s_traitsOf;
+	static sint32 s_seed = -1, s_mode = -1;
+	sint32 const seed = g_theGameSettings->GetTraitSeed();
+	if (seed != s_seed || mode != s_mode || static_cast<sint32>(s_traitsOf.size()) != count)
+	{
+		s_seed = seed;
+		s_mode = mode;
+		s_traitsOf.assign(count, 0);
+		for (sint32 c = 0; c < count; ++c) s_traitsOf[c] = c;
+
+		// Groups that swap among themselves: tiers, or all empires.
+		uint32 state = 0x9E3779B9u ^ static_cast<uint32>(seed) * 2654435761u;
+		for (sint32 tier = 0; tier <= 3; ++tier)
+		{
+			std::vector<sint32> group;
+			for (sint32 c = 1; c < count; ++c)
+			{
+				sint32 const t = g_theCivilisationDB->Get(c)->GetTraitTier();
+				if (mode == EMPIRE_TRAITS_WILD ? tier == 0 : t == tier)
+					group.push_back(c);
+			}
+			std::vector<sint32> shuffled(group);
+			for (size_t i = shuffled.size(); i > 1; --i)
+			{
+				state = state * 1664525u + 1013904223u;
+				size_t const j = (state >> 8) % i;
+				std::swap(shuffled[i - 1], shuffled[j]);
+			}
+			for (size_t i = 0; i < group.size(); ++i)
+				s_traitsOf[group[i]] = shuffled[i];
+		}
+	}
+	return s_traitsOf[civ];
+}
+
+CivilisationRecord const * Player::GetTraitsRecord() const
+{
+	return g_theCivilisationDB->Get(GetTraitsCiv(m_civilisation->GetCivilisation()), m_government_type);
+}
+
 sint32 Player::CityHappinessIncrease() const
 {
-	return g_theCivilisationDB->Get(m_civilisation->GetCivilisation(), m_government_type)->GetHappyInc();
+	return GetTraitsRecord()->GetHappyInc();
 }
 
 sint32 Player::CivHappinessIncrease() const
 {
-	return g_theCivilisationDB->Get(m_civilisation->GetCivilisation(), m_government_type)->GetHappyInc();
+	return GetTraitsRecord()->GetHappyInc();
 
 }
 
 sint32 Player::CivProductionBonus() const
 {
-	return g_theCivilisationDB->Get(m_civilisation->GetCivilisation(), m_government_type)->GetProductionBonus();
+	return GetTraitsRecord()->GetProductionBonus();
 }
 
 sint32 Player::CivFoodBonus() const
 {
-	return g_theCivilisationDB->Get(m_civilisation->GetCivilisation(), m_government_type)->GetFoodBonus();
+	return GetTraitsRecord()->GetFoodBonus();
 }
 
 sint32 Player::CivCommerceBonus() const
 {
-	return g_theCivilisationDB->Get(m_civilisation->GetCivilisation(), m_government_type)->GetCommerceBonus();
+	return GetTraitsRecord()->GetCommerceBonus();
 }
 
 sint32 Player::CivScienceBonus() const
 {
-	return g_theCivilisationDB->Get(m_civilisation->GetCivilisation(), m_government_type)->GetScienceBonus();
+	return GetTraitsRecord()->GetScienceBonus();
 }
 
 sint32 Player::CivBoatBonus() const
 {
-	return g_theCivilisationDB->Get(m_civilisation->GetCivilisation(), m_government_type)->GetIncreaseBoatMovement();
+	return GetTraitsRecord()->GetIncreaseBoatMovement();
 }
 
 sint32 Player::CivHpBonus() const
 {
 	// Replace this with GetCivDBRec
-	return g_theCivilisationDB->Get(m_civilisation->GetCivilisation(), m_government_type)->GetIncreaseHp();
+	return GetTraitsRecord()->GetIncreaseHp();
 }
 
 sint16 Player::GetCargoCapacity() const

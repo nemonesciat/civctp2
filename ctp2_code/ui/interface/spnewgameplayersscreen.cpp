@@ -55,6 +55,7 @@
 #include "c3ui.h"
 #include "CivilisationRecord.h"         // g_theCivilisationDB
 #include "DifficultyRecord.h"          // g_theDifficultyDB
+#include "GameSettings.h"              // EMPIRE_TRAITS_...
 #include "colorset.h"                   // g_colorSet
 #include "ctp2_button.h"
 #include "ctp2_dropdown.h"
@@ -101,6 +102,8 @@ ctp2_Button *       s_prev                = NULL;
 ctp2_Button *       s_next                = NULL;
 ctp2_Button *       s_allRandom           = NULL;
 c3_Static *         s_page                = NULL;
+c3_Static *         s_traits              = NULL; // the traits of the last empire chosen
+sint32              s_traitsSlot          = 0;    // its slot (0: the human's)
 
 sint32              s_maxPlayers          = 0;
 sint32              s_firstSlot           = 1;    // the slot of the first row
@@ -269,6 +272,65 @@ void SetShown(T * control, bool show)
 	if (show) control->Show(); else control->Hide();
 }
 
+// One trait for the traits line: its name and value.
+void AddTrait(MBCHAR * text, size_t size, MBCHAR const * id, double value, bool percent)
+{
+	if (value == 0.0) return;
+	size_t const used = strlen(text);
+	snprintf(text + used, size - used, percent ? "%s%s %+d%%" : "%s%s",
+	         used ? ", " : "", Text(id), static_cast<int>(value * 100.0 + (value > 0 ? 0.5 : -0.5)));
+}
+
+// The traits line: the traits of the empire chosen in the last row changed
+// (doc/EMPIRE_TRAITS.md), or what the Rules screen setting does to them.
+void UpdateTraits()
+{
+	if (!s_traits) return;
+
+	sint32 const mode = g_theProfileDB->GetEmpireTraits();
+	sint32 const civ  = (s_traitsSlot <= 0 || s_traitsSlot == HumanSlot())
+	                    ? g_theProfileDB->GetCivIndex() : g_theProfileDB->GetSlotCiv(s_traitsSlot);
+
+	MBCHAR text[512];
+	text[0] = 0;
+	if (mode == EMPIRE_TRAITS_OFF)
+	{
+		snprintf(text, sizeof(text), "%s", Text("str_ldl_SPNGPS_TraitsOff"));
+	}
+	else if (mode == EMPIRE_TRAITS_SHUFFLED || mode == EMPIRE_TRAITS_WILD)
+	{
+		snprintf(text, sizeof(text), "%s", Text("str_ldl_SPNGPS_TraitsShuffled"));
+	}
+	else if (civ <= 0 || civ >= g_theCivilisationDB->NumRecords())
+	{
+		snprintf(text, sizeof(text), "%s", Text("str_ldl_SPNGPS_TraitsRandom"));
+	}
+	else
+	{
+		CivilisationRecord const * rec = g_theCivilisationDB->Get(civ);
+		MBCHAR list[400];
+		list[0] = 0;
+		double v = 0.0;
+		AddTrait(list, sizeof(list), "str_ldl_SPNGPS_TraitProduction", rec->GetProductionPercent(), true);
+		AddTrait(list, sizeof(list), "str_ldl_SPNGPS_TraitFood",       rec->GetFoodPercent(), true);
+		AddTrait(list, sizeof(list), "str_ldl_SPNGPS_TraitTrade",      rec->GetCommercePercent(), true);
+		AddTrait(list, sizeof(list), "str_ldl_SPNGPS_TraitScience",    rec->GetSciencePercent(), true);
+		AddTrait(list, sizeof(list), "str_ldl_SPNGPS_TraitWonders",    rec->GetWonderPercent(), true);
+		if (rec->GetOffenseBonusLand(v))  AddTrait(list, sizeof(list), "str_ldl_SPNGPS_TraitLand", v, true);
+		if (rec->GetOffenseBonusWater(v)) AddTrait(list, sizeof(list), "str_ldl_SPNGPS_TraitNaval", v, true);
+		if (rec->GetOffenseBonusAir(v))   AddTrait(list, sizeof(list), "str_ldl_SPNGPS_TraitAir", v, true);
+		AddTrait(list, sizeof(list), "str_ldl_SPNGPS_TraitUpkeep",     -rec->GetMilitaryUpkeepReduction(), true);
+		if (rec->GetHappyInc() > 0)            AddTrait(list, sizeof(list), "str_ldl_SPNGPS_TraitContent", 1.0, false);
+		if (rec->GetIncreaseHp() > 0)          AddTrait(list, sizeof(list), "str_ldl_SPNGPS_TraitHardy", 1.0, false);
+		if (rec->GetIncreaseBoatMovement() > 0) AddTrait(list, sizeof(list), "str_ldl_SPNGPS_TraitSeafarers", 1.0, false);
+
+		snprintf(text, sizeof(text), Text("str_ldl_SPNGPS_Traits"),
+		         g_theStringDB->GetNameStr(rec->GetPluralCivName()), list[0] ? list : "-");
+	}
+	s_traits->SetText(text);
+	s_traits->ShouldDraw();
+}
+
 // Shows the rows of the current page from the profile's choices.
 void UpdateRows()
 {
@@ -368,6 +430,8 @@ void UpdateRows()
 	}
 	SetShown(s_allRandom, s_showRows);
 	for (int h = 0; h < k_HEADERS; ++h) SetShown(s_headers[h], s_showRows);
+	SetShown(s_traits, s_showRows);
+	UpdateTraits();
 
 	s_updating = false;
 }
@@ -394,6 +458,7 @@ void EmpireSelect(aui_Control * control, uint32 action, uint32 data, Cookie cook
 		}
 	}
 	g_theProfileDB->SetSlotCiv(slot, civ);
+	s_traitsSlot = slot;
 	UpdateRows();
 }
 
@@ -667,6 +732,9 @@ AUI_ERRCODE spnewgameplayersscreen_Initialize( aui_Control::ControlActionCallbac
 		if (s_prev) s_prev->SetText("<");
 		if (s_next) s_next->SetText(">");
 		s_page = NewStatic(windowBlock, "PageText");
+		s_traits = NewStatic(windowBlock, "TraitsText");
+		if (s_traits) s_spNewGamePlayersScreen->AddControl(s_traits);
+		s_traitsSlot = 0;
 		s_spNewGamePlayersScreen->AddControl(s_prev);
 		s_spNewGamePlayersScreen->AddControl(s_next);
 		s_spNewGamePlayersScreen->AddControl(s_allRandom);
@@ -718,6 +786,7 @@ void spnewgameplayersscreen_Cleanup()
 		CleanupControl(s_next);
 		CleanupControl(s_allRandom);
 		CleanupControl(s_page);
+		CleanupControl(s_traits);
 
 		if (g_c3ui)
 		{
