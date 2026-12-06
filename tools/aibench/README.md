@@ -23,6 +23,8 @@ turn, and compares two sets of games, so that AI changes can be measured.
   | `framedump:<prefix>` | the Pause key saves the frame at its real resolution as `<prefix>NNN.bmp` |
   | `mapshots` | with `framedump`: a scripted tour of the map (every zoom level dumped, a tile picking check, a pan timing), then quit; log in `<prefix>log.txt` (see doc/HIGHRES.md, HD terrain) |
   | `uishots` | with `framedump`: frame dumps of the control panel with a unit selected and of Great Library pages (the unit, a building, a wonder, an advance), the city window and a message box, then quit; log in `<prefix>log.txt` (see doc/HIGHRES.md, HD map icons) |
+  | `optionsshots[:click]` | with `framedump`: from the main menu opens Options and each of its screens and closes them, eight times, logging each step; `:click` clicks the buttons through SDL mouse events |
+  | `menubarshots` | with `framedump` and a loaded game (`-lsaves/<save>.c2g`): clicks the top menu bar buttons through SDL mouse events (twice, then the map, then another button) and checks which menus are open; `result: N of M checks passed` in `<prefix>log.txt` |
   | `menushots` | with `framedump`: frame dumps of the main menu and of a message box over it, then quit (no save needed; add `nointromovie`); see doc/HIGHRES.md, Text |
   | `roundshots:<n>` | with `aibench` and `framedump`: every n-th round, hold the game and dump the frame as the game's own redraws left it, then again after a full redraw (`Refresh`); the two must be identical (checks `TiledMap::RedrawTile`, see doc/HIGHRES.md, HD terrain) |
   | `cursordump:<folder>` | save every mouse cursor at every size (`CursorScale` 75, 100, 150) as a BMP to `<folder>` (works without the benchmark too; see `doc/HIGHRES.md`) |
