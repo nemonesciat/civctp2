@@ -81,6 +81,7 @@
 #include "MessageBoxDialog.h"       // uishots, menushots
 #include "radarwindow.h"            // g_radarWindow (mapshots)
 #include "ctp2_Window.h"
+#include "AgreementMatrix.h"          // aibench CSV: alliances, pacts, wars
 #include "Diffcly.h"                 // diffutil_GetPlayerLevel
 #include "Diplomat.h"                // aibench log: personalities
 #include "spnewgamewindow.h"       // setupshots: the new game screens
@@ -329,7 +330,8 @@ namespace
 			if (s_csv)
 			{
 				fprintf(s_csv, "turn,rel_turn,player,civ,alive,score,cities,population,advances,"
-				               "gold,military,units,units_lost,knowledge,land,turn_ms\n");
+				               "gold,military,units,units_lost,knowledge,land,turn_ms,"
+				               "alliances,pacts,wars,power,fears,best_regard,peace,embassies\n");
 				fflush(s_csv);
 			}
 			else
@@ -1760,7 +1762,29 @@ void aibench_NewYear()
 					if (player->m_advances->HasAdvance(a)) ++advances;
 				}
 
-				fprintf(s_csv, "%d,%d,%d,%s,1,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u\n",
+				// Diplomacy: alliances, military pacts and wars with living
+				// players, and the power diplomacy sees (GetDiplomaticPower).
+				sint32 alliances = 0;
+				sint32 pacts     = 0;
+				sint32 wars      = 0;
+				sint32 bestRegard = 0;   // highest effective regard for a met player
+				sint32 peace      = 0;
+				sint32 embassies  = 0;   // with living players
+				for (sint32 j = 1; j < k_MAX_PLAYERS; ++j)
+				{
+					if (j == i || !g_player[j] || g_player[j]->IsDead()) continue;
+					if (player->HasContactWith(j))
+					{
+						bestRegard = std::max<sint32>(bestRegard, Diplomat::GetDiplomat(i).GetEffectiveRegard(j));
+					}
+					if (AgreementMatrix::s_agreements.HasAgreement(i, j, PROPOSAL_TREATY_ALLIANCE))      ++alliances;
+					if (AgreementMatrix::s_agreements.HasAgreement(i, j, PROPOSAL_TREATY_MILITARY_PACT)) ++pacts;
+					if (AgreementMatrix::s_agreements.HasAgreement(i, j, PROPOSAL_TREATY_DECLARE_WAR))   ++wars;
+					if (AgreementMatrix::s_agreements.HasAgreement(i, j, PROPOSAL_TREATY_PEACE))         ++peace;
+					if (player->HasEmbassyWith(j))                                                     ++embassies;
+				}
+
+				fprintf(s_csv, "%d,%d,%d,%s,1,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%u,%d,%d,%d,%d,%d,%d,%d,%d\n",
 				        round, rel, i, name,
 				        player->m_score->GetTotalScore(),
 				        player->m_all_cities->Num(),
@@ -1772,12 +1796,17 @@ void aibench_NewYear()
 				        s_unitsLost[i],
 				        player->GetKnowledgeStrength(),
 				        player->GetLandArea(),
-				        turnMs);
+				        turnMs,
+				        alliances, pacts, wars,
+				        static_cast<sint32>(player->GetDiplomaticPower()),
+				        // the runaway leader it fears, 0 if none
+				        std::max<sint32>(0, Diplomat::GetDiplomat(i).GetPowerLeader()),
+				        bestRegard, peace, embassies);
 			}
 			else
 			{
 				sint32 const score = (player && player->m_score) ? player->m_score->GetTotalScore() : 0;
-				fprintf(s_csv, "%d,%d,%d,%s,0,%d,0,0,0,0,0,0,%d,0,0,%u\n",
+				fprintf(s_csv, "%d,%d,%d,%s,0,%d,0,0,0,0,0,0,%d,0,0,%u,0,0,0,0,0,0,0,0\n",
 				        round, rel, i, name, score, s_unitsLost[i], turnMs);
 			}
 		}
@@ -1787,6 +1816,43 @@ void aibench_NewYear()
 	if (s_testFile[0])
 	{
 		Log("new round %d (%d played) after player %d's turn", round, rel, s_lastPlayer);
+	}
+
+	// Every 25 rounds: proposals by type so far, considered / sent / agreed.
+	if (rel > 0 && rel % 25 == 0)
+	{
+		for (sint32 t = PROPOSAL_NONE + 1; t < PROPOSAL_MAX; ++t)
+		{
+			sint32 const * stat = Diplomat::s_proposalStats[t];
+			if (stat[Diplomat::STAT_CONSIDERED] || stat[Diplomat::STAT_SENT] || stat[Diplomat::STAT_AGREED])
+			{
+				Log("proposals %s: considered %d sent %d agreed %d", s_proposalNames[t].c_str(),
+				    stat[Diplomat::STAT_CONSIDERED], stat[Diplomat::STAT_SENT], stat[Diplomat::STAT_AGREED]);
+			}
+		}
+	}
+
+	// Every 25 rounds: how each player regards the others it has met, by
+	// kind of regard event (aibench log), to see what drives AI diplomacy.
+	if (rel > 0 && rel % 25 == 0)
+	{
+		for (sint32 i = 1; i < k_MAX_PLAYERS; ++i)
+		{
+			if (!g_player[i] || g_player[i]->IsDead()) continue;
+			Diplomat & diplomat = Diplomat::GetDiplomat(i);
+			for (sint32 j = 1; j < k_MAX_PLAYERS; ++j)
+			{
+				if (j == i || !g_player[j] || g_player[j]->IsDead() || !g_player[i]->HasContactWith(j)) continue;
+				Log("regard %d->%d: effective %d trust %d base %d | power %d safety %d diplomacy %d gold %d knowledge %d production %d",
+				    i, j, diplomat.GetEffectiveRegard(j), diplomat.GetTrust(j), diplomat.GetBaseRegard(j),
+				    diplomat.GetPublicRegard(j, REGARD_EVENT_MILITARY_POWER),
+				    diplomat.GetPublicRegard(j, REGARD_EVENT_MILITARY_SAFETY),
+				    diplomat.GetPublicRegard(j, REGARD_EVENT_DIPLOMACY),
+				    diplomat.GetPublicRegard(j, REGARD_EVENT_GOLD),
+				    diplomat.GetPublicRegard(j, REGARD_EVENT_KNOWLEDGE),
+				    diplomat.GetPublicRegard(j, REGARD_EVENT_PRODUCTION));
+			}
+		}
 	}
 	else if (rel % 10 == 0)
 	{

@@ -98,9 +98,22 @@ Improve the experience, or build a new one on this foundation. Candidates:
         the game's level. Map size and world shape are lists on the new game
         screen instead of two popups. Also fixed: a white bar on the new game
         screen at UIScale 2, and "most empires at once" turning 0 into 1.
-  - [ ] Next, asked for: diplomacy by real and perceived power, AIs allying against a
-        runaway leader, wonders when resources are spare, and difficulty bonuses
-        spent well. Translations of the new setup texts (English for now).
+  - [x] AI diplomacy by power: AIs had no diplomacy with each other at all (no pact or
+        alliance in 42 benchmark games of 150 turns, peace almost never). Causes: a
+        cold war base regard of 300 between players who had never fought, an inverted
+        test that stopped peace offers after turn 19, and pacts and alliances needing
+        an embassy the AI never builds. Now: players who never fought start halfway to
+        neutral, regard grows with years of peace, trade and a common enemy, a peace
+        treaty stands in for the embassy, an outmatched AI accepts peace and
+        ceasefires, and AIs fear a runaway leader (the strongest player they know
+        with 1.25 times the next one's power) and side with the others against it.
+        Benchmark at turn 150: wars -19%, peace 0.24 per empire, the first alliances,
+        score +3.2%, advances +3.1%, knowledge +5.3%; military -8% and units lost
+        +17%. The benchmark CSV gained diplomacy columns (tools/aibench/diplomacy.py).
+  - [ ] Next, asked for: empire traits and culture (every empire its own bonuses,
+        cultures mattering for occupation and diplomacy), wonders when resources are
+        spare, and difficulty bonuses spent well. Translations of the new setup texts
+        (English for now).
   - Earlier: fixes for #233 (heal before attacking) and #180 (air fuel) made no
     measurable difference to AI strength, and #239 (razing) is unfinished; all three are
     parked on `feature/ai-gaps`. Next time, start from where the AI is weak (slow
