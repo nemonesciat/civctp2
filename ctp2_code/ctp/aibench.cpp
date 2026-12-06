@@ -77,6 +77,12 @@
 #include "WonderRecord.h"           // g_theWonderDB
 #include "greatlibrary.h"           // g_greatLibrary
 #include "screenutils.h"            // open_GreatLibrary
+#include "optionswindow.h"          // optionsshots
+extern OptionsWindow * g_optionsWindow;
+#include "graphicsscreen.h"
+#include "soundscreen.h"
+#include "musicscreen.h"
+#include "gameplayoptions.h"
 #include "citywindow.h"             // CityWindow (uishots)
 #include "MessageBoxDialog.h"       // uishots, menushots
 #include "radarwindow.h"            // g_radarWindow (mapshots)
@@ -121,6 +127,8 @@ bool g_uiShots          = false;
 bool g_hiddenWindow     = false;
 bool g_menuShots        = false;
 bool g_setupShots       = false;
+bool g_optionsShots     = false;
+static bool s_optionsShotsClick = false;  // optionsshots:click
 char g_cursorDumpFolder[_MAX_PATH] = "";
 
 namespace
@@ -660,6 +668,11 @@ void aibench_ParseCommandLine(const char * cmdLine)
 	if (GetOption(cmdLine, "menushots", value, sizeof(value)))
 	{
 		g_menuShots = true;
+	}
+	if (GetOption(cmdLine, "optionsshots", value, sizeof(value)))
+	{
+		g_optionsShots = true;
+		s_optionsShotsClick = (strstr(value, "click") != NULL);
 	}
 	if (GetOption(cmdLine, "setupshots", value, sizeof(value)))
 	{
@@ -1479,6 +1492,175 @@ void setupshots_Frame()
 	}
 }
 
+//----------------------------------------------------------------------------
+// optionsshots (with framedump:<prefix>): opens the Options screen from the
+// main menu as its button would, opens each of its screens with that
+// screen's own button and closes it again, closes Options, and does all of
+// it k_OS_CYCLES times, logging each step (flushed) to <prefix>log.txt so
+// that a crash shows the last step. Frame dumps in the first cycle only.
+//----------------------------------------------------------------------------
+namespace
+{
+	sint32 const k_OS_CYCLES = 8;
+	sint32 s_osStep  = 0;
+	sint32 s_osWait  = 0;
+	sint32 s_osCycle = 0;
+
+	// With optionsshots:click a button is clicked through SDL mouse events
+	// at its centre (as a player's click goes through the mouse code);
+	// else its action is called directly.
+	void OsClick(aui_Region * control)
+	{
+		sint32 x = control->Width() / 2;
+		sint32 y = control->Height() / 2;
+		for (aui_Region * r = control; r && r != g_c3ui; r = r->GetParent())
+		{
+			x += r->X();
+			y += r->Y();
+		}
+		MsLog("    click at %d,%d", x, y);
+
+		SDL_Event event;
+		memset(&event, 0, sizeof(event));
+		event.type = SDL_MOUSEMOTION;
+		event.motion.x = x;
+		event.motion.y = y;
+		SDL_PushEvent(&event);
+
+		memset(&event, 0, sizeof(event));
+		event.type = SDL_MOUSEBUTTONDOWN;
+		event.button.button = SDL_BUTTON_LEFT;
+		event.button.state  = SDL_PRESSED;
+		event.button.clicks = 1;
+		event.button.x = x;
+		event.button.y = y;
+		SDL_PushEvent(&event);
+
+		event.type = SDL_MOUSEBUTTONUP;
+		event.button.state = SDL_RELEASED;
+		SDL_PushEvent(&event);
+	}
+
+	void OsPress(char const * button)
+	{
+		aui_Control * control = static_cast<aui_Control *>(aui_Ldl::GetObject(button));
+		if (control && s_optionsShotsClick)
+			OsClick(control);
+		else if (control && control->GetActionFunc())
+			control->GetActionFunc()(control, AUI_BUTTON_ACTION_EXECUTE, 0, control->GetCookie());
+		else
+			MsLog("  no %s", button);
+	}
+	void OsCloseKeys()     { close_KeyMappingScreen(); }
+	void OsCloseLanguage() { close_LanguageScreen(); }
+	void OsCloseGraphics() { graphicsscreen_removeMyWindow(AUI_BUTTON_ACTION_EXECUTE); }
+	void OsCloseSound()    { soundscreen_removeMyWindow(AUI_BUTTON_ACTION_EXECUTE); }
+	void OsCloseMusic()    { musicscreen_removeMyWindow(AUI_BUTTON_ACTION_EXECUTE); }
+	void OsCloseGameplay() { gameplayoptions_removeMyWindow(AUI_BUTTON_ACTION_EXECUTE); }
+
+	struct OptionsShot
+	{
+		char const * name;
+		char const * button;
+		void      (* close)();
+	};
+	OptionsShot const s_optionsShots[] =
+	{
+		{ "options_graphics", "OptionsWindow.GraphicsButton", OsCloseGraphics },
+		{ "options_sound",    "OptionsWindow.SoundButton",    OsCloseSound },
+		{ "options_music",    "OptionsWindow.MusicButton",    OsCloseMusic },
+		{ "options_gameplay", "OptionsWindow.GamePlayButton", OsCloseGameplay },
+		{ "options_keys",     "OptionsWindow.KeyboardButton", OsCloseKeys },
+		{ "options_language", "OptionsWindow.LanguageButton", OsCloseLanguage },
+	};
+	sint32 const s_numOptionsShots = sizeof(s_optionsShots) / sizeof(s_optionsShots[0]);
+}
+
+void optionsshots_Frame()
+{
+	if (!g_optionsShots || !g_frameDumpPrefix[0] || !g_c3ui) return;
+	if (g_civApp && g_civApp->IsGameLoaded()) return;
+
+	if (s_osWait > 0)
+	{
+		--s_osWait;
+		return;
+	}
+
+	// Step 0: log and wait for the main menu; then per cycle: open Options,
+	// three steps per screen (open, dump, close), close Options.
+	if (s_osStep == 0)
+	{
+		char path[_MAX_PATH];
+		snprintf(path, sizeof(path), "%slog.txt", g_frameDumpPrefix);
+		s_msLog = fopen(path, "w");
+		MsLog("optionsshots");
+		s_osWait = 90;
+		s_osStep = 1;
+		return;
+	}
+
+	sint32 const perCycle = 2 + 3 * s_numOptionsShots;
+	sint32 const inCycle  = s_osStep - 1;
+	bool const   dumps    = (s_osCycle == 0);
+
+	if (inCycle == 0)
+	{
+		MsLog("cycle %d: open options", s_osCycle + 1);
+		OsPress("InitPlayWindow.OptionsButton");
+		if (!s_optionsShotsClick && (!g_optionsWindow || !g_c3ui->GetWindow(g_optionsWindow->Id())))
+		{
+			MsLog("  options button did not open it: opening it directly");
+			optionsscreen_displayMyWindow(0);
+		}
+		s_osWait = 20;
+	}
+	else if (inCycle <= 3 * s_numOptionsShots)
+	{
+		OptionsShot const & shot = s_optionsShots[(inCycle - 1) / 3];
+		switch ((inCycle - 1) % 3)
+		{
+		case 0:
+			if (inCycle == 1)
+			{
+				bool const open = g_optionsWindow && g_c3ui->GetWindow(g_optionsWindow->Id());
+				MsLog("  options %s", open ? "open" : "NOT OPEN");
+				if (dumps) UsDump("options");
+			}
+			MsLog("  open %s", shot.name);
+			OsPress(shot.button);
+			s_osWait = 20;
+			break;
+		case 1:
+			if (dumps) UsDump(shot.name);
+			s_osWait = 5;
+			break;
+		default:
+			MsLog("  close %s", shot.name);
+			shot.close();
+			s_osWait = 10;
+			break;
+		}
+	}
+	else
+	{
+		MsLog("  close options");
+		optionsscreen_removeMyWindow(AUI_BUTTON_ACTION_EXECUTE);
+		s_osWait = 20;
+		if (++s_osCycle == k_OS_CYCLES)
+		{
+			MsLog("done");
+			if (s_msLog) fclose(s_msLog);
+			s_msLog = NULL;
+			gDone = TRUE;
+			s_osStep = -1000000;
+			return;
+		}
+		s_osStep = 0;  // next cycle (step 1 below)
+	}
+	++s_osStep;
+}
+
 namespace
 {
 	void RoundShotStep(uint32 now)
@@ -1516,6 +1698,7 @@ void aibench_Frame()
 	uishots_Frame();
 	menushots_Frame();
 	setupshots_Frame();
+	optionsshots_Frame();
 	if (!s_enabled || s_finished) return;
 	if (!g_civApp || !g_civApp->IsGameLoaded() || !g_gevManager || !g_director || !g_selected_item)
 		return;

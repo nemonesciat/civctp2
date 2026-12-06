@@ -46,6 +46,11 @@
 //   setupshots             With framedump: frame dumps of the single player
 //                          new game screen and each of its popups, then quit
 //                          (aibench.cpp, setupshots_Frame).
+//   optionsshots[:click]   With framedump: from the main menu, open Options,
+//                          each of its screens in turn and close them, eight
+//                          times, logging every step; with :click through
+//                          SDL mouse events at the buttons (aibench.cpp,
+//                          optionsshots_Frame).
 //   cursordump:<folder>    Save every mouse cursor at every size (CursorScale
 //                          75, 100, 150) as a BMP to <folder>, to check the art
 //                          (see doc/HIGHRES.md). Works without the benchmark.
@@ -88,6 +93,7 @@ extern bool g_uiShots;
 extern bool g_hiddenWindow;     // automated run: the window is created hidden
 extern bool g_menuShots;
 extern bool g_setupShots;
+extern bool g_optionsShots;
 
 // Folder to save the mouse cursors to (cursordump:<folder>), empty if off.
 extern char g_cursorDumpFolder[];
