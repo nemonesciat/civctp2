@@ -204,8 +204,10 @@ sint32 spnewgametribescreen_removeMyWindow(uint32 action, MBCHAR *lname)
 {
 	if ( action != (uint32)AUI_BUTTON_ACTION_EXECUTE ) return 0;
 
+	// Nothing selected (the list was never set to the profile's empire):
+	// keep the profile's empire instead of crashing.
 	ctp2_ListItem *item = (ctp2_ListItem *)s_CivListBox->GetSelectedItem();
-	sint32 index   = item->GetUserDataSint32();
+	sint32 index   = item ? item->GetUserDataSint32() : g_theProfileDB->GetCivIndex();
 
 	if ( lname )
 		s_leaderNameTextField->GetFieldText( lname, 100 );

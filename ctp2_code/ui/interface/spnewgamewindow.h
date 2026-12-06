@@ -45,6 +45,7 @@
 //----------------------------------------------------------------------------
 
 class SPDropDownListItem;
+class ctp2_DropDown;
 class SPNewGameWindow;
 class SPProfileBox;
 class SPRulesBox;
@@ -331,6 +332,10 @@ public:
 	ctp2_Button		*m_mapTypeButton;
 	c3_Static		*m_mapTypeLabel;
 	ctp2_Button		*m_worldShapeButton;
+	// Map size and world shape chosen right here (no popups), when the
+	// layout has the lists; else the old buttons above open popups.
+	ctp2_DropDown	*m_mapSizeList;
+	ctp2_DropDown	*m_worldShapeList;
 	c3_Static		*m_worldShapeLabel;
 
 	bool			m_useCustomMap;

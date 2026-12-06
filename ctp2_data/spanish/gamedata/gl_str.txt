@@ -735,6 +735,7 @@ PERSONALITY_MEDICI_DESCRIPTION			"Astuto comerciante internacional"
 PERSONALITY_TELLER_DESCRIPTION			"Académico ideológicamente agresivo"
 PERSONALITY_STRANGELOVE_DESCRIPTION		"Genio malvado"
 PERSONALITY_CALLENBACH_DESCRIPTION		"Fanático populista"
+PERSONALITY_NADER_DESCRIPTION			"Idealistic Green Activist"
 
 ### Age Strings ###
 

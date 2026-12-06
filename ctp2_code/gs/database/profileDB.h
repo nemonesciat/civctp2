@@ -112,6 +112,17 @@ enum WORLD_SHAPE
 };
 
 #define k_MAX_PERSONALITY_LEN	20
+
+// Per player slot settings of the single player Players screen
+// (spnewgameplayersscreen.cpp), stored as comma separated lists by slot.
+// Empire: a civilisation index, or k_SLOT_CIV_RANDOM.
+// Personality: a personality index, or k_SLOT_PERSONALITY_DEFAULT (the one
+// the empire's leader has in civilisation.txt) or k_SLOT_PERSONALITY_RANDOM.
+sint32 const k_SLOT_CIV_RANDOM           = -1;
+sint32 const k_SLOT_PERSONALITY_DEFAULT  = -1;
+sint32 const k_SLOT_PERSONALITY_RANDOM   = -2;
+// Difficulty: a difficulty level, or k_SLOT_DIFFICULTY_GAME (the game's).
+sint32 const k_SLOT_DIFFICULTY_GAME      = -1;
 #define k_NUM_MAP_PASSES		4
 #define k_NUM_MAP_SETTINGS		2
 
@@ -298,7 +309,9 @@ private:
     sint32 m_useCTP2Mode;
 
     SimpleDynamicArray<double> *m_map_settings[k_NUM_MAP_PASSES];
-    char m_ai_personality[k_MAX_PLAYERS][k_MAX_PERSONALITY_LEN+1];
+    MBCHAR m_slotCivs[k_MAX_NAME_LEN];           // "AIEmpires"
+    MBCHAR m_slotPersonalities[k_MAX_NAME_LEN];  // "AIPersonalities"
+    MBCHAR m_slotDifficulties[k_MAX_NAME_LEN];   // "AIDifficulties"
     char m_map_plugin_name[k_NUM_MAP_PASSES][MAX_PATH];
     sint32 m_is_diplomacy_log_on;
     sint32 m_cheat_age;
@@ -571,6 +584,9 @@ public:
     void SetThroneRoom(BOOL throneRoom)                 { m_throneRoom = throneRoom; }
 
     void SetMaxPlayers(sint32 max)                      { m_max_players = max; }
+    void SetSlotCiv(sint32 slot, sint32 civ);
+    void SetSlotPersonality(sint32 slot, sint32 personality);
+    void SetSlotDifficulty(sint32 slot, sint32 difficulty);
 	void SetAlienEndGame(BOOL on);
     void SetAllowAISettleMoveCheat(BOOL on)             { m_allow_ai_settle_move_cheat = on; }
     void SetAllUnitCompleteMessages(BOOL on)            { m_unitCompleteMessages = on; }
@@ -788,6 +804,11 @@ public:
     BOOL        IsThroneRoom()                  { return m_throneRoom; }
 
     sint32      GetMaxPlayers()                 { return m_max_players; }
+
+    // The Players screen's choice for a player slot (see k_SLOT_CIV_RANDOM).
+    sint32      GetSlotCiv(sint32 slot) const;
+    sint32      GetSlotPersonality(sint32 slot) const;
+    sint32      GetSlotDifficulty(sint32 slot) const;
 
     BOOL        IsAlienEndGameOn() const        { return m_alienEndGame; }
     BOOL        AllowAISettleMoveCheat() const  { return m_allow_ai_settle_move_cheat; }

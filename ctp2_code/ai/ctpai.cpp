@@ -84,6 +84,7 @@
 
 #include "c3.h"
 
+#include "Diffcly.h"                    // diffutil_GetPlayerLevel
 #include <map>
 
 #include "ctpai.h"
@@ -645,7 +646,7 @@ STDEHANDLER(CtpAi_ProcessMatchesEvent)
 
 	cycle++;
 	sint32 diff_cycles = 0;
-	if (g_theGameSettings->GetDifficulty() == (g_theDifficultyDB->NumRecords() - 1))
+	if (diffutil_GetPlayerLevel(playerId) == (g_theDifficultyDB->NumRecords() - 1))
 		diff_cycles = 2;
 
 	Player *    player_ptr  = g_player[playerId];

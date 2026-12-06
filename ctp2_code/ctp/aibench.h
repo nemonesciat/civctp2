@@ -43,6 +43,9 @@
 //   menushots              With framedump: frame dumps of the start screen
 //                          (main menu) and of a message box over it, then
 //                          quit (aibench.cpp, menushots_Frame).
+//   setupshots             With framedump: frame dumps of the single player
+//                          new game screen and each of its popups, then quit
+//                          (aibench.cpp, setupshots_Frame).
 //   cursordump:<folder>    Save every mouse cursor at every size (CursorScale
 //                          75, 100, 150) as a BMP to <folder>, to check the art
 //                          (see doc/HIGHRES.md). Works without the benchmark.
@@ -84,6 +87,7 @@ extern bool g_mapShots;
 extern bool g_uiShots;
 extern bool g_hiddenWindow;     // automated run: the window is created hidden
 extern bool g_menuShots;
+extern bool g_setupShots;
 
 // Folder to save the mouse cursors to (cursordump:<folder>), empty if off.
 extern char g_cursorDumpFolder[];

@@ -77,6 +77,10 @@
 #include "CriticalMessagesPrefs.h"
 #include "ctp2_Window.h"
 #include "ctpai.h"
+#include "Diffcly.h"                 // diffutil_GetPlayerLevel
+#include "Diplomat.h"                 // Diplomat::SetPersonalityName (Players screen)
+#include "PersonalityRecord.h"       // g_thePersonalityDB
+#include "CivilisationRecord.h"      // g_theCivilisationDB
 #include "custommapscreen.h"
 #include "DB.h"
 #include "debugmemory.h"
@@ -390,6 +394,59 @@ void CreateInitialHuman
 	NewTurnCount::SetStopPlayer(index);
 }
 
+//----------------------------------------------------------------------------
+//
+// Name       : UseSlotChoices
+//
+// Description: Whether the empires and personalities chosen per player slot
+//              on the single player Players screen apply to this new game.
+//
+// Returns    : bool : true for a single player game (not network, hotseat or
+//                     email, where the players are set up elsewhere)
+//
+//----------------------------------------------------------------------------
+bool UseSlotChoices()
+{
+	return !g_network.IsActive() && !g_network.IsNetworkLaunch()
+	    && !g_startHotseatGame && !g_startEmailGame;
+}
+
+//----------------------------------------------------------------------------
+//
+// Name       : ApplySlotPersonalities
+//
+// Description: Give the AI players the personalities chosen on the Players
+//              screen, after the AI has been set up with the personalities of
+//              their empires' leaders (CtpAi::Initialize).
+//
+// Remark(s)  : Personality 0 is the barbarians' (Diplomat::InitStrategicState
+//              gives it the barbarian strategy): never chosen.
+//
+//----------------------------------------------------------------------------
+void ApplySlotPersonalities()
+{
+	sint32 const count = g_thePersonalityDB->NumRecords();
+	if (count < 2) return;
+
+	for (sint32 i = 1; i < k_MAX_PLAYERS; ++i)
+	{
+		if (!g_player[i] || !g_player[i]->IsRobot()) continue;
+
+		sint32 personality = g_theProfileDB->GetSlotPersonality(i);
+		if (personality == k_SLOT_PERSONALITY_RANDOM)
+		{
+			personality = 1 + g_rand->Next(count - 1);
+		}
+		if (personality < 1 || personality >= count) continue;
+
+		Diplomat & diplomat = Diplomat::GetDiplomat(i);
+		diplomat.SetPersonalityName(g_thePersonalityDB->Get(personality)->GetIDText());
+		diplomat.InitStrategicState();
+		DPRINTF(k_DBG_GAMESTATE, ("Player %d: personality %s (Players screen)\n",
+		                          i, g_thePersonalityDB->Get(personality)->GetIDText()));
+	}
+}
+
 }; // namespace
 
 //----------------------------------------------------------------------------
@@ -467,11 +524,12 @@ sint32 gameinit_PlaceInitalUnits(sint32 nPlayers, MapPoint player_start_list[k_M
 			{
 				if (g_player[i]->IsRobot())
 				{
-					nUnits = drec->GetAIStartUnits();
+					// The AI's own level (Players screen).
+					nUnits = g_theDifficultyDB->Get(diffutil_GetPlayerLevel(i))->GetAIStartUnits();
 				}
 			}
 
-			if (g_player_start_score[which] < sint32(drec->GetExtraSettlerChance()))
+			if (g_player_start_score[which] < sint32(g_theDifficultyDB->Get(diffutil_GetPlayerLevel(i))->GetExtraSettlerChance()))
 			//add additional free start units here
 			{
 				nUnits++;
@@ -2009,8 +2067,45 @@ sint32 gameinit_Initialize(sint32 mWidth, sint32 mHeight, CivArchive *archive)
 
 		sint32 firstRobot = -1;
 
+		// Empires chosen on the Players screen: a slot gets its empire if it
+		// is a real one that neither the human nor an earlier slot has. The
+		// slots with a chosen empire are created first, so that an empire
+		// drawn at random for another slot cannot take it.
+		sint32 slotCiv[k_MAX_PLAYERS];
+		std::fill(slotCiv, slotCiv + k_MAX_PLAYERS, static_cast<sint32>(CIV_INDEX_RANDOM));
+		sint32 order[k_MAX_PLAYERS];
+		sint32 orderCount = 0;
+		if (UseSlotChoices())
+		{
+			sint32 const humanCiv = g_player[humanIndex]->GetCivilisation()->GetCivilisation();
+			for (i = 1; i < nPlayers; ++i)
+			{
+				if (i == humanIndex) continue;
+
+				sint32 const civ = g_theProfileDB->GetSlotCiv(i);
+				bool usable = civ > 0 && civ < g_theCivilisationDB->NumRecords() && civ != humanCiv;
+				for (j = 1; usable && j < i; ++j)
+				{
+					usable = slotCiv[j] != civ;
+				}
+				if (usable)
+				{
+					slotCiv[i]          = civ;
+					order[orderCount++] = i;
+				}
+			}
+		}
 		for (i = 1; i < nPlayers; ++i)
 		{
+			if (slotCiv[i] == static_cast<sint32>(CIV_INDEX_RANDOM))
+			{
+				order[orderCount++] = i;
+			}
+		}
+
+		for (sint32 k = 0; k < orderCount; ++k)
+		{
+		  i = order[k];
 		  if (i != humanIndex)
 		  {
 			if (g_theProfileDB->IsAIOn() &&
@@ -2035,10 +2130,17 @@ sint32 gameinit_Initialize(sint32 mWidth, sint32 mHeight, CivArchive *archive)
 					g_player[i]->m_gold->SetLevel(nsaipi->m_civpoints);
 					s_networkSettlers[i] = nsaipi->m_settlers;
 				} else {
+					// The AI's own difficulty, if one was chosen for it.
+					sint32 robotDiff = UseSlotChoices() ? g_theProfileDB->GetSlotDifficulty(i)
+					                                    : k_SLOT_DIFFICULTY_GAME;
+					if (robotDiff < 0 || robotDiff >= g_theDifficultyDB->NumRecords())
+					{
+						robotDiff = diff;
+					}
 					g_player[i] = new Player(PLAYER_INDEX(i),
-											 diff,
+											 robotDiff,
 											 PLAYER_TYPE_ROBOT,
-											 CIV_INDEX_RANDOM,
+											 slotCiv[i],
 											 GENDER_RANDOM);
 					s_networkSettlers[i] = 1;
 				}
@@ -2130,6 +2232,11 @@ sint32 gameinit_Initialize(sint32 mWidth, sint32 mHeight, CivArchive *archive)
 	{
 		SPLASH_STRING("Initialize AI data elements...");
 		CtpAi::Initialize();
+
+		if (!archive && UseSlotChoices())
+		{
+			ApplySlotPersonalities();
+		}
 	}
 
 	SPLASH_STRING("Load AI data elements done...");

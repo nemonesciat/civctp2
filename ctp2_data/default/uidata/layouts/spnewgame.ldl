@@ -507,6 +507,23 @@ SPNewGameWindow {
 		int	xpix	455
 		int	ypix	268
 	}
+	# Map size and world shape are chosen with these lists right here (the
+	# game uses the MapSizeButton and WorldShapeButton popups only if a
+	# layout has no lists).
+	MapSizeList:CTP2_DROPDOWN {
+		int	xpix	455
+		int	ypix	275
+		int	widthpix	180
+		int	heightpix	26
+		string	statustext	"str_ldl_SPNG_MapSizeTip"
+	}
+	WorldShapeList:CTP2_DROPDOWN {
+		int	xpix	455
+		int	ypix	209
+		int	widthpix	180
+		int	heightpix	26
+		string	statustext	"str_ldl_SPNG_WorldShapeTip"
+	}
 	WorldShapeLabel:CTP_GREY_TITLE_FONT {
 		int	xpix	455
 		string	text	"str_ldl_CAPS_WORLD_SHAPE"
@@ -533,13 +550,13 @@ SPNewGameWindow {
 	}
 	PlayersLabel:CTP_GREY_TITLE_FONT {
 		int	xpix	165
-		string	text	"str_ldl_CAPS_PLAYERS"
+		string	text	"str_ldl_SPNG_PlayersLabel"
 		int	ypix	258
 		int	widthpix	180
 	}
 	PlayersButton:CUSTOM_BUTTON {
 		int	xpix	165
-		string	text	"str_ldl_CAPS_PLAYERS"
+		string	text	"str_ldl_SPNG_PlayersLabel"
 		int	ypix	268
 		int	widthpix	180
 	}
@@ -1166,6 +1183,27 @@ SPNewGameStrings {
 	string	string16	"str_tbl_ldl_Default"
 	string	string17	"str_tbl_ldl_Custom"
 #	string	string18				# environment
+}
+
+# A line of the map size and world shape lists of the new game screen:
+# no wider than the list without its scroll bar, the label in a box (the
+# list moves the line's parts to its left edge).
+SPNewGameListItem:CTP2_LIST_ITEM {
+	int widthpix 160
+	int heightpix 20
+	box {
+		string objecttype "ctp2_Static"
+		int widthpix 160
+		int heightpix 20
+		label:CTP2_STANDARD_FONT {
+			string objecttype "ctp2_Static"
+			string just "left"
+			bool vertcenter TRUE
+			int xpix 6
+			int widthpix 154
+			int heightpix 20
+		}
+	}
 }
 
 $

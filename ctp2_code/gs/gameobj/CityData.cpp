@@ -217,6 +217,7 @@
 
 #include "c3.h"
 #include "citydata.h"
+#include "Diffcly.h"                    // diffutil_GetPlayerLevel
 
 #include "AdvanceRecord.h"
 #include "Advances.h"
@@ -2034,7 +2035,7 @@ void CityData::CalcPollution(void)
 	}
 
 	sint32 populationPolluting = PopCount() -
-		g_theDifficultyDB->Get(g_theGameSettings->GetDifficulty())->GetPollutionStartPopulationLevel();
+		g_theDifficultyDB->Get(diffutil_GetPlayerLevel(m_owner))->GetPollutionStartPopulationLevel();
 
 	if (populationPolluting <= 0)
 	{
@@ -2043,13 +2044,13 @@ void CityData::CalcPollution(void)
 	else
 	{
 		populationPolluting = (sint32)(populationPolluting *
-		    g_theDifficultyDB->Get(g_theGameSettings->GetDifficulty())->GetPollutionPopulationRatio());
+		    g_theDifficultyDB->Get(diffutil_GetPlayerLevel(m_owner))->GetPollutionPopulationRatio());
 
 		populationPolluting = (sint32)(populationPolluting * g_player[m_owner]->GetPollutionCoef());
 	}
 
 	sint32 productionPolluting = m_gross_production -
-	    g_theDifficultyDB->Get(g_theGameSettings->GetDifficulty())->GetPollutionStartProductionLevel();
+	    g_theDifficultyDB->Get(diffutil_GetPlayerLevel(m_owner))->GetPollutionStartProductionLevel();
 	if (productionPolluting <= 0)
 	{
 		productionPolluting = 0;
@@ -2057,7 +2058,7 @@ void CityData::CalcPollution(void)
 	else
 	{
 		productionPolluting = (sint32)(productionPolluting *
-			g_theDifficultyDB->Get(g_theGameSettings->GetDifficulty())->GetPollutionProductionRatio());
+			g_theDifficultyDB->Get(diffutil_GetPlayerLevel(m_owner))->GetPollutionProductionRatio());
 
 		productionPolluting = (sint32)(productionPolluting * g_player[m_owner]->GetPollutionCoef());
 	}
@@ -4928,7 +4929,7 @@ sint32 CityData::GetSupportCityCost() const
 {
 	sint32 goldPerCity = 0;
 
-	if(g_theDifficultyDB->Get(g_theGameSettings->GetDifficulty())->GetGoldPerCity(goldPerCity))
+	if(g_theDifficultyDB->Get(diffutil_GetPlayerLevel(m_owner))->GetGoldPerCity(goldPerCity))
 	{
 		return goldPerCity * PopCount();
 	}
@@ -6005,7 +6006,7 @@ void CityData::NewGovernment(sint32 government_type)
 double CityData::GetDefendersBonus() const
 {
 	// EMOD add population as a contributor to defense for AI, to make larger cities even tougher. It takes total population * defense coefficient * percentage of people that are happy (and most likely to resist)
-	if((g_theDifficultyDB->Get(g_theGameSettings->GetDifficulty())->GetAICityDefenderBonus()
+	if((g_theDifficultyDB->Get(diffutil_GetPlayerLevel(m_owner))->GetAICityDefenderBonus()
 	||  g_theProfileDB->IsAICityDefenderBonus() && !g_network.IsActive())
 	&& g_player[m_owner]->IsRobot()
 	){
@@ -10102,7 +10103,7 @@ void CityData::ProcessGold(sint32 &gold, bool considerOnlyFromTerrain) const
 	//EMOD to assist AI
 	if(gold < 0)
 	{
-		if(g_theDifficultyDB->Get(g_theGameSettings->GetDifficulty())->GetNoAIGoldDeficit()
+		if(g_theDifficultyDB->Get(diffutil_GetPlayerLevel(m_owner))->GetNoAIGoldDeficit()
 			&& g_player[m_owner]->IsRobot())
 		{
 			gold = 0;
@@ -11997,7 +11998,7 @@ void CityData::Militia()
 		sint32 cheapUnit = g_player[m_owner]->GetCheapestMilitaryUnit(cpos);
 
 		// If DiffDB AI gets a free unit when city ungarrisoned then give cheapest unit
-		if((g_theDifficultyDB->Get(g_theGameSettings->GetDifficulty())->GetAIMilitiaUnit()
+		if((g_theDifficultyDB->Get(diffutil_GetPlayerLevel(m_owner))->GetAIMilitiaUnit()
 		|| 	g_theProfileDB->IsAIMilitiaUnit() && !g_network.IsActive())
 		&& g_player[m_owner]->IsRobot()
 		){

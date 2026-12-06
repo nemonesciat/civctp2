@@ -735,6 +735,7 @@ PERSONALITY_MEDICI_DESCRIPTION			"Vychytralý mezinárodní obchodník"
 PERSONALITY_TELLER_DESCRIPTION			"Ideologicky agresivní akademik"
 PERSONALITY_STRANGELOVE_DESCRIPTION		"Zlý génius"
 PERSONALITY_CALLENBACH_DESCRIPTION		"Populistický fanatik"
+PERSONALITY_NADER_DESCRIPTION			"Idealistic Green Activist"
 
 ### Age Strings ###
 

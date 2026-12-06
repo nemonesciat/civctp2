@@ -41,6 +41,7 @@
 
 #include "c3.h"
 
+#include "Diffcly.h"                    // diffutil_GetPlayerLevel
 #include "SStateEvent.h"
 
 #include "Events.h"
@@ -886,12 +887,12 @@ STDEHANDLER(DefenseLevel_NextSStateEvent)
 //----------------------------------------------------------------------------
 STDEHANDLER(CheckCityLimit_NextSStateEvent)
 {
-	if(g_theDifficultyDB->Get(g_theGameSettings->GetDifficulty())->GetAINoCityLimit()
-		|| g_theGameSettings->IsNoCityLimit())
-		return GEV_HD_Continue;
-
 	PLAYER_INDEX playerId;
 	if (!args->GetPlayer(0, playerId))
+		return GEV_HD_Continue;
+
+	if(g_theDifficultyDB->Get(diffutil_GetPlayerLevel(playerId))->GetAINoCityLimit()
+		|| g_theGameSettings->IsNoCityLimit())
 		return GEV_HD_Continue;
 
 	Diplomat & diplomat = Diplomat::GetDiplomat(playerId);

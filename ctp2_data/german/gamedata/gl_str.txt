@@ -735,6 +735,7 @@ PERSONALITY_MEDICI_DESCRIPTION			"Verschrobener internationaler Händler"
 PERSONALITY_TELLER_DESCRIPTION			"Ideologisch unumstößlicher Akademiker"
 PERSONALITY_STRANGELOVE_DESCRIPTION		"Fieses Genie"
 PERSONALITY_CALLENBACH_DESCRIPTION		"Populistischer Fanatiker"
+PERSONALITY_NADER_DESCRIPTION			"Idealistic Green Activist"
 
 ### Age Strings ###
 
