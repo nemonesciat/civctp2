@@ -78,6 +78,10 @@
 #include "greatlibrary.h"           // g_greatLibrary
 #include "screenutils.h"            // open_GreatLibrary
 #include "optionswindow.h"          // optionsshots
+#include "ctp2_menubar.h"           // menubarshots
+#include "ctp2_Menu.h"
+#include "ctp2_MenuButton.h"
+extern sint32 g_ScreenHeight, g_ScreenWidth;
 extern OptionsWindow * g_optionsWindow;
 #include "graphicsscreen.h"
 #include "soundscreen.h"
@@ -128,6 +132,7 @@ bool g_hiddenWindow     = false;
 bool g_menuShots        = false;
 bool g_setupShots       = false;
 bool g_optionsShots     = false;
+bool g_menuBarShots     = false;
 static bool s_optionsShotsClick = false;  // optionsshots:click
 char g_cursorDumpFolder[_MAX_PATH] = "";
 
@@ -668,6 +673,10 @@ void aibench_ParseCommandLine(const char * cmdLine)
 	if (GetOption(cmdLine, "menushots", value, sizeof(value)))
 	{
 		g_menuShots = true;
+	}
+	if (GetOption(cmdLine, "menubarshots", value, sizeof(value)))
+	{
+		g_menuBarShots = true;
 	}
 	if (GetOption(cmdLine, "optionsshots", value, sizeof(value)))
 	{
@@ -1509,6 +1518,8 @@ namespace
 	// With optionsshots:click a button is clicked through SDL mouse events
 	// at its centre (as a player's click goes through the mouse code);
 	// else its action is called directly.
+	void OsClickAt(sint32 x, sint32 y);
+
 	void OsClick(aui_Region * control)
 	{
 		sint32 x = control->Width() / 2;
@@ -1518,6 +1529,11 @@ namespace
 			x += r->X();
 			y += r->Y();
 		}
+		OsClickAt(x, y);
+	}
+
+	void OsClickAt(sint32 x, sint32 y)
+	{
 		MsLog("    click at %d,%d", x, y);
 
 		SDL_Event event;
@@ -1661,6 +1677,153 @@ void optionsshots_Frame()
 	++s_osStep;
 }
 
+//----------------------------------------------------------------------------
+// menubarshots (with framedump:<prefix>, a loaded game): clicks the buttons
+// of the top menu bar through SDL mouse events - a button twice, a button
+// and then the map, one button and then another - and after each click
+// logs which menus are open and which buttons look pressed, against what
+// should be open. Frame dumps after each check of the first round; three
+// rounds; "result: N of M checks passed" at the end of <prefix>log.txt.
+//----------------------------------------------------------------------------
+namespace
+{
+	char const * const s_mbButtons[] =
+	{
+		"CivActivator", "CityActivator", "UnitsActivator",
+		"DiplomacyActivator", "StatsActivator", "OptionsActivator",
+	};
+	sint32 const s_mbNumButtons = sizeof(s_mbButtons) / sizeof(s_mbButtons[0]);
+
+	struct MenuBarStep
+	{
+		char const * click;    // a button, or NULL for the middle of the map
+		char const * expect;   // the button whose menu should then be open, or NULL
+	};
+	MenuBarStep const s_mbSteps[] =
+	{
+		{ "CivActivator",       "CivActivator" },
+		{ "CivActivator",       NULL },               // second click closes
+		{ "CityActivator",      "CityActivator" },
+		{ NULL,                 NULL },               // a click on the map closes
+		{ "UnitsActivator",     "UnitsActivator" },
+		{ "DiplomacyActivator", "DiplomacyActivator" }, // another button switches
+		{ "DiplomacyActivator", NULL },
+		{ "StatsActivator",     "StatsActivator" },
+		{ NULL,                 NULL },
+		{ "OptionsActivator",   "OptionsActivator" },
+		{ "OptionsActivator",   NULL },
+	};
+	sint32 const s_mbNumSteps = sizeof(s_mbSteps) / sizeof(s_mbSteps[0]);
+	sint32 const k_MB_ROUNDS  = 3;
+
+	sint32 s_mbStep   = 0;
+	sint32 s_mbWait   = 0;
+	sint32 s_mbChecks = 0;
+	sint32 s_mbPassed = 0;
+
+	ctp2_MenuBar * MbBar() { return static_cast<ctp2_MenuBar *>(aui_Ldl::GetObject("MainMenu")); }
+
+	// Logs the menu bar's state and whether it is what the step expects.
+	void MbCheck(sint32 round, MenuBarStep const & step, bool dump)
+	{
+		ctp2_MenuBar * bar = MbBar();
+		char  state[512] = "";
+		bool  ok         = (bar != NULL);
+		for (sint32 b = 0; bar && b < s_mbNumButtons; ++b)
+		{
+			ctp2_Menu * menu = bar->GetMenu("MainMenu", s_mbButtons[b]);
+			char path[128];
+			snprintf(path, sizeof(path), "MainMenu.%s", s_mbButtons[b]);
+			aui_Control * button = static_cast<aui_Control *>(aui_Ldl::GetObject(path));
+			bool const open    = menu && menu->IsOpen();
+			bool const pressed = button && (button->IsDown() || button->IsActive());
+			bool const wanted  = step.expect && strcmp(step.expect, s_mbButtons[b]) == 0;
+			if (open || pressed)
+			{
+				size_t const n = strlen(state);
+				snprintf(state + n, sizeof(state) - n, " %s%s%s", s_mbButtons[b],
+				         open ? " open" : "", pressed ? " pressed" : "");
+			}
+			// The expected menu open, every other closed; no button pressed
+			// whose menu is closed.
+			if (open != wanted || (pressed && !open)) ok = false;
+		}
+		++s_mbChecks;
+		if (ok) ++s_mbPassed;
+		MsLog("  round %d, after clicking %s: expected %s; state:%s -> %s", round,
+		      step.click ? step.click : "the map", step.expect ? step.expect : "no menu",
+		      state[0] ? state : " nothing open", ok ? "ok" : "WRONG");
+		if (dump)
+		{
+			char name[64];
+			snprintf(name, sizeof(name), "menubar_%02d", (int) (((s_mbStep - 1) / 2) % s_mbNumSteps + 1));
+			UsDump(name);
+		}
+	}
+}
+
+void menubarshots_Frame()
+{
+	if (!g_menuBarShots || !g_frameDumpPrefix[0] || !g_c3ui) return;
+	if (!g_civApp || !g_civApp->IsGameLoaded() || !g_tiledMap || !g_selected_item) return;
+
+	if (s_mbWait > 0)
+	{
+		--s_mbWait;
+		return;
+	}
+
+	// Step 0: log and let the game settle; then two frames per click (click,
+	// check) for each step of each round; then the result and quit.
+	if (s_mbStep == 0)
+	{
+		char path[_MAX_PATH];
+		snprintf(path, sizeof(path), "%slog.txt", g_frameDumpPrefix);
+		s_msLog = fopen(path, "w");
+		MsLog("menubarshots: menu bar %s", MbBar() ? "found" : "NOT FOUND");
+		s_mbWait = 90;
+		s_mbStep = 1;
+		return;
+	}
+
+	sint32 const index = (s_mbStep - 1) / 2;
+	if (index < s_mbNumSteps * k_MB_ROUNDS)
+	{
+		MenuBarStep const & step = s_mbSteps[index % s_mbNumSteps];
+		sint32 const round = index / s_mbNumSteps + 1;
+		if ((s_mbStep - 1) % 2 == 0)
+		{
+			if (step.click)
+			{
+				char path[128];
+				snprintf(path, sizeof(path), "MainMenu.%s", step.click);
+				aui_Region * button = static_cast<aui_Region *>(aui_Ldl::GetObject(path));
+				if (button) OsClick(button);
+				else MsLog("  no %s", path);
+			}
+			else
+			{
+				OsClickAt(g_ScreenWidth / 2, g_ScreenHeight / 2);
+			}
+			s_mbWait = 15;
+		}
+		else
+		{
+			MbCheck(round, step, round == 1);
+			s_mbWait = 5;
+		}
+		++s_mbStep;
+		return;
+	}
+
+	MsLog("result: %d of %d checks passed", s_mbPassed, s_mbChecks);
+	MsLog("done");
+	if (s_msLog) fclose(s_msLog);
+	s_msLog = NULL;
+	gDone = TRUE;
+	g_menuBarShots = false;
+}
+
 namespace
 {
 	void RoundShotStep(uint32 now)
@@ -1699,6 +1862,7 @@ void aibench_Frame()
 	menushots_Frame();
 	setupshots_Frame();
 	optionsshots_Frame();
+	menubarshots_Frame();
 	if (!s_enabled || s_finished) return;
 	if (!g_civApp || !g_civApp->IsGameLoaded() || !g_gevManager || !g_director || !g_selected_item)
 		return;

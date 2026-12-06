@@ -51,6 +51,11 @@
 //                          times, logging every step; with :click through
 //                          SDL mouse events at the buttons (aibench.cpp,
 //                          optionsshots_Frame).
+//   menubarshots           With framedump and a loaded game: clicks the top
+//                          menu bar buttons through SDL mouse events (twice,
+//                          then the map, then another button) and checks
+//                          which menus are open after each click (aibench.cpp,
+//                          menubarshots_Frame).
 //   cursordump:<folder>    Save every mouse cursor at every size (CursorScale
 //                          75, 100, 150) as a BMP to <folder>, to check the art
 //                          (see doc/HIGHRES.md). Works without the benchmark.
@@ -94,6 +99,7 @@ extern bool g_hiddenWindow;     // automated run: the window is created hidden
 extern bool g_menuShots;
 extern bool g_setupShots;
 extern bool g_optionsShots;
+extern bool g_menuBarShots;
 
 // Folder to save the mouse cursors to (cursordump:<folder>), empty if off.
 extern char g_cursorDumpFolder[];
