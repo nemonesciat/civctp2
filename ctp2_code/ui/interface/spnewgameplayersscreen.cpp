@@ -32,50 +32,81 @@
 //   be maximal in the game. The maximum number of players in one game is
 //   currently 32 and is hard encoded somewhere else.
 // - Initialized local variables. (Sep 9th 2005 Martin Gühmann)
+// - One row per empire: the empire and the AI personality of every AI
+//   player can be chosen (stored in the profile as AIEmpires and
+//   AIPersonalities, used by gameinit.cpp). The maximum number of empires
+//   is shown as the number of empires (0: as many as at the start) instead
+//   of the profile value minus one, which turned an untouched 0 into 1 (no
+//   new empires from civil wars) when the screen was closed. (Dec 2026)
 //
 //----------------------------------------------------------------------------
 
 #include "c3.h"
 #include "spnewgameplayersscreen.h"
 
+#include <algorithm>                    // std::sort
+#include <vector>
+
+#include "aui_ldl.h"
 #include "aui_uniqueid.h"
-#include "c3window.h"
 #include "c3_popupwindow.h"
-#include "c3_button.h"
-#include "c3_listitem.h"
-#include "c3_dropdown.h"
 #include "c3_static.h"
-#include "c3slider.h"
 #include "c3ui.h"
+#include "CivilisationRecord.h"         // g_theCivilisationDB
 #include "colorset.h"                   // g_colorSet
+#include "ctp2_button.h"
+#include "ctp2_dropdown.h"
+#include "ctp2_listitem.h"
 #include "ctp2_spinner.h"
 #include "ctp2_Static.h"
 #include "keypress.h"
+#include "PersonalityRecord.h"          // g_thePersonalityDB
 #include "profileDB.h"                  // g_theProfileDB
 #include "spnewgamewindow.h"
+#include "StrDB.h"                      // g_theStringDB
 
 extern C3UI         *g_c3ui;
 
 namespace
 {
 
+sint32 const        k_ROWS                = 10;   // rows on one page
+
 c3_PopupWindow *    s_spNewGamePlayersScreen = NULL;
 
-//----------------------------------------------------------------------------
-//
-// Name       : CleanupControl
-//
-// Description: Release data of a control
-//
-// Parameters : a_Control   : the control to release
-//
-// Globals    : s_spNewGamePlayersScreen
-//
-// Returns    : -
-//
-// Remark(s)  : -
-//
-//----------------------------------------------------------------------------
+ctp2_Spinner *      s_num_player_spinner  = NULL; // empires (without barbarians)
+ctp2_Spinner *      s_max_player_spinner  = NULL; // most at once, 0: as at start
+ctp2_Spinner *      s_player_spinner      = NULL; // the human's slot
+c3_Static *         s_num_player          = NULL;
+c3_Static *         s_max_player          = NULL;
+c3_Static *         s_player              = NULL;
+
+c3_Static *         s_headers[3]          = { NULL, NULL, NULL };
+
+struct PlayerRow
+{
+	c3_Static *     label;          // "Player 3", in the slot's colour
+	c3_Static *     fixed;          // the human's row: the chosen empire
+	ctp2_DropDown * empire;
+	ctp2_DropDown * personality;
+};
+PlayerRow           s_rows[k_ROWS];
+
+ctp2_Button *       s_prev                = NULL;
+ctp2_Button *       s_next                = NULL;
+ctp2_Button *       s_allRandom           = NULL;
+c3_Static *         s_page                = NULL;
+
+sint32              s_maxPlayers          = 0;
+sint32              s_firstSlot           = 1;    // the slot of the first row
+bool                s_showRows            = true; // not for scenarios
+bool                s_updating            = false;
+
+// The lists' lines: what each line of the Empire list and of the
+// Personality list stands for.
+std::vector<sint32> s_civOfItem;
+std::vector<sint32> s_personalityOfItem;
+
 template <typename T>
 void CleanupControl(T * & a_Control)
 {
@@ -87,41 +118,299 @@ void CleanupControl(T * & a_Control)
 	}
 }
 
+MBCHAR const * Text(MBCHAR const * id)
+{
+	return g_theStringDB->GetNameStr(id);
+}
+
+ctp2_ListItem * NewItem(MBCHAR const * block, MBCHAR const * text)
+{
+	ctp2_ListItem * item = (ctp2_ListItem *) aui_Ldl::BuildHierarchyFromRoot(block);
+	Assert(item);
+	if (item)
+	{
+		ctp2_Static * label = (ctp2_Static *) item->GetChildByIndex(0);
+		if (label) label->SetText(text);
+	}
+	return item;
+}
+
+bool CompareCivNames(sint32 a, sint32 b)
+{
+	MBCHAR const * nameA = g_theStringDB->GetNameStr(g_theCivilisationDB->Get(a)->GetPluralCivName());
+	MBCHAR const * nameB = g_theStringDB->GetNameStr(g_theCivilisationDB->Get(b)->GetPluralCivName());
+	return _stricoll(nameA, nameB) < 0;
+}
+
+// Empire list: Random, then every empire but the barbarians, by name.
+void FillEmpireList(ctp2_DropDown * list)
+{
+	if (s_civOfItem.empty())
+	{
+		s_civOfItem.push_back(k_SLOT_CIV_RANDOM);
+		std::vector<sint32> civs;
+		for (sint32 civ = 1; civ < g_theCivilisationDB->NumRecords(); ++civ)
+		{
+			civs.push_back(civ);
+		}
+		std::sort(civs.begin(), civs.end(), CompareCivNames);
+		s_civOfItem.insert(s_civOfItem.end(), civs.begin(), civs.end());
+	}
+
+	for (size_t i = 0; i < s_civOfItem.size(); ++i)
+	{
+		sint32 const civ = s_civOfItem[i];
+		list->AddItem(NewItem("SPPlayersEmpireItem", civ == k_SLOT_CIV_RANDOM
+		                      ? Text("str_ldl_SPNGPS_Random")
+		                      : g_theStringDB->GetNameStr(g_theCivilisationDB->Get(civ)->GetPluralCivName())));
+	}
+}
+
+// Personality list: the leader's own, Random, then every personality by its
+// description. Personality 0 is the barbarians' (Diplomat::InitStrategicState
+// gives it the barbarian strategy): not offered.
+void FillPersonalityList(ctp2_DropDown * list)
+{
+	if (s_personalityOfItem.empty())
+	{
+		s_personalityOfItem.push_back(k_SLOT_PERSONALITY_DEFAULT);
+		s_personalityOfItem.push_back(k_SLOT_PERSONALITY_RANDOM);
+		for (sint32 i = 1; i < g_thePersonalityDB->NumRecords(); ++i)
+		{
+			s_personalityOfItem.push_back(i);
+		}
+	}
+
+	for (size_t i = 0; i < s_personalityOfItem.size(); ++i)
+	{
+		sint32 const personality = s_personalityOfItem[i];
+		MBCHAR const * text = NULL;
+		if (personality == k_SLOT_PERSONALITY_DEFAULT)
+		{
+			text = Text("str_ldl_SPNGPS_LeaderOwn");
+		}
+		else if (personality == k_SLOT_PERSONALITY_RANDOM)
+		{
+			text = Text("str_ldl_SPNGPS_Random");
+		}
+		else
+		{
+			PersonalityRecord const * rec = g_thePersonalityDB->Get(personality);
+			text = rec->GetDescription() >= 0 ? g_theStringDB->GetNameStr(rec->GetDescription())
+			                                  : rec->GetIDText();
+		}
+		list->AddItem(NewItem("SPPlayersPersonalityItem", text));
+	}
+}
+
+sint32 ItemOf(std::vector<sint32> const & items, sint32 value)
+{
+	for (size_t i = 0; i < items.size(); ++i)
+	{
+		if (items[i] == value) return static_cast<sint32>(i);
+	}
+	return 0;
+}
+
+// Number of empire slots (1 .. this), without the barbarians.
+sint32 SlotCount()
+{
+	return s_num_player_spinner ? s_num_player_spinner->GetValueX()
+	                            : g_theProfileDB->GetNPlayers() - 1;
+}
+
+sint32 HumanSlot()
+{
+	return s_player_spinner ? s_player_spinner->GetValueX()
+	                        : g_theProfileDB->GetPlayerIndex();
+}
+
+template <typename T>
+void SetShown(T * control, bool show)
+{
+	if (!control) return;
+	if (show) control->Show(); else control->Hide();
+}
+
+// Shows the rows of the current page from the profile's choices.
+void UpdateRows()
+{
+	if (!s_rows[0].label) return;
+
+	s_updating = true;
+
+	sint32 const slots    = SlotCount();
+	sint32 const human    = HumanSlot();
+	sint32 const humanCiv = g_theProfileDB->GetCivIndex();
+
+	if (s_firstSlot > slots) s_firstSlot = std::max<sint32>(1, ((slots - 1) / k_ROWS) * k_ROWS + 1);
+	if (s_firstSlot < 1)     s_firstSlot = 1;
+
+	for (sint32 r = 0; r < k_ROWS; ++r)
+	{
+		PlayerRow & row  = s_rows[r];
+		sint32 const slot = s_firstSlot + r;
+		bool const shown  = s_showRows && slot <= slots;
+
+		if (!row.label || !row.fixed || !row.empire || !row.personality) continue;
+
+		SetShown(row.label, shown);
+		if (!shown)
+		{
+			SetShown(row.fixed, false);
+			SetShown(row.empire, false);
+			SetShown(row.personality, false);
+			continue;
+		}
+
+		MBCHAR text[k_MAX_NAME_LEN];
+		snprintf(text, sizeof(text),
+		         Text(slot == human ? "str_ldl_SPNGPS_PlayerYou" : "str_ldl_SPNGPS_PlayerN"), slot);
+		row.label->SetText(text);
+		// The slot's colour, with a dark shadow: light colours (yellow,
+		// pink) are hard to read on the light background alone.
+		row.label->SetTextColor(g_colorSet->GetColorRef(g_colorSet->ComputePlayerColor(slot)));
+		row.label->SetTextShadow(TRUE);
+		row.label->SetTextShadowColor(RGB(40, 30, 20));
+		row.label->ShouldDraw();
+
+		if (slot == human)
+		{
+			SetShown(row.empire, false);
+			SetShown(row.personality, false);
+			if (humanCiv > 0 && humanCiv < g_theCivilisationDB->NumRecords())
+			{
+				row.fixed->SetText(g_theStringDB->GetNameStr(g_theCivilisationDB->Get(humanCiv)->GetPluralCivName()));
+			}
+			SetShown(row.fixed, true);
+			row.fixed->ShouldDraw();
+			continue;
+		}
+
+		// The human's empire cannot be an AI's as well.
+		sint32 civ = g_theProfileDB->GetSlotCiv(slot);
+		if (civ == humanCiv)
+		{
+			civ = k_SLOT_CIV_RANDOM;
+			g_theProfileDB->SetSlotCiv(slot, civ);
+		}
+
+		SetShown(row.fixed, false);
+		SetShown(row.empire, true);
+		SetShown(row.personality, true);
+		row.empire->SetSelectedItem(ItemOf(s_civOfItem, civ));
+		row.personality->SetSelectedItem(ItemOf(s_personalityOfItem, g_theProfileDB->GetSlotPersonality(slot)));
+		row.empire->ShouldDraw();
+		row.personality->ShouldDraw();
+	}
+
+	bool const paged = s_showRows && slots > k_ROWS && s_prev && s_next && s_page;
+	SetShown(s_prev, paged);
+	SetShown(s_next, paged);
+	SetShown(s_page, paged);
+	if (paged)
+	{
+		MBCHAR text[k_MAX_NAME_LEN];
+		snprintf(text, sizeof(text), Text("str_ldl_SPNGPS_Page"),
+		         s_firstSlot, std::min<sint32>(s_firstSlot + k_ROWS - 1, slots), slots);
+		s_page->SetText(text);
+		s_page->ShouldDraw();
+		s_prev->Enable(s_firstSlot > 1);
+		s_next->Enable(s_firstSlot + k_ROWS <= slots);
+	}
+	SetShown(s_allRandom, s_showRows);
+	for (int h = 0; h < 3; ++h) SetShown(s_headers[h], s_showRows);
+
+	s_updating = false;
+}
+
+void EmpireSelect(aui_Control * control, uint32 action, uint32 data, Cookie cookie)
+{
+	if (action != (uint32) AUI_DROPDOWN_ACTION_SELECT || s_updating) return;
+
+	sint32 const r    = cookie.m_sin32Type;
+	sint32 const slot = s_firstSlot + r;
+	sint32 const item = s_rows[r].empire->GetSelectedItem();
+	if (item < 0 || item >= static_cast<sint32>(s_civOfItem.size())) return;
+
+	sint32 const civ = s_civOfItem[item];
+	if (civ != k_SLOT_CIV_RANDOM)
+	{
+		// An empire plays once: another slot with it gets a random one.
+		for (sint32 other = 1; other < k_MAX_PLAYERS; ++other)
+		{
+			if (other != slot && g_theProfileDB->GetSlotCiv(other) == civ)
+			{
+				g_theProfileDB->SetSlotCiv(other, k_SLOT_CIV_RANDOM);
+			}
+		}
+	}
+	g_theProfileDB->SetSlotCiv(slot, civ);
+	UpdateRows();
+}
+
+void PersonalitySelect(aui_Control * control, uint32 action, uint32 data, Cookie cookie)
+{
+	if (action != (uint32) AUI_DROPDOWN_ACTION_SELECT || s_updating) return;
+
+	sint32 const r    = cookie.m_sin32Type;
+	sint32 const item = s_rows[r].personality->GetSelectedItem();
+	if (item < 0 || item >= static_cast<sint32>(s_personalityOfItem.size())) return;
+
+	g_theProfileDB->SetSlotPersonality(s_firstSlot + r, s_personalityOfItem[item]);
+}
+
+void PrevPress(aui_Control * control, uint32 action, uint32 data, Cookie cookie)
+{
+	if (action != (uint32) AUI_BUTTON_ACTION_EXECUTE) return;
+	s_firstSlot -= k_ROWS;
+	UpdateRows();
+}
+
+void NextPress(aui_Control * control, uint32 action, uint32 data, Cookie cookie)
+{
+	if (action != (uint32) AUI_BUTTON_ACTION_EXECUTE) return;
+	s_firstSlot += k_ROWS;
+	UpdateRows();
+}
+
+void AllRandomPress(aui_Control * control, uint32 action, uint32 data, Cookie cookie)
+{
+	if (action != (uint32) AUI_BUTTON_ACTION_EXECUTE) return;
+	for (sint32 slot = 1; slot < k_MAX_PLAYERS; ++slot)
+	{
+		g_theProfileDB->SetSlotCiv(slot, k_SLOT_CIV_RANDOM);
+		g_theProfileDB->SetSlotPersonality(slot, k_SLOT_PERSONALITY_DEFAULT);
+	}
+	UpdateRows();
+}
+
+c3_Static * NewStatic(MBCHAR const * windowBlock, MBCHAR const * name)
+{
+	MBCHAR controlBlock[k_AUI_LDL_MAXBLOCK + 1];
+	sprintf(controlBlock, "%s.%s", windowBlock, name);
+	if (!aui_Ldl::IsValid(controlBlock)) return NULL;
+
+	AUI_ERRCODE errcode = AUI_ERRCODE_OK;
+	return new c3_Static(&errcode, aui_UniqueId(), controlBlock);
+}
+
 } // namespace
-
-static c3_Button    *s_back               = NULL;
-static c3_Static    *s_name               = NULL;
-
-static ctp2_Spinner *s_num_player_spinner = NULL;
-static ctp2_Spinner *s_max_player_spinner = NULL;
-static ctp2_Spinner *s_player_spinner     = NULL;
-
-static c3_Static    *s_num_player         = NULL;
-static c3_Static    *s_max_player         = NULL;
-static c3_Static    *s_player             = NULL;
-
-static sint32        s_maxPlayers         = 0;
 
 //----------------------------------------------------------------------------
 //
 // Name       : spnewgameplayersscreen_displayMyWindow
 //
-// Description: Global Function
-//
-// Parameters : void
-//
-// Globals    : s_spNewGamePlayersScreen
-//
-// Returns    : sint32
-//
-// Remark(s)  : Displays and initialzes (if necessary) the single
-//              player new game player screen
+// Description: Displays and initialzes (if necessary) the single player new
+//              game player screen.
 //
 //----------------------------------------------------------------------------
 sint32 spnewgameplayersscreen_displayMyWindow()
 {
 	sint32 retval=0;
 	if(!s_spNewGamePlayersScreen) { retval = spnewgameplayersscreen_Initialize(); }
+
+	UpdateRows();
 
 	AUI_ERRCODE auiErr = g_c3ui->AddWindow(s_spNewGamePlayersScreen);
 	Assert(auiErr == AUI_ERRCODE_OK);
@@ -135,18 +424,8 @@ sint32 spnewgameplayersscreen_displayMyWindow()
 //
 // Name       : spnewgameplayersscreen_removeMyWindow
 //
-// Description: Global Function
-//
-// Parameters : uint32 action
-//
-// Globals    : s_spNewGamePlayersScreen
-//              s_num_player_spinner
-//              s_max_player_spinner
-//              s_player_spinner
-//
-// Returns    : sint32
-//
-// Remark(s)  : Hides the single player new game player screen
+// Description: Stores the spinners' values in the profile and hides the
+//              screen. The rows' choices are stored when they are made.
 //
 //----------------------------------------------------------------------------
 sint32 spnewgameplayersscreen_removeMyWindow(uint32 action)
@@ -159,7 +438,9 @@ sint32 spnewgameplayersscreen_removeMyWindow(uint32 action)
 		g_theProfileDB->SetNPlayers(s_num_player_spinner->GetValueX()+1);
 	}
 	if(s_max_player_spinner){
-		g_theProfileDB->SetMaxPlayers(s_max_player_spinner->GetValueX()+1);
+		// Shown without the barbarians; 0 keeps 0 (as many as at the start).
+		sint32 const most = s_max_player_spinner->GetValueX();
+		g_theProfileDB->SetMaxPlayers(most > 0 ? most + 1 : 0);
 	}
 	if(s_player_spinner){
 		g_theProfileDB->SetPlayerIndex(s_player_spinner->GetValueX());
@@ -180,20 +461,11 @@ sint32 spnewgameplayersscreen_removeMyWindow(uint32 action)
 //
 // Name       : spnewgameplayersscreen_Initialize
 //
-// Description: Initializes the single player new game player screen
+// Description: Initializes the single player new game player screen.
 //
-// Parameters : aui_Control::ControlActionCallback *callback
-//
-// Globals    : s_spNewGamePlayersScreen
-//              s_num_player_spinner
-//              s_max_player_spinner
-//              s_player_spinner
-//              s_maxPlayers
-//              g_ui
-//
-// Returns    : AUI_ERRCODE
-//
-// Remark(s)  : Assumption: g_ui and g_ui->TheLdl() are non-NULL.
+// Parameters : callback : the close button's action; given for a scenario
+//                         (loadsavescreen.cpp), whose empires are its own:
+//                         then only the spinners are shown, no rows.
 //
 //----------------------------------------------------------------------------
 AUI_ERRCODE spnewgameplayersscreen_Initialize( aui_Control::ControlActionCallback *callback )
@@ -209,6 +481,13 @@ AUI_ERRCODE spnewgameplayersscreen_Initialize( aui_Control::ControlActionCallbac
 		return AUI_ERRCODE_OK;
 	}
 
+	s_showRows  = (callback == NULL);
+	s_firstSlot = 1;
+
+	// Filling the lists selects their first lines, which calls the lists'
+	// actions: they must not store those as choices.
+	s_updating  = true;
+
 	strcpy(windowBlock, "SPNewGamePlayersScreen");
 
 	{
@@ -220,7 +499,6 @@ AUI_ERRCODE spnewgameplayersscreen_Initialize( aui_Control::ControlActionCallbac
 		s_spNewGamePlayersScreen->GrabRegion()->Resize(s_spNewGamePlayersScreen->Width(),s_spNewGamePlayersScreen->Height());
 		s_spNewGamePlayersScreen->SetStronglyModal(TRUE);
 	}
-
 
 	sprintf( controlBlock, "%s.%s", windowBlock, "Name" );
 	s_spNewGamePlayersScreen->AddTitle( controlBlock );
@@ -240,26 +518,23 @@ AUI_ERRCODE spnewgameplayersscreen_Initialize( aui_Control::ControlActionCallbac
 			s_num_player_spinner->SetMaximum(k_MAX_PLAYERS-1, 0);
 		}
 		s_spNewGamePlayersScreen->AddControl(s_num_player_spinner);
-
-		sprintf( controlBlock, "%s.%s", windowBlock, "NumPlayerText");
-		s_num_player = new c3_Static(&errcode, aui_UniqueId(), controlBlock);
-		s_spNewGamePlayersScreen->AddControl(s_num_player);
+		s_num_player = NewStatic(windowBlock, "NumPlayerText");
+		if (s_num_player) s_spNewGamePlayersScreen->AddControl(s_num_player);
 	}
 
 	sprintf( controlBlock, "%s.%s", windowBlock, "MaxPlayerSpinner");
 	if (aui_Ldl::IsValid(controlBlock))
 	{
-		s_max_player_spinner = new ctp2_Spinner(&errcode, aui_UniqueId(), controlBlock, spnewgameplayersscreen_NumPlayerSpinner, nullptr);
+		s_max_player_spinner = new ctp2_Spinner(&errcode, aui_UniqueId(), controlBlock, spnewgameplayersscreen_MaxPlayerSpinner, nullptr);
 		s_max_player_spinner->SetSpinnerCallback(spnewgameplayersscreen_MaxPlayerSpinner, nullptr);
-		s_max_player_spinner->SetValue(g_theProfileDB->GetMaxPlayers() - 1, 0);
+		sint32 const most = g_theProfileDB->GetMaxPlayers();
+		s_max_player_spinner->SetValue(most > 1 ? most - 1 : 0, 0);
 		if(s_max_player_spinner->GetMaximumX() >= k_MAX_PLAYERS){
 			s_max_player_spinner->SetMaximum(k_MAX_PLAYERS-1, 0);
 		}
 		s_spNewGamePlayersScreen->AddControl(s_max_player_spinner);
-
-		sprintf( controlBlock, "%s.%s", windowBlock, "MaxPlayerText");
-		s_max_player = new c3_Static(&errcode, aui_UniqueId(), controlBlock);
-		s_spNewGamePlayersScreen->AddControl(s_max_player);
+		s_max_player = NewStatic(windowBlock, "MaxPlayerText");
+		if (s_max_player) s_spNewGamePlayersScreen->AddControl(s_max_player);
 	}
 
 	sprintf( controlBlock, "%s.%s", windowBlock, "PlayerSpinner");
@@ -270,14 +545,71 @@ AUI_ERRCODE spnewgameplayersscreen_Initialize( aui_Control::ControlActionCallbac
 		s_player_spinner->SetValue(g_theProfileDB->GetPlayerIndex(), 0);
 		s_player_spinner->SetMaximum(g_theProfileDB->GetNPlayers() - 1, 0);
 		s_spNewGamePlayersScreen->AddControl(s_player_spinner);
-
-		sprintf( controlBlock, "%s.%s", windowBlock, "PlayerText");
-		s_player = new c3_Static(&errcode, aui_UniqueId(), controlBlock);
-		s_player->SetTextColor(g_colorSet->GetColorRef(g_colorSet->ComputePlayerColor(g_theProfileDB->GetPlayerIndex())));
-	//	s_player->SetTextShadow(true);
-	//	s_player->SetTextShadowColor(RGB(0,0,0));
-		s_spNewGamePlayersScreen->AddControl(s_player);
+		s_player = NewStatic(windowBlock, "PlayerText");
+		if (s_player) s_spNewGamePlayersScreen->AddControl(s_player);
 	}
+
+	// The rows (not in mods whose layout has none).
+	sprintf(controlBlock, "%s.%s", windowBlock, "Row0Empire");
+	if (aui_Ldl::IsValid(controlBlock))
+	{
+		MBCHAR const * headers[3] = { "HeaderPlayer", "HeaderEmpire", "HeaderPersonality" };
+		for (int h = 0; h < 3; ++h)
+		{
+			s_headers[h] = NewStatic(windowBlock, headers[h]);
+			if (s_headers[h]) s_spNewGamePlayersScreen->AddControl(s_headers[h]);
+		}
+
+		for (sint32 r = 0; r < k_ROWS; ++r)
+		{
+			PlayerRow & row = s_rows[r];
+			Cookie const cookie = Cookie(r);
+			MBCHAR name[k_AUI_LDL_MAXBLOCK + 1];
+
+			sprintf(name, "Row%dLabel", r);
+			row.label = NewStatic(windowBlock, name);
+			sprintf(name, "Row%dFixed", r);
+			row.fixed = NewStatic(windowBlock, name);
+
+			sprintf(controlBlock, "%s.Row%dEmpire", windowBlock, r);
+			row.empire = new ctp2_DropDown(&errcode, aui_UniqueId(), controlBlock, EmpireSelect, cookie);
+			row.empire->DoneInstantiating();
+			FillEmpireList(row.empire);
+
+			sprintf(controlBlock, "%s.Row%dPersonality", windowBlock, r);
+			row.personality = new ctp2_DropDown(&errcode, aui_UniqueId(), controlBlock, PersonalitySelect, cookie);
+			row.personality->DoneInstantiating();
+			FillPersonalityList(row.personality);
+
+			if (row.label)       s_spNewGamePlayersScreen->AddControl(row.label);
+			if (row.fixed)       s_spNewGamePlayersScreen->AddControl(row.fixed);
+			if (row.empire)      s_spNewGamePlayersScreen->AddControl(row.empire);
+			if (row.personality) s_spNewGamePlayersScreen->AddControl(row.personality);
+		}
+
+		sprintf(controlBlock, "%s.%s", windowBlock, "PrevButton");
+		s_prev = new ctp2_Button(&errcode, aui_UniqueId(), controlBlock, PrevPress);
+		sprintf(controlBlock, "%s.%s", windowBlock, "NextButton");
+		s_next = new ctp2_Button(&errcode, aui_UniqueId(), controlBlock, NextPress);
+		sprintf(controlBlock, "%s.%s", windowBlock, "AllRandomButton");
+		s_allRandom = new ctp2_Button(&errcode, aui_UniqueId(), controlBlock, AllRandomPress);
+		// Set here: "<" and ">" in the layout file stop it from being read.
+		if (s_prev) s_prev->SetText("<");
+		if (s_next) s_next->SetText(">");
+		s_page = NewStatic(windowBlock, "PageText");
+		s_spNewGamePlayersScreen->AddControl(s_prev);
+		s_spNewGamePlayersScreen->AddControl(s_next);
+		s_spNewGamePlayersScreen->AddControl(s_allRandom);
+		if (s_page) s_spNewGamePlayersScreen->AddControl(s_page);
+	}
+
+	// Links the controls' own parts to them, as the layout file nests them:
+	// the lists' buttons (ctp2_DropDown::CreateComponents builds them but
+	// does not add them to the list). Controls added above are kept.
+	errcode = aui_Ldl::SetupHeirarchyFromRoot(windowBlock);
+	Assert(AUI_SUCCESS(errcode));
+
+	s_updating = false;
 
 	return AUI_ERRCODE_OK;
 }
@@ -287,20 +619,6 @@ AUI_ERRCODE spnewgameplayersscreen_Initialize( aui_Control::ControlActionCallbac
 // Name       : spnewgameplayersscreen_Cleanup
 //
 // Description: Release the data of the single player new game player screen.
-//
-// Parameters : -
-//
-// Globals    : s_spNewGamePlayersScreen
-//              s_num_player_spinner
-//              s_max_player_spinner
-//              s_player_spinner
-//              s_num_player
-//              s_max_player
-//              s_player
-//
-// Returns    : -
-//
-// Remark(s)  : -
 //
 //----------------------------------------------------------------------------
 void spnewgameplayersscreen_Cleanup()
@@ -313,6 +631,20 @@ void spnewgameplayersscreen_Cleanup()
 		CleanupControl(s_num_player);
 		CleanupControl(s_max_player);
 		CleanupControl(s_player);
+		for (int h = 0; h < 3; ++h) CleanupControl(s_headers[h]);
+		for (sint32 r = 0; r < k_ROWS; ++r)
+		{
+			CleanupControl(s_rows[r].label);
+			CleanupControl(s_rows[r].fixed);
+			if (s_rows[r].empire)      s_rows[r].empire->Clear();
+			if (s_rows[r].personality) s_rows[r].personality->Clear();
+			CleanupControl(s_rows[r].empire);
+			CleanupControl(s_rows[r].personality);
+		}
+		CleanupControl(s_prev);
+		CleanupControl(s_next);
+		CleanupControl(s_allRandom);
+		CleanupControl(s_page);
 
 		if (g_c3ui)
 		{
@@ -323,25 +655,17 @@ void spnewgameplayersscreen_Cleanup()
 		delete s_spNewGamePlayersScreen;
 		s_spNewGamePlayersScreen = NULL;
 	}
+
+	// The databases may change (another mod) before the screen is next made.
+	s_civOfItem.clear();
+	s_personalityOfItem.clear();
 }
 
 //----------------------------------------------------------------------------
 //
 // Name       : spnewgameplayersscreen_backPress
 //
-// Description: Global Function
-//
-// Parameters : aui_Control *control
-//              uint32 action
-//              uint32 data
-//              Cookie cookie
-//
-// Globals    : -
-//
-// Returns    : void
-//
-// Remark(s)  : Hides the single player new game player screen when the
-//              back button is pressed
+// Description: Hides the screen when the close button is pressed.
 //
 //----------------------------------------------------------------------------
 void spnewgameplayersscreen_backPress(aui_Control *control, uint32 action, uint32 data, Cookie cookie )
@@ -353,16 +677,7 @@ void spnewgameplayersscreen_backPress(aui_Control *control, uint32 action, uint3
 //
 // Name       : spnewgameplayersscreen_SetMaxPlayers
 //
-// Description: Global Function
-//
-// Parameters : sint32 maxPlayers
-//
-// Globals    : s_maxPlayers
-//
-// Returns    : void
-//
-// Remark(s)  : Sets the max number of players if it is over the
-//              limit.
+// Description: Sets the max number of players if it is over the limit.
 //
 //----------------------------------------------------------------------------
 void spnewgameplayersscreen_SetMaxPlayers(sint32 maxPlayers)
@@ -376,19 +691,8 @@ void spnewgameplayersscreen_SetMaxPlayers(sint32 maxPlayers)
 //
 // Name       : spnewgameplayersscreen_NumPlayerSpinner
 //
-// Description: Global Function
-//
-// Parameters : aui_Control *control
-//              uint32 action
-//              uint32 data
-//              Cookie cookie
-//
-// Globals    : s_num_player_spinner
-//
-// Returns    : void
-//
-// Remark(s)  : Sets the maximum of the s_player_spinner on the value of the
-//              s_num_player_spinner
+// Description: The number of empires changed: the human's slot can be at
+//              most that, and the rows follow.
 //
 //----------------------------------------------------------------------------
 void spnewgameplayersscreen_NumPlayerSpinner(aui_Control *control, uint32 action, uint32 data, Cookie cookie)
@@ -399,25 +703,15 @@ void spnewgameplayersscreen_NumPlayerSpinner(aui_Control *control, uint32 action
 	sint32 value = s_num_player_spinner->GetValueX();
 
 	if(s_player_spinner) s_player_spinner->SetMaximum(value, 0);
+	UpdateRows();
 }
 
 //----------------------------------------------------------------------------
 //
 // Name       : spnewgameplayersscreen_MaxPlayerSpinner
 //
-// Description: Global Function
-//
-// Parameters : aui_Control *control
-//              uint32 action
-//              uint32 data
-//              Cookie cookie
-//
-// Globals    : s_max_player_spinner
-//
-// Returns    : void
-//
-// Remark(s)  : Handels changes on the UI when the value of the
-//              s_max_player_spinner changes
+// Description: Handles changes of the most empires at once (stored when the
+//              screen is closed).
 //
 //----------------------------------------------------------------------------
 void spnewgameplayersscreen_MaxPlayerSpinner(aui_Control *control, uint32 action, uint32 data, Cookie cookie)
@@ -431,19 +725,7 @@ void spnewgameplayersscreen_MaxPlayerSpinner(aui_Control *control, uint32 action
 //
 // Name       : spnewgameplayersscreen_PlayerSpinner
 //
-// Description: Global Function
-//
-// Parameters : aui_Control *control
-//              uint32 action
-//              uint32 data
-//              Cookie cookie
-//
-// Globals    : s_player_spinner
-//
-// Returns    : void
-//
-// Remark(s)  : -Handels changes on the UI when the value of the
-//               s_player_spinner changes
+// Description: The human's slot changed: its row moves.
 //
 //----------------------------------------------------------------------------
 void spnewgameplayersscreen_PlayerSpinner(aui_Control *control, uint32 action, uint32 data, Cookie cookie)
@@ -451,7 +733,5 @@ void spnewgameplayersscreen_PlayerSpinner(aui_Control *control, uint32 action, u
 	if(action != AUI_RANGER_ACTION_VALUECHANGE) return;
 
 	if(!s_player_spinner) return;
-	if(!s_player) return;
-	s_player->SetTextColor(g_colorSet->GetColorRef(g_colorSet->ComputePlayerColor(s_player_spinner->GetValueX())));
-	s_player->ShouldDraw();
+	UpdateRows();
 }

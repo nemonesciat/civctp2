@@ -81,6 +81,20 @@
 #include "MessageBoxDialog.h"       // uishots, menushots
 #include "radarwindow.h"            // g_radarWindow (mapshots)
 #include "ctp2_Window.h"
+#include "Diplomat.h"                // aibench log: personalities
+#include "spnewgamewindow.h"       // setupshots: the new game screens
+#include "spnewgameplayersscreen.h"
+#include <typeinfo>
+#include "aui_ldl.h"
+#include "aui_dropdown.h"
+#include "initialplaywindow.h"     // initialplayscreen_removeMyWindow
+#include "custommapscreen.h"
+#include "spnewgamediffscreen.h"
+#include "spnewgamemapsizescreen.h"
+#include "spnewgamemapshapescreen.h"
+#include "spnewgamerandomcustomscreen.h"
+#include "spnewgamerulesscreen.h"
+#include "spnewgametribescreen.h"
 
 extern BOOL             gDone;
 extern C3UI *           g_c3ui;
@@ -99,6 +113,7 @@ bool g_mapShots         = false;
 bool g_uiShots          = false;
 bool g_hiddenWindow     = false;
 bool g_menuShots        = false;
+bool g_setupShots       = false;
 char g_cursorDumpFolder[_MAX_PATH] = "";
 
 namespace
@@ -282,6 +297,17 @@ namespace
 		    s_turns, s_seed, s_players, s_mapSize, s_watch ? 1 : 0, s_outFile,
 		    s_saveFile[0] ? s_saveFile : "-", s_testFile[0] ? s_testFile : "-", started);
 		LogDisplays();
+
+		// Who plays: each player's empire and AI personality.
+		for (sint32 i = 1; i < k_MAX_PLAYERS; ++i)
+		{
+			if (!g_player[i]) continue;
+			char name[k_MAX_NAME_LEN + 1];
+			CivName(i, g_player[i], name, sizeof(name));
+			Log("player %d: %s (civ %d), personality %s", i, name,
+			    g_player[i]->m_civilisation ? g_player[i]->m_civilisation->GetCivilisation() : -1,
+			    Diplomat::GetDiplomat(i).GetPersonalityName().c_str());
+		}
 
 		if (s_testFile[0])
 		{
@@ -616,6 +642,10 @@ void aibench_ParseCommandLine(const char * cmdLine)
 	if (GetOption(cmdLine, "menushots", value, sizeof(value)))
 	{
 		g_menuShots = true;
+	}
+	if (GetOption(cmdLine, "setupshots", value, sizeof(value)))
+	{
+		g_setupShots = true;
 	}
 	if (GetOption(cmdLine, "roundshots:", value, sizeof(value)))
 	{
@@ -1253,6 +1283,170 @@ void menushots_Frame()
 	}
 }
 
+
+//----------------------------------------------------------------------------
+// setupshots (with framedump:<prefix>): frame dumps of the single player new
+// game screens, for checking their layout without a visible window. From the
+// main menu it opens the new game screen and dumps it, then opens each of its
+// popups in turn (empire, players, difficulty, map type, map size, world
+// shape, map, rules), dumps it and closes it again with its own close action
+// (which keeps the profile's values), then quits. Results go to
+// <prefix>log.txt.
+//----------------------------------------------------------------------------
+namespace
+{
+	sint32 s_ssStep = 0;
+	sint32 s_ssWait = 0;
+
+	struct SetupShot
+	{
+		char const * name;
+		void      (* open)();
+		sint32    (* close)(uint32 action);
+	};
+
+	// Each popup is opened by its own button's action on the new game
+	// screen, as a click would.
+	uint32 const k_SS_EXECUTE = AUI_BUTTON_ACTION_EXECUTE;
+	void SsOpenTribe()        { spnewgamescreen_tribePress(NULL, k_SS_EXECUTE, 0, nullptr); }
+	void SsOpenPlayers()      { spnewgamescreen_playersPress(NULL, k_SS_EXECUTE, 0, nullptr); }
+	void SsOpenDiff()         { spnewgamescreen_difficultyPress(NULL, k_SS_EXECUTE, 0, nullptr); }
+	void SsOpenMapType()      { spnewgamescreen_mapTypePress(NULL, k_SS_EXECUTE, 0, nullptr); }
+	void SsOpenMapSize()      { spnewgamescreen_mapSizePress(NULL, k_SS_EXECUTE, 0, nullptr); }
+	void SsOpenMapShape()     { spnewgamescreen_worldShapePress(NULL, k_SS_EXECUTE, 0, nullptr); }
+	void SsOpenMap()          { spnewgamescreen_mapPress(NULL, k_SS_EXECUTE, 0, nullptr); }
+	void SsOpenRules()        { spnewgamescreen_rulesPress(NULL, k_SS_EXECUTE, 0, nullptr); }
+	sint32 SsCloseTribe(uint32 action) { return spnewgametribescreen_removeMyWindow(action); }
+
+	// The Players screen with the second row's Empire list open.
+	void SsOpenPlayersList()
+	{
+		SsOpenPlayers();
+		aui_DropDown * list = static_cast<aui_DropDown *>(aui_Ldl::GetObject("SPNewGamePlayersScreen.Row2Empire"));
+		if (list) list->ShowListBoxWindow(TRUE);
+		else MsLog("  no Row2Empire");
+	}
+	sint32 SsClosePlayersList(uint32 action)
+	{
+		aui_DropDown * list = static_cast<aui_DropDown *>(aui_Ldl::GetObject("SPNewGamePlayersScreen.Row2Empire"));
+		if (list) list->ShowListBoxWindow(FALSE);
+		return spnewgameplayersscreen_removeMyWindow(action);
+	}
+	// The Players screen's second page (its > button pressed).
+	void SsOpenPlayersPage2()
+	{
+		SsOpenPlayers();
+		aui_Control * next = static_cast<aui_Control *>(aui_Ldl::GetObject("SPNewGamePlayersScreen.NextButton"));
+		if (next && next->GetActionFunc())
+			next->GetActionFunc()(next, AUI_BUTTON_ACTION_EXECUTE, 0, next->GetCookie());
+		else MsLog("  no NextButton");
+	}
+
+	SetupShot const s_setupShots[] =
+	{
+		{ "setup_empire",   SsOpenTribe,    SsCloseTribe },
+		{ "setup_players",  SsOpenPlayers,  spnewgameplayersscreen_removeMyWindow },
+		{ "setup_players_list",  SsOpenPlayersList,  SsClosePlayersList },
+		{ "setup_players_page2", SsOpenPlayersPage2, spnewgameplayersscreen_removeMyWindow },
+		{ "setup_diff",     SsOpenDiff,     spnewgamediffscreen_removeMyWindow },
+		{ "setup_maptype",  SsOpenMapType,  spnewgamerandomcustomscreen_removeMyWindow },
+		{ "setup_mapsize",  SsOpenMapSize,  spnewgamemapsizescreen_removeMyWindow },
+		{ "setup_mapshape", SsOpenMapShape, spnewgamemapshapescreen_removeMyWindow },
+		{ "setup_map",      SsOpenMap,      custommapscreen_removeMyWindow },
+		{ "setup_rules",    SsOpenRules,    spnewgamerulesscreen_removeMyWindow },
+	};
+	sint32 const s_numSetupShots = sizeof(s_setupShots) / sizeof(s_setupShots[0]);
+}
+
+void setupshots_Frame()
+{
+	if (!g_setupShots || !g_frameDumpPrefix[0] || !g_c3ui) return;
+	if (g_civApp && g_civApp->IsGameLoaded()) return;
+
+	if (s_ssWait > 0)
+	{
+		--s_ssWait;
+		return;
+	}
+
+	// Step 0: log; 1: open the new game screen; 2: dump it; then three steps
+	// per popup (open, dump, close); last: quit.
+	if (s_ssStep == 0)
+	{
+		char path[_MAX_PATH];
+		snprintf(path, sizeof(path), "%slog.txt", g_frameDumpPrefix);
+		s_msLog = fopen(path, "w");
+		MsLog("setupshots");
+		s_ssWait = 90;
+		s_ssStep = 1;
+		return;
+	}
+	if (s_ssStep == 1)
+	{
+		initialplayscreen_removeMyWindow(AUI_BUTTON_ACTION_EXECUTE);
+		spnewgamescreen_displayMyWindow();
+		s_ssWait = 30;
+		s_ssStep = 2;
+		return;
+	}
+	if (s_ssStep == 2)
+	{
+		// The layout: every window and its controls, with their places.
+		for (size_t w = 0; w < g_c3ui->NumChildren(); ++w)
+		{
+			aui_Region * win = g_c3ui->GetChildByIndex(w);
+			MsLog("window %u: %s at %d,%d size %dx%d%s", (unsigned) w, typeid(*win).name(),
+			      win->X(), win->Y(), win->Width(), win->Height(), win->IsHidden() ? " hidden" : "");
+			for (size_t c = 0; c < win->NumChildren(); ++c)
+			{
+				aui_Region *   ctl  = win->GetChildByIndex(c);
+				aui_TextBase * text = dynamic_cast<aui_TextBase *>(ctl);
+				MsLog("  %s at %d,%d size %dx%d%s %s", typeid(*ctl).name(),
+				      ctl->X(), ctl->Y(), ctl->Width(), ctl->Height(), ctl->IsHidden() ? " hidden" : "",
+				      (text && text->GetText()) ? text->GetText() : "");
+			}
+		}
+		UsDump("setup_newgame");
+		s_ssWait = 10;
+		s_ssStep = 3;
+		return;
+	}
+
+	sint32 const shot  = (s_ssStep - 3) / 3;
+	sint32 const phase = (s_ssStep - 3) % 3;
+	if (shot < s_numSetupShots)
+	{
+		SetupShot const & s = s_setupShots[shot];
+		switch (phase)
+		{
+		case 0:
+			MsLog("open %s", s.name);
+			s.open();
+			s_ssWait = 30;
+			break;
+		case 1:
+			UsDump(s.name);
+			s_ssWait = 10;
+			break;
+		default:
+			s.close(AUI_BUTTON_ACTION_EXECUTE);
+			s_ssWait = 10;
+			break;
+		}
+		++s_ssStep;
+		return;
+	}
+
+	if (shot == s_numSetupShots && phase == 0)
+	{
+		MsLog("done");
+		if (s_msLog) fclose(s_msLog);
+		s_msLog = NULL;
+		gDone = TRUE;
+		++s_ssStep;
+	}
+}
+
 namespace
 {
 	void RoundShotStep(uint32 now)
@@ -1288,7 +1482,9 @@ void aibench_Frame()
 {
 	mapshots_Frame();
 	uishots_Frame();
-	menushots_Frame();	if (!s_enabled || s_finished) return;
+	menushots_Frame();
+	setupshots_Frame();
+	if (!s_enabled || s_finished) return;
 	if (!g_civApp || !g_civApp->IsGameLoaded() || !g_gevManager || !g_director || !g_selected_item)
 		return;
 

@@ -735,6 +735,7 @@ PERSONALITY_MEDICI_DESCRIPTION			"Habile négociateur"
 PERSONALITY_TELLER_DESCRIPTION			"Intellectuel idéologue"
 PERSONALITY_STRANGELOVE_DESCRIPTION		"Génie diabolique"
 PERSONALITY_CALLENBACH_DESCRIPTION		"Populiste zélé"
+PERSONALITY_NADER_DESCRIPTION			"Idealistic Green Activist"
 
 ### Age Strings ###
 

@@ -278,10 +278,8 @@ ProfileDB::ProfileDB()
     m_loadedFromTutorial                (FALSE),
     m_dontSave                          (FALSE)
 {
-	for (size_t player = 0; player < k_MAX_PLAYERS; ++player)
-	{
-		m_ai_personality[player][0] = 0;
-	}
+	m_slotCivs[0]           = 0;
+	m_slotPersonalities[0]  = 0;
 
 	m_gameName[0]           = 0;
 	m_leaderName[0]         = 0;
@@ -340,6 +338,8 @@ ProfileDB::ProfileDB()
 	Var("LanguageDirectory"          , PV_STRING, NULL, (char*)m_LanguageDirectory    , false);
 	Var("CivName"                    , PV_STRING, NULL, (char*)m_civName              , false);
 	Var("SaveNote"                   , PV_STRING, NULL, (char*)m_saveNote             , false);
+	Var("AIEmpires"                  , PV_STRING, NULL, (char*)m_slotCivs             , false);
+	Var("AIPersonalities"            , PV_STRING, NULL, (char*)m_slotPersonalities    , false);
 	Var("Gender"                     , PV_NUM   , (sint32 *)&m_gender           , NULL, false);
 
 	Var("NoHumansOnHost"             , PV_BOOL  , &m_noHumansOnHost             , NULL, false);
@@ -524,6 +524,64 @@ void ProfileDB::DefaultSettings(void)
 
 	strcpy(m_leaderName, g_theStringDB->GetNameStr(leaderNameId));
 	strcpy(m_civName, g_theStringDB->GetNameStr(civNameId));
+}
+
+namespace
+{
+	// A comma separated list of numbers by player slot: the slot's number,
+	// or fallback for a slot the list does not reach.
+	sint32 GetSlotValue(MBCHAR const * list, sint32 slot, sint32 fallback)
+	{
+		if (slot < 0 || slot >= k_MAX_PLAYERS) return fallback;
+
+		MBCHAR const * walk = list;
+		for (sint32 i = 0; i < slot; ++i)
+		{
+			walk = strchr(walk, ',');
+			if (!walk) return fallback;
+			++walk;
+		}
+		return (*walk && *walk != ',') ? atoi(walk) : fallback;
+	}
+
+	// Sets the slot's number in the list, which gets k_MAX_PLAYERS entries
+	// (unset ones fallback).
+	void SetSlotValue(MBCHAR * list, size_t size, sint32 slot, sint32 value, sint32 fallback)
+	{
+		if (slot < 0 || slot >= k_MAX_PLAYERS) return;
+
+		MBCHAR buffer[k_MAX_NAME_LEN];
+		buffer[0] = 0;
+		for (sint32 i = 0; i < k_MAX_PLAYERS; ++i)
+		{
+			sint32 const v = (i == slot) ? value : GetSlotValue(list, i, fallback);
+			size_t const used = strlen(buffer);
+			snprintf(buffer + used, sizeof(buffer) - used, i ? ",%d" : "%d", v);
+		}
+		strncpy(list, buffer, size - 1);
+		list[size - 1] = 0;
+	}
+}
+
+sint32 ProfileDB::GetSlotCiv(sint32 slot) const
+{
+	return GetSlotValue(m_slotCivs, slot, k_SLOT_CIV_RANDOM);
+}
+
+sint32 ProfileDB::GetSlotPersonality(sint32 slot) const
+{
+	return GetSlotValue(m_slotPersonalities, slot, k_SLOT_PERSONALITY_DEFAULT);
+}
+
+void ProfileDB::SetSlotCiv(sint32 slot, sint32 civ)
+{
+	SetSlotValue(m_slotCivs, sizeof(m_slotCivs), slot, civ, k_SLOT_CIV_RANDOM);
+}
+
+void ProfileDB::SetSlotPersonality(sint32 slot, sint32 personality)
+{
+	SetSlotValue(m_slotPersonalities, sizeof(m_slotPersonalities), slot, personality,
+	             k_SLOT_PERSONALITY_DEFAULT);
 }
 
 ProfileDB::~ProfileDB()

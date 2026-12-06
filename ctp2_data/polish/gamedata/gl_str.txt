@@ -735,6 +735,7 @@ PERSONALITY_MEDICI_DESCRIPTION			"Przebieg³y Miêdzynarodowy Kupiec"
 PERSONALITY_TELLER_DESCRIPTION			"Ideologicznie Agresywny Naukowiec"
 PERSONALITY_STRANGELOVE_DESCRIPTION		"Z³owrogi Geniusz"
 PERSONALITY_CALLENBACH_DESCRIPTION		"Populistyczny Fanatyk"
+PERSONALITY_NADER_DESCRIPTION			"Idealistic Green Activist"
 
 ### Age Strings ###
 

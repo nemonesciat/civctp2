@@ -729,12 +729,13 @@ ORDER_UPGRADE					"Upgrade"
 PERSONALITY_KAHN_DESCRIPTION			"Villainous, Bloodthirsty Murderer"
 PERSONALITY_GHANDI_DESCRIPTION			"Diplomacy-minded Peacemaker"
 PERSONALITY_STALIN_DESCRIPTION			"Isolationist, Autocratic Militarist"
-PERSONALITY_CEASAR_DESCRIPTION			"Agressive Imperialist"
+PERSONALITY_CEASAR_DESCRIPTION			"Aggressive Imperialist"
 PERSONALITY_DEGAULLE_DESCRIPTION		"High-minded Patriot"
 PERSONALITY_MEDICI_DESCRIPTION			"Shrewd International Trader"
 PERSONALITY_TELLER_DESCRIPTION			"Ideologically Aggressive Academic"
 PERSONALITY_STRANGELOVE_DESCRIPTION		"Evil Genius"
 PERSONALITY_CALLENBACH_DESCRIPTION		"Populist Zealot"
+PERSONALITY_NADER_DESCRIPTION			"Idealistic Green Activist"
 
 ### Age Strings ###
 

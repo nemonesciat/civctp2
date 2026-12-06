@@ -551,8 +551,13 @@ AUI_ERRCODE aui_TextField::DrawThis( aui_Surface *surface, sint32 x, sint32 y )
 	size_t  selStart = (m_selStart > m_viewStart) ? m_selStart - m_viewStart : 0;
 	size_t  selEnd   = (m_selEnd   > m_viewStart) ? m_selEnd   - m_viewStart : 0;
 
-	// Fill background
-	SDL_Rect r1 = { rect.left, rect.top, rect.right-rect.left, rect.bottom-rect.top };
+	// Fill background. SDL_FillRect works in the surface's real pixels: at
+	// UIScale 2 the logical rectangle is doubled (it used to fill a white bar
+	// at half the field's place and size, left of EMPIRE on the new game
+	// screen).
+	RECT realRect = rect;
+	surface->ToReal(&realRect);
+	SDL_Rect r1 = { realRect.left, realRect.top, realRect.right-realRect.left, realRect.bottom-realRect.top };
 	SDL_FillRect(SDLsurf, &r1, SDL_MapRGB(SDLsurf->format, GetRValue(winColor), GetGValue(winColor), GetBValue(winColor)));
 
 	m_Font->DrawString(surface, &rect, &rect, text,
@@ -569,7 +574,9 @@ AUI_ERRCODE aui_TextField::DrawThis( aui_Surface *surface, sint32 x, sint32 y )
 	// Draw blinking caret
 	if (m_blink && GetKeyboardFocus() == this)
 	{
-		SDL_Rect r2 = { rect.left + offset - 1, rect.top + 2, 2, rect.bottom - rect.top - 4 };
+		RECT caret = { rect.left + offset - 1, rect.top + 2, rect.left + offset + 1, rect.bottom - 2 };
+		surface->ToReal(&caret);
+		SDL_Rect r2 = { caret.left, caret.top, caret.right - caret.left, caret.bottom - caret.top };
 		SDL_FillRect(SDLsurf, &r2, SDL_MapRGB(SDLsurf->format, GetRValue(winTextColor), GetGValue(winTextColor), GetBValue(winTextColor)));
 	}
 #endif
