@@ -37,6 +37,7 @@
 #include "c3.h"
 #include "Readiness.h"
 #include "Diffcly.h"                    // diffutil_GetPlayerLevel
+#include "CivilisationRecord.h"         // g_theCivilisationDB: empire traits
 
 #include "civarchive.h"
 #include "DB.h"
@@ -207,6 +208,9 @@ double MilitaryReadiness::GetSupportCost(const Unit &u)
 
 	unitCost *= g_theGovernmentDB->Get(g_player[m_owner]->m_government_type)->GetSupportCoef();
 
+	// Empire trait (doc/EMPIRE_TRAITS.md): cheaper armies.
+	unitCost *= 1.0 - g_theCivilisationDB->Get(g_player[m_owner]->m_civilisation->GetCivilisation(), g_player[m_owner]->GetGovernmentType())->GetMilitaryUpkeepReduction();
+
 	return unitCost;
 }
 
@@ -245,6 +249,9 @@ sint32 MilitaryReadiness::GetSupportCostGold(const Unit &u)
 				g_player[m_owner]->GetBuiltWonders())) / 100.0);
 
 		unitCostGold *= g_theGovernmentDB->Get(g_player[m_owner]->m_government_type)->GetSupportCoef();
+
+		// Empire trait (doc/EMPIRE_TRAITS.md): cheaper armies.
+		unitCostGold *= 1.0 - g_theCivilisationDB->Get(g_player[m_owner]->m_civilisation->GetCivilisation(), g_player[m_owner]->GetGovernmentType())->GetMilitaryUpkeepReduction();
 	}
 
 	return static_cast<sint32>(unitCostGold);

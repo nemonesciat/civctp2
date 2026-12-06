@@ -12,6 +12,10 @@ CITY_STYLE_ROMAN {
 	AgeStyle AGE_GENETIC_STYLE_ALL
 	AgeStyle AGE_DIAMOND_STYLE_ALL
 	AgeStyle AGE_FUTURE_STYLE_ALL
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	CommercePercent         0.05
+	# Empire traits end
+
 }
 
 CITY_STYLE_ARAB {
@@ -27,6 +31,10 @@ CITY_STYLE_ARAB {
 	AgeStyle AGE_GENETIC_STYLE_ALL
 	AgeStyle AGE_DIAMOND_STYLE_ALL
 	AgeStyle AGE_FUTURE_STYLE_ALL
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	SciencePercent          0.05
+	# Empire traits end
+
 }
 
 CITY_STYLE_ASIAN {
@@ -42,6 +50,10 @@ CITY_STYLE_ASIAN {
 	AgeStyle AGE_GENETIC_STYLE_ALL
 	AgeStyle AGE_DIAMOND_STYLE_ALL
 	AgeStyle AGE_FUTURE_STYLE_ALL
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	FoodPercent             0.03
+	# Empire traits end
+
 }
 
 CITY_STYLE_AMERICAN {
@@ -57,6 +69,11 @@ CITY_STYLE_AMERICAN {
 	AgeStyle AGE_GENETIC_STYLE_ALL
 	AgeStyle AGE_DIAMOND_STYLE_ALL
 	AgeStyle AGE_FUTURE_STYLE_ALL
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	ProductionPercent       0.03
+	FoodPercent             0.02
+	# Empire traits end
+
 }
 
 CITY_STYLE_CASTLE {
@@ -72,6 +89,10 @@ CITY_STYLE_CASTLE {
 	AgeStyle AGE_GENETIC_STYLE_ALL
 	AgeStyle AGE_DIAMOND_STYLE_ALL
 	AgeStyle AGE_FUTURE_STYLE_ALL
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	ProductionPercent       0.05
+	# Empire traits end
+
 }
 
 CITY_STYLE_EGYPTAIN {
@@ -87,6 +108,10 @@ CITY_STYLE_EGYPTAIN {
 	AgeStyle AGE_GENETIC_STYLE_ALL
 	AgeStyle AGE_DIAMOND_STYLE_ALL
 	AgeStyle AGE_FUTURE_STYLE_ALL
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	FoodPercent             0.03
+	# Empire traits end
+
 }
 
 CITY_STYLE_PALACE {
@@ -102,6 +127,11 @@ CITY_STYLE_PALACE {
 	AgeStyle AGE_GENETIC_STYLE_ALL
 	AgeStyle AGE_DIAMOND_STYLE_ALL
 	AgeStyle AGE_FUTURE_STYLE_ALL
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	CommercePercent         0.03
+	SciencePercent          0.03
+	# Empire traits end
+
 }
 
 

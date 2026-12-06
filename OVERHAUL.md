@@ -110,10 +110,20 @@ Improve the experience, or build a new one on this foundation. Candidates:
         Benchmark at turn 150: wars -19%, peace 0.24 per empire, the first alliances,
         score +3.2%, advances +3.1%, knowledge +5.3%; military -8% and units lost
         +17%. The benchmark CSV gained diplomacy columns (tools/aibench/diplomacy.py).
-  - [ ] Next, asked for: empire traits and culture (every empire its own bonuses,
-        cultures mattering for occupation and diplomacy), wonders when resources are
-        spare, and difficulty bonuses spent well. Translations of the new setup texts
-        (English for now).
+  - [x] Empire traits and cultures (doc/EMPIRE_TRAITS.md): every empire has its own
+        traits fitting its history (production, food, trade, science, wonders,
+        content citizens, land/naval/air attack, hardy units, seafaring, cheap
+        armies), the famous empires a little stronger (Egypt: +35% shields toward
+        wonders). The seven cultures give their cities a small bonus; a city of
+        another culture than its owner's has one unhappy citizen more and 5% fewer
+        shields; empires of the same culture like each other more (+50 regard). The
+        document is the source: tools/traits/apply_traits.py writes the data.
+        Balance by random-empire benchmarks (tools/aibench/civbalance.py): food was
+        worth far more than its cost and was halved, wonder bonuses cut by a third;
+        per-empire differences are within the noise of 48 games.
+  - [ ] Next, asked for: wonders when resources are spare, and difficulty bonuses
+        spent well. Translations of the new setup texts (English for now). More
+        balance games for the empire traits.
   - Earlier: fixes for #233 (heal before attacking) and #180 (air fuel) made no
     measurable difference to AI strength, and #239 (razing) is unfinished; all three are
     parked on `feature/ai-gaps`. Next time, start from where the AI is weak (slow

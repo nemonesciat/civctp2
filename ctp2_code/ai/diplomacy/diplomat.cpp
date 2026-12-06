@@ -1353,6 +1353,7 @@ ai::Regard Diplomat::GetBaseRegard(const PLAYER_INDEX foreignerId) const
 //                +100;
 //              - trade: up to +100 when the partner brings 20% or more of
 //                this player's trade;
+//              - kinship: +50 for an empire of the same culture;
 //              all together at most k_MAX_RELATIONS.
 //
 //              Balance of power: among itself and the living players it has
@@ -1382,6 +1383,7 @@ void Diplomat::UpdatePowerBalance()
 	static sint32 const     k_COMMON_ENEMY_REGARD = 100;
 	static sint32 const     k_MAX_TRADE_REGARD   =  100;
 	static sint32 const     k_MAX_RELATIONS      =  300;
+	static sint32 const     k_SAME_CULTURE_REGARD =  50;
 
 	m_powerLeader = PLAYER_UNASSIGNED;
 	m_powerThreat = 0.0;
@@ -1474,6 +1476,14 @@ void Diplomat::UpdatePowerBalance()
 		{
 			double const share = static_cast<double>(GetTradeFrom(foreignerId)) / totalTrade;
 			relations += static_cast<sint32>(std::min<double>(k_MAX_TRADE_REGARD, share * 5.0 * k_MAX_TRADE_REGARD));
+		}
+
+		// Kinship: empires of the same culture (city style).
+		if (player_ptr->m_civilisation && g_player[foreignerId]->m_civilisation &&
+			g_theCivilisationDB->Get(player_ptr->m_civilisation->GetCivilisation())->GetCityStyleIndex() ==
+			g_theCivilisationDB->Get(g_player[foreignerId]->m_civilisation->GetCivilisation())->GetCityStyleIndex())
+		{
+			relations += k_SAME_CULTURE_REGARD;
 		}
 
 		relations = std::min(relations, k_MAX_RELATIONS);

@@ -58,6 +58,17 @@ Civilisation{
    Int                   IncreaseBoatMovement = 0
    Int                   IncreaseHp           = 0
 
+   // Empire traits (doc/EMPIRE_TRAITS.md), as fractions: 0.10 is +10%.
+   // Production, food, trade (commerce) and science of every city the
+   // empire owns, shields toward wonders, and military upkeep (shields and
+   // gold; 0.25 makes it 25% cheaper).
+   Float                 ProductionPercent    = 0.0
+   Float                 FoodPercent          = 0.0
+   Float                 CommercePercent      = 0.0
+   Float                 SciencePercent       = 0.0
+   Float                 WonderPercent        = 0.0
+   Float                 MilitaryUpkeepReduction = 0.0
+
    Bit(Float)            OffenseBonusLand
    Bit(Float)            OffenseBonusWater
    Bit(Float)            OffenseBonusAir

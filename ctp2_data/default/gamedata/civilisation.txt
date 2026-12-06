@@ -147,6 +147,11 @@ GREEK	#2
 	CityName		GREEK_CITY_48
 	CityName		GREEK_CITY_49
 	CityName		GREEK_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	SciencePercent          0.15
+	HappyInc                1
+	# Empire traits end
+
 }
 
 AMERICANS	#3
@@ -214,6 +219,12 @@ AMERICANS	#3
 	CityName		AMERICAN_CITY_48
 	CityName		AMERICAN_CITY_49
 	CityName		AMERICAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	ProductionPercent       0.10
+	CommercePercent         0.10
+	OffenseBonusAir         0.10
+	# Empire traits end
+
 }
 
 SCOTTISH	#4
@@ -281,6 +292,12 @@ SCOTTISH	#4
 	CityName		SCOTTISH_CITY_48
 	CityName		SCOTTISH_CITY_49
 	CityName		SCOTTISH_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	IncreaseHp              1
+	SciencePercent          0.10
+	ProductionPercent       0.05
+	# Empire traits end
+
 }
 
 IRISH	#5
@@ -328,6 +345,11 @@ IRISH	#5
 	CityName		IRISH_CITY_28
 	CityName		IRISH_CITY_29
 	CityName		IRISH_CITY_30
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	HappyInc                1
+	FoodPercent             0.05
+	# Empire traits end
+
 }
 
 ENGLISH	#6
@@ -395,6 +417,12 @@ ENGLISH	#6
 	CityName		ENGLISH_CITY_48
 	CityName		ENGLISH_CITY_49
 	CityName		ENGLISH_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	OffenseBonusWater       0.15
+	IncreaseBoatMovement    100
+	CommercePercent         0.10
+	# Empire traits end
+
 }
 
 NATIVE_AMERICAN	#7
@@ -462,6 +490,11 @@ NATIVE_AMERICAN	#7
 	CityName		NATIVE_AMERICAN_CITY_48
 	CityName		NATIVE_AMERICAN_CITY_49
 	CityName		NATIVE_AMERICAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	FoodPercent             0.05
+	OffenseBonusLand        0.10
+	# Empire traits end
+
 }
 
 GERMAN	#8
@@ -529,6 +562,11 @@ GERMAN	#8
 	CityName		GERMAN_CITY_48
 	CityName		GERMAN_CITY_49
 	CityName		GERMAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	ProductionPercent       0.15
+	OffenseBonusLand        0.10
+	# Empire traits end
+
 }
 
 FRENCH	#9
@@ -596,6 +634,12 @@ FRENCH	#9
 	CityName		FRENCH_CITY_48
 	CityName		FRENCH_CITY_49
 	CityName		FRENCH_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	CommercePercent         0.10
+	SciencePercent          0.05
+	HappyInc                1
+	# Empire traits end
+
 }
 
 JAPANESE	#10
@@ -663,6 +707,12 @@ JAPANESE	#10
 	CityName		JAPANESE_CITY_48
 	CityName		JAPANESE_CITY_49
 	CityName		JAPANESE_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	OffenseBonusLand        0.10
+	ProductionPercent       0.10
+	IncreaseHp              1
+	# Empire traits end
+
 }
 
 CHINESE	#11
@@ -730,6 +780,12 @@ CHINESE	#11
 	CityName		CHINESE_CITY_48
 	CityName		CHINESE_CITY_49
 	CityName		CHINESE_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	SciencePercent          0.10
+	FoodPercent             0.05
+	WonderPercent           0.10
+	# Empire traits end
+
 }
 
 RUSSIAN	#12
@@ -797,6 +853,12 @@ RUSSIAN	#12
 	CityName		RUSSIAN_CITY_48
 	CityName		RUSSIAN_CITY_49
 	CityName		RUSSIAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	ProductionPercent       0.10
+	MilitaryUpkeepReduction 0.25
+	IncreaseHp              1
+	# Empire traits end
+
 }
 
 SPANISH	#13
@@ -864,6 +926,12 @@ SPANISH	#13
 	CityName		SPANISH_CITY_48
 	CityName		SPANISH_CITY_49
 	CityName		SPANISH_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	CommercePercent         0.15
+	OffenseBonusWater       0.10
+	OffenseBonusLand        0.05
+	# Empire traits end
+
 }
 
 PORTUGUESE	#14
@@ -931,6 +999,12 @@ PORTUGUESE	#14
 	CityName		PORTUGUESE_CITY_48
 	CityName		PORTUGUESE_CITY_49
 	CityName		PORTUGUESE_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	IncreaseBoatMovement    100
+	OffenseBonusWater       0.10
+	CommercePercent         0.10
+	# Empire traits end
+
 }
 
 DUTCH	#15
@@ -998,6 +1072,11 @@ DUTCH	#15
 	CityName		DUTCH_CITY_48
 	CityName		DUTCH_CITY_49
 	CityName		DUTCH_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	CommercePercent         0.20
+	OffenseBonusWater       0.05
+	# Empire traits end
+
 }
 
 VIKING	#16
@@ -1065,6 +1144,12 @@ VIKING	#16
 	CityName		VIKING_CITY_48
 	CityName		VIKING_CITY_49
 	CityName		VIKING_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	OffenseBonusWater       0.20
+	IncreaseBoatMovement    100
+	OffenseBonusLand        0.10
+	# Empire traits end
+
 }
 
 ROMAN	#17
@@ -1132,6 +1217,12 @@ ROMAN	#17
 	CityName		ROMAN_CITY_48
 	CityName		ROMAN_CITY_49
 	CityName		ROMAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	ProductionPercent       0.10
+	OffenseBonusLand        0.15
+	MilitaryUpkeepReduction 0.25
+	# Empire traits end
+
 }
 
 EGYPTIAN	#18
@@ -1199,6 +1290,11 @@ EGYPTIAN	#18
 	CityName		EGYPTIAN_CITY_48
 	CityName		EGYPTIAN_CITY_49
 	CityName		EGYPTIAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	WonderPercent           0.35
+	FoodPercent             0.05
+	# Empire traits end
+
 }
 
 PERSIAN	#19
@@ -1266,6 +1362,11 @@ PERSIAN	#19
 	CityName		PERSIAN_CITY_48
 	CityName		PERSIAN_CITY_49
 	CityName		PERSIAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	CommercePercent         0.15
+	HappyInc                1
+	# Empire traits end
+
 }
 
 TURKISH	#20
@@ -1333,6 +1434,12 @@ TURKISH	#20
 	CityName		TURKISH_CITY_48
 	CityName		TURKISH_CITY_49
 	CityName		TURKISH_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	OffenseBonusLand        0.10
+	ProductionPercent       0.10
+	WonderPercent           0.10
+	# Empire traits end
+
 }
 
 PHOENICIAN	#21
@@ -1400,6 +1507,11 @@ PHOENICIAN	#21
 	CityName		PHOENICIAN_CITY_48
 	CityName		PHOENICIAN_CITY_49
 	CityName		PHOENICIAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	CommercePercent         0.15
+	IncreaseBoatMovement    100
+	# Empire traits end
+
 }
 
 WELSH	#22
@@ -1447,6 +1559,12 @@ WELSH	#22
 	CityName		WELSH_CITY_28
 	CityName		WELSH_CITY_29
 	CityName		WELSH_CITY_30
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	OffenseBonusLand        0.10
+	ProductionPercent       0.05
+	IncreaseHp              1
+	# Empire traits end
+
 }
 
 CUBAN	#23
@@ -1494,6 +1612,11 @@ CUBAN	#23
 	CityName		CUBAN_CITY_28
 	CityName		CUBAN_CITY_29
 	CityName		CUBAN_CITY_30
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	FoodPercent             0.05
+	HappyInc                1
+	# Empire traits end
+
 }
 
 ZULU	#24
@@ -1561,6 +1684,11 @@ ZULU	#24
 	CityName		ZULU_CITY_48
 	CityName		ZULU_CITY_49
 	CityName		ZULU_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	OffenseBonusLand        0.20
+	MilitaryUpkeepReduction 0.25
+	# Empire traits end
+
 }
 
 HEBREW	#25
@@ -1628,6 +1756,11 @@ HEBREW	#25
 	CityName		HEBREW_CITY_48
 	CityName		HEBREW_CITY_49
 	CityName		HEBREW_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	SciencePercent          0.10
+	HappyInc                1
+	# Empire traits end
+
 }
 
 ASSYRIAN	#26
@@ -1695,6 +1828,12 @@ ASSYRIAN	#26
 	CityName		ASSYRIAN_CITY_48
 	CityName		ASSYRIAN_CITY_49
 	CityName		ASSYRIAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	OffenseBonusLand        0.15
+	ProductionPercent       0.05
+	MilitaryUpkeepReduction 0.25
+	# Empire traits end
+
 }
 
 INDIAN	#27
@@ -1762,6 +1901,12 @@ INDIAN	#27
 	CityName		INDIAN_CITY_48
 	CityName		INDIAN_CITY_49
 	CityName		INDIAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	FoodPercent             0.05
+	SciencePercent          0.05
+	HappyInc                1
+	# Empire traits end
+
 }
 
 THAI	#28
@@ -1829,6 +1974,11 @@ THAI	#28
 	CityName		THAI_CITY_48
 	CityName		THAI_CITY_49
 	CityName		THAI_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	FoodPercent             0.08
+	HappyInc                1
+	# Empire traits end
+
 }
 
 POLYNESIAN	#29
@@ -1896,6 +2046,12 @@ POLYNESIAN	#29
 	CityName		POLYNESIAN_CITY_48
 	CityName		POLYNESIAN_CITY_49
 	CityName		POLYNESIAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	IncreaseBoatMovement    100
+	OffenseBonusWater       0.10
+	FoodPercent             0.05
+	# Empire traits end
+
 }
 
 INDONESIAN	#30
@@ -1963,6 +2119,11 @@ INDONESIAN	#30
 	CityName		INDONESIAN_CITY_48
 	CityName		INDONESIAN_CITY_49
 	CityName		INDONESIAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	CommercePercent         0.15
+	OffenseBonusWater       0.05
+	# Empire traits end
+
 }
 
 POLAND	#31
@@ -2010,6 +2171,11 @@ POLAND	#31
 	CityName		POLAND_CITY_28
 	CityName		POLAND_CITY_29
 	CityName		POLAND_CITY_30
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	OffenseBonusLand        0.15
+	HappyInc                1
+	# Empire traits end
+
 }
 
 INCAN	#32
@@ -2077,6 +2243,12 @@ INCAN	#32
 	CityName		INCAN_CITY_48
 	CityName		INCAN_CITY_49
 	CityName		INCAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	ProductionPercent       0.10
+	WonderPercent           0.15
+	FoodPercent             0.03
+	# Empire traits end
+
 }
 
 MAYAN	#33
@@ -2144,6 +2316,11 @@ MAYAN	#33
 	CityName		MAYAN_CITY_48
 	CityName		MAYAN_CITY_49
 	CityName		MAYAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	SciencePercent          0.15
+	WonderPercent           0.10
+	# Empire traits end
+
 }
 
 CANADIANS 	#34
@@ -2211,6 +2388,11 @@ CANADIANS 	#34
 	CityName		CANADIAN_CITY_48
 	CityName		CANADIAN_CITY_49
 	CityName		CANADIAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	FoodPercent             0.05
+	HappyInc                1
+	# Empire traits end
+
 }
 
 NIGERIAN	#35
@@ -2258,6 +2440,11 @@ NIGERIAN	#35
 	CityName		NIGERIAN_CITY_28
 	CityName		NIGERIAN_CITY_29
 	CityName		NIGERIAN_CITY_30
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	FoodPercent             0.05
+	CommercePercent         0.10
+	# Empire traits end
+
 }
 	
 KOREA	#36
@@ -2305,6 +2492,11 @@ KOREA	#36
 	CityName		KOREAN_CITY_28
 	CityName		KOREAN_CITY_29
 	CityName		KOREAN_CITY_30
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	SciencePercent          0.10
+	OffenseBonusWater       0.15
+	# Empire traits end
+
 }
 
 BRAZILIAN	#37
@@ -2372,6 +2564,11 @@ BRAZILIAN	#37
 	CityName		BRAZILIAN_CITY_48
 	CityName		BRAZILIAN_CITY_49
 	CityName		BRAZILIAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	FoodPercent             0.05
+	CommercePercent         0.10
+	# Empire traits end
+
 }
 
 AUSTRALIA	#38
@@ -2439,6 +2636,11 @@ AUSTRALIA	#38
 	CityName		AUSTRALIAN_CITY_48
 	CityName		AUSTRALIAN_CITY_49
 	CityName		AUSTRALIAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	FoodPercent             0.05
+	ProductionPercent       0.10
+	# Empire traits end
+
 }
 
 MEXICAN	#39
@@ -2506,6 +2708,11 @@ MEXICAN	#39
 	CityName		MEXICAN_CITY_48
 	CityName		MEXICAN_CITY_49
 	CityName		MEXICAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	FoodPercent             0.05
+	CommercePercent         0.10
+	# Empire traits end
+
 }
 
 ETHIOPIAN	#40
@@ -2573,6 +2780,12 @@ ETHIOPIAN	#40
 	CityName		ETHIOPIAN_CITY_48
 	CityName		ETHIOPIAN_CITY_49
 	CityName		ETHIOPIAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	HappyInc                1
+	IncreaseHp              1
+	FoodPercent             0.03
+	# Empire traits end
+
 }
 
 MONGOL	#41
@@ -2640,6 +2853,11 @@ MONGOL	#41
 	CityName		MONGOL_CITY_48
 	CityName		MONGOL_CITY_49
 	CityName		MONGOL_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	OffenseBonusLand        0.20
+	MilitaryUpkeepReduction 0.50
+	# Empire traits end
+
 }
 
 NICARAGUAN	#42
@@ -2687,6 +2905,11 @@ NICARAGUAN	#42
 	CityName		NICARAGUAN_CITY_28
 	CityName		NICARAGUAN_CITY_29
 	CityName		NICARAGUAN_CITY_30
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	FoodPercent             0.05
+	HappyInc                1
+	# Empire traits end
+
 }
 
 AZTEC 	#43
@@ -2754,6 +2977,11 @@ AZTEC 	#43
 	CityName		AZTEC_CITY_48
 	CityName		AZTEC_CITY_49
 	CityName		AZTEC_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	OffenseBonusLand        0.15
+	FoodPercent             0.05
+	# Empire traits end
+
 }
 
 NUBIAN	#44
@@ -2801,6 +3029,11 @@ NUBIAN	#44
 	CityName		NUBIAN_CITY_28
 	CityName		NUBIAN_CITY_29
 	CityName		NUBIAN_CITY_30
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	OffenseBonusLand        0.10
+	WonderPercent           0.10
+	# Empire traits end
+
 }
 
 ARABIAN	#45
@@ -2868,6 +3101,11 @@ ARABIAN	#45
 	CityName		ARABIAN_CITY_48
 	CityName		ARABIAN_CITY_49
 	CityName		ARABIAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	SciencePercent          0.15
+	CommercePercent         0.10
+	# Empire traits end
+
 }
 
 CARTHAGINIAN	#46
@@ -2935,6 +3173,11 @@ CARTHAGINIAN	#46
 	CityName		CARTHAGINIAN_CITY_48
 	CityName		CARTHAGINIAN_CITY_49
 	CityName		CARTHAGINIAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	CommercePercent         0.15
+	OffenseBonusWater       0.10
+	# Empire traits end
+
 }
 
 BABYLONIAN	#47
@@ -3001,6 +3244,11 @@ BABYLONIAN	#47
 	CityName		BABYLONIAN_CITY_47
 	CityName		BABYLONIAN_CITY_48
 	CityName		BABYLONIAN_CITY_49
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	SciencePercent          0.15
+	WonderPercent           0.10
+	# Empire traits end
+
 }
 
 BYZANTINE	#48
@@ -3068,6 +3316,12 @@ BYZANTINE	#48
 	CityName		BYZANTINE_CITY_48
 	CityName		BYZANTINE_CITY_49
 	CityName		BYZANTINE_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	CommercePercent         0.10
+	WonderPercent           0.15
+	IncreaseHp              1
+	# Empire traits end
+
 }
 
 AUSTRIAN	#49
@@ -3135,6 +3389,11 @@ AUSTRIAN	#49
 	CityName		AUSTRIAN_CITY_48
 	CityName		AUSTRIAN_CITY_49
 	CityName		AUSTRIAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	SciencePercent          0.10
+	HappyInc                1
+	# Empire traits end
+
 }
 
 SWEDISH	#50
@@ -3202,6 +3461,12 @@ SWEDISH	#50
 	CityName		SWEDISH_CITY_48
 	CityName		SWEDISH_CITY_49
 	CityName		SWEDISH_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	OffenseBonusLand        0.10
+	ProductionPercent       0.10
+	SciencePercent          0.05
+	# Empire traits end
+
 }
 
 CELTIC	#51
@@ -3269,6 +3534,11 @@ CELTIC	#51
 	CityName		CELTIC_CITY_48
 	CityName		CELTIC_CITY_49
 	CityName		CELTIC_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	OffenseBonusLand        0.10
+	HappyInc                1
+	# Empire traits end
+
 }
 
 ITALIAN	#52
@@ -3336,6 +3606,11 @@ ITALIAN	#52
 	CityName		ITALIAN_CITY_48
 	CityName		ITALIAN_CITY_49
 	CityName		ITALIAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	CommercePercent         0.10
+	SciencePercent          0.10
+	# Empire traits end
+
 }
 
 BANTU	#53
@@ -3403,6 +3678,11 @@ BANTU	#53
 	CityName		BANTU_CITY_48
 	CityName		BANTU_CITY_49
 	CityName		BANTU_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	FoodPercent             0.08
+	ProductionPercent       0.05
+	# Empire traits end
+
 }
 
 SLAVIC	#54
@@ -3470,6 +3750,11 @@ SLAVIC	#54
 	CityName		SLAVIC_CITY_48
 	CityName		SLAVIC_CITY_49
 	CityName		SLAVIC_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	FoodPercent             0.05
+	IncreaseHp              1
+	# Empire traits end
+
 }
 
 MINOAN	#55
@@ -3530,6 +3815,12 @@ MINOAN	#55
 	CityName		MINOAN_CITY_41
 	CityName		MINOAN_CITY_42
 	CityName		MINOAN_CITY_43
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	CommercePercent         0.10
+	OffenseBonusWater       0.10
+	IncreaseBoatMovement    100
+	# Empire traits end
+
 }
 
 HARAPPAN #56
@@ -3581,6 +3872,11 @@ HARAPPAN #56
 	CityName		HARAPPAN_CITY_32
 	CityName		HARAPPAN_CITY_33
 	CityName		HARAPPAN_CITY_34
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	FoodPercent             0.05
+	ProductionPercent       0.10
+	# Empire traits end
+
 }
 
 HITTITE	#57
@@ -3636,6 +3932,11 @@ HITTITE	#57
 	CityName		HITTITE_CITY_36
 	CityName		HITTITE_CITY_37
 	CityName		HITTITE_CITY_38
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	OffenseBonusLand        0.15
+	ProductionPercent       0.10
+	# Empire traits end
+
 }
 
 SHANG	#58
@@ -3683,6 +3984,11 @@ SHANG	#58
 	CityName		SHANG_CITY_28
 	CityName		SHANG_CITY_29
 	CityName		SHANG_CITY_30
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	ProductionPercent       0.10
+	WonderPercent           0.10
+	# Empire traits end
+
 }
 
 ETRUSCAN	#59
@@ -3732,6 +4038,11 @@ ETRUSCAN	#59
 	CityName		ETRUSCAN_CITY_30
 	CityName		ETRUSCAN_CITY_31
 	CityName		ETRUSCAN_CITY_32
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	ProductionPercent       0.10
+	CommercePercent         0.10
+	# Empire traits end
+
 }
 
 ABORIGINE	#60
@@ -3799,6 +4110,11 @@ ABORIGINE	#60
 	CityName		ABORIGINE_CITY_48
 	CityName		ABORIGINE_CITY_49
 	CityName		ABORIGINE_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	FoodPercent             0.05
+	IncreaseHp              1
+	# Empire traits end
+
 }
 
 ARGENTINIAN	#61
@@ -3866,6 +4182,11 @@ ARGENTINIAN	#61
 	CityName		ARGENTINIAN_CITY_48
 	CityName		ARGENTINIAN_CITY_49
 	CityName		ARGENTINIAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	FoodPercent             0.08
+	CommercePercent         0.05
+	# Empire traits end
+
 }
 
 KHMER	#62
@@ -3933,6 +4254,11 @@ KHMER	#62
 	CityName		KHMER_CITY_48
 	CityName		KHMER_CITY_49
 	CityName		KHMER_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	WonderPercent           0.20
+	FoodPercent             0.05
+	# Empire traits end
+
 }
 
 MALIAN	#63
@@ -4000,6 +4326,10 @@ MALIAN	#63
 	CityName		MALIAN_CITY_48
 	CityName		MALIAN_CITY_49
 	CityName		MALIAN_CITY_50
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	CommercePercent         0.25
+	# Empire traits end
+
 }
 
 JAMAICA	#64
@@ -4047,6 +4377,12 @@ JAMAICA	#64
 	CityName		JAMAICAN_CITY_28
 	CityName		JAMAICAN_CITY_29
 	CityName		JAMAICAN_CITY_30
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	CommercePercent         0.10
+	HappyInc                1
+	OffenseBonusWater       0.05
+	# Empire traits end
+
 }
 
 YAMATO	#65
@@ -4099,6 +4435,11 @@ YAMATO	#65
 	CityName		YAMATO_CITY_33
 	CityName		YAMATO_CITY_34
 	CityName		YAMATO_CITY_35
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	OffenseBonusLand        0.10
+	HappyInc                1
+	# Empire traits end
+
 }
 
 HAN	#66
@@ -4146,6 +4487,11 @@ HAN	#66
 	CityName		HAN_CITY_28
 	CityName		HAN_CITY_29
 	CityName		HAN_CITY_30
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	CommercePercent         0.10
+	SciencePercent          0.10
+	# Empire traits end
+
 }
 
 SUMERIAN	#67
@@ -4193,6 +4539,11 @@ SUMERIAN	#67
 	CityName		SUMERIAN_CITY_28
 	CityName		SUMERIAN_CITY_29
 	CityName		SUMERIAN_CITY_30
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	FoodPercent             0.05
+	SciencePercent          0.10
+	# Empire traits end
+
 }
 
 KUSH	#68
@@ -4240,6 +4591,11 @@ KUSH	#68
 	CityName		KUSH_CITY_28
 	CityName		KUSH_CITY_29
 	CityName		KUSH_CITY_30
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	ProductionPercent       0.10
+	OffenseBonusLand        0.10
+	# Empire traits end
+
 }
 
 MACEDONIAN	#69
@@ -4287,6 +4643,11 @@ MACEDONIAN	#69
 	CityName		MACEDONIAN_CITY_28
 	CityName		MACEDONIAN_CITY_29
 	CityName		MACEDONIAN_CITY_30
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	OffenseBonusLand        0.20
+	SciencePercent          0.05
+	# Empire traits end
+
 }
 
 LYCIAN	#70
@@ -4334,6 +4695,11 @@ LYCIAN	#70
 	CityName		LYCIAN_CITY_28
 	CityName		LYCIAN_CITY_29
 	CityName		LYCIAN_CITY_30
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	CommercePercent         0.10
+	OffenseBonusWater       0.10
+	# Empire traits end
+
 }
 
 KURD	#71
@@ -4381,6 +4747,12 @@ KURD	#71
 	CityName		KURD_CITY_28
 	CityName		KURD_CITY_29
 	CityName		KURD_CITY_30
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	IncreaseHp              1
+	OffenseBonusLand        0.10
+	FoodPercent             0.03
+	# Empire traits end
+
 }
 
 ARMENIAN	#72
@@ -4428,4 +4800,9 @@ ARMENIAN	#72
 	CityName		ARMENIAN_CITY_28
 	CityName		ARMENIAN_CITY_29
 	CityName		ARMENIAN_CITY_30
+	# Empire traits begin (tools/traits/apply_traits.py from doc/EMPIRE_TRAITS.md)
+	CommercePercent         0.10
+	IncreaseHp              1
+	# Empire traits end
+
 }

@@ -597,6 +597,7 @@ void Happy::CalcHappiness(CityData &cd, bool projectedOnly,
 	m_happiness  = CalcBase(p);
 	m_happiness += p->CityHappinessIncrease();
 	m_happiness += cd.StyleHappinessIncr();
+	m_happiness += cd.OccupationHappiness();	// another culture than its owner's
 	m_happiness += cd.GoodHappinessIncr();		//EMOD 4-27-2006 to allow for luxury goods
 	//m_happiness += cd.SectarianHappiness();		//EMOD 5-26-2006 affects of religious and ethnic violence
 	m_happiness += cd.TileImpHappinessIncr();	//EMOD 8-29-2006 tileimps can give happiness
