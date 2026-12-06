@@ -63,7 +63,7 @@ The game side is part of the AI benchmark mode (`ctp2_code/ctp/aibench.cpp`):
 | --- | --- |
 | `scentest:<file.slc>` | load the SLIC file with the game's scripts and run it (with `-l<save>`) |
 | `scentestout:<file>` | result file (default `scentest.txt`); `<file>.log` gets a side log |
-| `aibench:<n>` | rounds the test may play (default 10); a test that has not called `TestFinish()` by then fails; `run.py` gives a test more when its script has a line `// scentest-turns: <n>` |
+| `aibench:<n>` | rounds the test may play (default 10); a test that has not called `TestFinish()` by then fails; `run.py` gives a test more when its script has a line `// scentest-turns: <n>`, and passes the game options of a line `// scentest-options: <option> ...` |
 
 Paths are relative to the bench folder (the game's working directory) and must
 not contain spaces, `-l` or `-s` (the game finds `-l` and `-s` anywhere in its

@@ -27,6 +27,9 @@
 //   aibenchsave:<file>     With aibenchnew: save the game at the first human
 //                          turn (turn 1 start position) to <file>; exits after
 //                          saving unless aibench:<turns> is given as well.
+//   aibenchcapture:<0|1>   Switch the "city capture options" rule (raze,
+//                          liberate or occupy a captured city) when the
+//                          autoplay starts; otherwise the save's setting.
 //   aibenchwatch           Do not fast-forward the director (unit animations
 //                          play as in a normal game; slower).
 //   windowdisplay:<n>      Open the window on display <n> (0-based SDL index).
@@ -110,6 +113,7 @@ bool aibench_WantsNewGame();
 void aibench_PrepareNewGame();  // after InitializeApp, before StartGame
 void aibench_Frame();           // once per main loop iteration
 void aibench_NewYear();         // a new round starts (all players have moved)
+void aibench_CityRazed(sint32 player);  // an AI razed a city it had just captured (counter)
 int  aibench_ExitCode();        // process exit code (scenario test result)
 
 // Scenario tests
