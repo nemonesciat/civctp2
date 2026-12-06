@@ -1,8 +1,15 @@
 // AI: a settler founds a city on open land.
 // Player 1 (AI) has one city and its starting units; a settler is added in
 // the city (as the city builds one). The land around is unclaimed (player 2
-// starts elsewhere). Within ten rounds every settler of player 1 (the added
-// one and those it started with) must have founded a city.
+// starts elsewhere). Within ten rounds a settler must have founded a city,
+// within 25 every settler of player 1 (the added one and those it started
+// with).
+// 25 rounds: the AI settles only explored land (or its edge) and wants sites
+// MinSettleDistance (6 in STRATEGY_SETTLE_LARGE) from its cities, so a new
+// civilisation's settlers explore before the second and third sites appear
+// (2026-12-06: cities in rounds 7, 19 and 23). The old limit of ten rounds
+// held only while the AI saw the whole map.
+// scentest-turns: 26
 
 int_t P;
 city_t HOME;
@@ -73,7 +80,9 @@ void_f TestTurn(int_t round)
 	} else {
 		if (round == 10) {
 			TestCheck(c > START_CITIES, "within ten rounds a settler founded a city (%d cities, %d at the start)", c, START_CITIES);
-			TestCheck(c >= START_CITIES + START_SETTLERS, "within ten rounds every settler founded a city (%d cities, %d settlers left)",
+		}
+		if (round == 25) {
+			TestCheck(c >= START_CITIES + START_SETTLERS, "within 25 rounds every settler founded a city (%d cities, %d settlers left)",
 			          c, CountSettlers());
 			TestFinish();
 		}
