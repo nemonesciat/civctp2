@@ -564,7 +564,9 @@ static void graphicsscreen_interfaceSizeLabel()
 
 static void graphicsscreen_interfaceSizePress(aui_Control *control, uint32 action, uint32 data, Cookie cookie)
 {
-	if (s_interfaceSizeSetting) return;
+	// The switch calls this from its constructor too (s_uiScale not set yet):
+	// that is not a tap.
+	if (s_interfaceSizeSetting || !s_uiScale) return;
 	if (action != (uint32)AUI_SWITCH_ACTION_ON && action != (uint32)AUI_SWITCH_ACTION_OFF) return;
 
 	sint32 const current = std::max<sint32>(g_theProfileDB->GetInterfacePercent(), 100);
