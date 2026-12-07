@@ -507,6 +507,73 @@ void DiplomacyWindow::GetProposalDetails(const ProposalData &prop,
 	}
 }
 
+// The plain text of one part of an offer: DIP_SUMMARY_<type>, with the
+// reciprocal type for a counter-proposal, as GetProposalText.
+static bool diplomacywindow_PlainPart(sint32 dbIndex, DiplomacyArg arg, sint32 sender, sint32 receiver,
+                                      bool useReciprocal, MBCHAR *out)
+{
+	const DiplomacyProposalRecord *rec = g_theDiplomacyProposalDB->Get(dbIndex);
+	if (!rec) return false;
+
+	if (useReciprocal)
+	{
+		sint32 recipIndex;
+		if (rec->GetReciprocalIndex(recipIndex))
+		{
+			rec = g_theDiplomacyProposalDB->Get(recipIndex);
+			if (!rec) return false;
+		}
+	}
+
+	MBCHAR key[k_MAX_NAME_LEN];
+	snprintf(key, sizeof(key), "DIP_SUMMARY_%s", rec->GetType() ? rec->GetType() : "");
+	StringId id;
+	if (!g_theStringDB->GetStringID(key, id)) return false;
+
+	SlicObject so;
+	so.AddPlayer(sender);
+	so.AddPlayer(receiver);
+	DiplomacyWindow::AddProposalData(so, rec->GetIndex(), arg);
+	stringutils_Interpret(g_theStringDB->GetNameStr(id), so, out);
+	return out[0] != 0;
+}
+
+void DiplomacyWindow::GetProposalPlainSummary(const ProposalData &prop,
+                                              sint32 sender,
+                                              sint32 receiver,
+                                              MBCHAR *finalText,
+                                              bool isCounter)
+{
+	finalText[0] = 0;
+
+	MBCHAR first[k_MAX_NAME_LEN * 2];
+	if (!diplomacywindow_PlainPart(diplomacyutil_GetDBIndex(prop.first_type), prop.first_arg,
+	                               sender, receiver, isCounter, first))
+	{
+		return;
+	}
+
+	MBCHAR second[k_MAX_NAME_LEN * 2];
+	second[0] = 0;
+	if (prop.second_type != PROPOSAL_NONE &&
+	    !diplomacywindow_PlainPart(diplomacyutil_GetDBIndex(prop.second_type), prop.second_arg,
+	                               sender, receiver, isCounter, second))
+	{
+		return;
+	}
+
+	MBCHAR const * inShort = g_theStringDB->GetNameStr("DIP_SUMMARY_IN_SHORT");
+	MBCHAR const * and_    = g_theStringDB->GetNameStr("DIP_SUMMARY_AND");
+	strcpy(finalText, inShort ? inShort : "In short: ");
+	strcat(finalText, first);
+	if (second[0])
+	{
+		strcat(finalText, and_ ? and_ : ", and ");
+		strcat(finalText, second);
+	}
+	strcat(finalText, ".");
+}
+
 void DiplomacyWindow::GetProposalSummary(const ProposalData &prop,
 										 sint32 sender,
 										 sint32 receiver,
