@@ -203,6 +203,8 @@ public:
 
 	void RemoveWindow( void );
 	void DisplayWindow( MBCHAR const *text );
+	// The text over the whole window above the buttons (a longer text).
+	void GrowText( void );
 
 	c3_PopupWindow	*m_window;
 	c3_UtilityTextMessageCallback *m_callback;
@@ -247,6 +249,8 @@ protected:
 
 void c3_TextMessage( MBCHAR const *text, sint32 type = 0, c3_UtilityTextMessageCallback *callback = NULL, MBCHAR const * ldlBlock = NULL );
 void c3_KillTextMessage( void );
+// A message of a few lines (an email turn's message), with an OK button.
+void c3_LongTextMessage( MBCHAR const *text );
 
 
 

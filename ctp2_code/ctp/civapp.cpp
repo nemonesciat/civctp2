@@ -126,6 +126,7 @@
 #include "c3_listitem.h"
 #include "c3_static.h"
 #include "c3ui.h"
+#include "c3_utilitydialogbox.h"         // c3_LongTextMessage
 #include "c3window.h"
 #include "c3windows.h"
 #include "chatbox.h"
@@ -1647,6 +1648,21 @@ sint32 CivApp::InitializeGameUI(void)
 	return 0;
 }
 
+namespace
+{
+	// An email turn's message, shown when the turn is opened.
+	MBCHAR s_turnMessage[_MAX_PATH + 100];
+
+	class ShowTurnMessageAction : public aui_Action
+	{
+	public:
+		virtual void Execute(aui_Control *, uint32, uint32)
+		{
+			c3_LongTextMessage(s_turnMessage);
+		}
+	};
+}
+
 sint32 CivApp::InitializeGame(CivArchive *archive)
 {
 	ProgressWindow::BeginProgress(
@@ -1865,6 +1881,17 @@ sint32 CivApp::InitializeGame(CivArchive *archive)
 		g_director->AddCenterMap(g_selected_item->GetCurSelectPos());
 
 		g_slicEngine->CheckPendingResearch();
+
+		// The last player's message, from the turn file's note (shown once
+		// the game's screen is up).
+		MBCHAR const * note = g_theProfileDB->GetSaveNote();
+		if (note && *note)
+		{
+			MBCHAR const * from = g_theStringDB->GetNameStr("str_ldl_TurnMessageFrom");
+			snprintf(s_turnMessage, sizeof(s_turnMessage), "%s\n\n%s",
+			         from ? from : "Message from the last player:", note);
+			g_c3ui->AddAction(new ShowTurnMessageAction());
+		}
 	}
 
 	g_theProgressWindow->StartCountingTo( 750 );

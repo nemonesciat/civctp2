@@ -1674,6 +1674,22 @@ bool GameFile::ValidateGameFile(MBCHAR const * path, SaveInfo *info)
 	return success;
 }
 
+bool GameFile::ReadNote(MBCHAR const * fullPath, MBCHAR * note)
+{
+	note[0] = '\0';
+	FILE * saveFile = c3files_fopen(C3DIR_DIRECT, fullPath, "rb");
+	if (!saveFile)
+		return false;
+
+	// The magic value, then the game's, leader's and civilisation's names.
+	long const at = static_cast<long>(sizeof(k_GAME_MAGIC_VALUE) + _MAX_PATH + 2 * k_MAX_NAME_LEN);
+	bool const ok = fseek(saveFile, at, SEEK_SET) == 0
+	             && c3files_fread(note, sizeof(uint8), _MAX_PATH, saveFile) == _MAX_PATH;
+	c3files_fclose(saveFile);
+	note[ok ? _MAX_PATH - 1 : 0] = '\0';
+	return ok;
+}
+
 bool GameFile::FetchExtendedSaveInfo(MBCHAR const * fullPath, SaveInfo *info)
 {
 	FILE * saveFile = c3files_fopen(C3DIR_DIRECT, fullPath, "rb");

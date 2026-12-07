@@ -956,6 +956,16 @@ void c3_UtilityTextMessagePopup::RemoveWindow( void )
     allocated::clear(g_utilityTextMessage);
 }
 
+void c3_UtilityTextMessagePopup::GrowText( void )
+{
+	if (m_text)
+	{
+		// From below the title to above the buttons (window 400 x 200).
+		m_text->Move(15, 30);
+		m_text->Resize(372, 125);
+	}
+}
+
 sint32 c3_UtilityTextMessagePopup::UpdateData( const MBCHAR *text )
 {
 
@@ -1018,6 +1028,15 @@ void c3_TextMessage(MBCHAR const *text, sint32 type, c3_UtilityTextMessageCallba
 	if (g_utilityTextMessage) return;
 
 	g_utilityTextMessage = new c3_UtilityTextMessagePopup( text, type, callback, ldlBlock );
+	g_utilityTextMessage->DisplayWindow(text);
+}
+
+void c3_LongTextMessage(MBCHAR const *text)
+{
+	if (g_utilityTextMessage) return;
+
+	g_utilityTextMessage = new c3_UtilityTextMessagePopup(text, k_UTILITY_TEXTMESSAGE_OK);
+	g_utilityTextMessage->GrowText();
 	g_utilityTextMessage->DisplayWindow(text);
 }
 

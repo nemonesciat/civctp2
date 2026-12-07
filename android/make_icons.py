@@ -95,12 +95,51 @@ def cut_personal():
     return back.resize((768, 768), Image.LANCZOS).filter(ImageFilter.UnsharpMask(2, 60, 2))
 
 
-def write(icon, res):
+ADAPTIVE_XML = """<?xml version="1.0" encoding="utf-8"?>
+<!-- The adaptive icon (Android 8+): the launcher cuts the layers to its own
+     shape, so no white tile is put behind the icon. Made by make_icons.py. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@mipmap/ic_launcher_background"/>
+    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+</adaptive-icon>
+"""
+
+
+def write(icon, res, background, foreground):
+    """The old round icon (before Android 8) and the adaptive icon's two
+    layers, 108 dp each, of which the launcher shows about the middle 72."""
     for name, px in SIZES.items():
         folder = os.path.join(res, 'mipmap-' + name)
         os.makedirs(folder, exist_ok=True)
         round_icon(icon.resize((px, px), Image.LANCZOS)).save(os.path.join(folder, 'ic_launcher.png'))
+        layer = px * 108 // 48
+        background.resize((layer, layer), Image.LANCZOS).save(os.path.join(folder, 'ic_launcher_background.png'))
+        foreground.resize((layer, layer), Image.LANCZOS).save(os.path.join(folder, 'ic_launcher_foreground.png'))
+    folder = os.path.join(res, 'mipmap-anydpi-v26')
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, 'ic_launcher.xml'), 'w', encoding='utf-8') as f:
+        f.write(ADAPTIVE_XML)
     print('icons in', res)
+
+
+def adaptive_open(icon):
+    """The drawn icon inside the shown middle, on its own dark colour."""
+    size = 1024
+    background = Image.new('RGBA', (size, size), (28, 22, 14, 255))
+    foreground = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+    inner = int(size * 66 / 108)
+    foreground.paste(round_icon(icon.resize((inner, inner), Image.LANCZOS)), ((size - inner) // 2,) * 2)
+    return background, foreground
+
+
+def adaptive_personal():
+    """The title screen's picture around the gear fills the whole shape (the
+    gear in the shown middle); the foreground is empty."""
+    source = os.path.join(REPO, 'ctp2_data', 'default', 'graphics', 'pictures', 'upsg001.tga')
+    im = Image.open(source).convert('RGBA')
+    background = im.crop((289, 235, 514, 460)).resize((864, 864), Image.LANCZOS)
+    background = background.filter(ImageFilter.UnsharpMask(2, 60, 2))
+    return background, Image.new('RGBA', (864, 864), (0, 0, 0, 0))
 
 
 if __name__ == '__main__':
@@ -109,6 +148,7 @@ if __name__ == '__main__':
     ap.add_argument('--out', default='D:/Android/build/res-personal')
     args = ap.parse_args()
     if args.personal:
-        write(cut_personal(), args.out)
+        write(cut_personal(), args.out, *adaptive_personal())
     else:
-        write(draw_open(), os.path.join(HERE, 'app', 'src', 'main', 'res'))
+        icon = draw_open()
+        write(icon, os.path.join(HERE, 'app', 'src', 'main', 'res'), *adaptive_open(icon))
