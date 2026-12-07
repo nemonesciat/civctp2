@@ -2459,6 +2459,7 @@ str_ldl_Timeline			"タイムライン"
 
 # オプションメニューのストリング
 str_ldl_Gameplay			"ゲームプレイ"		
+str_ldl_GameMenu				"Game Menu"
 str_ldl_MapFilters			"マップ フィルター"	
 str_ldl_Graphics			"グラフィック"		
 str_ldl_Sound				"サウンド"			

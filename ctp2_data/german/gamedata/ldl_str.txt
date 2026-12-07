@@ -2324,6 +2324,7 @@ str_ldl_Timeline				"Weltwunder"
 
 # Options Menu Strings
 str_ldl_Gameplay				"Spiel"
+str_ldl_GameMenu				"Game Menu"
 str_ldl_MapFilters				"Karte"
 str_ldl_Graphics				"Grafik"
 str_ldl_Sound					"Sound"

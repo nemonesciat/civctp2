@@ -933,6 +933,9 @@ void OptionsMenuCallback(ctp2_Menu *menu, CTP2_MENU_ACTION action, sint32 itemIn
 	case	CP_MENU_ITEM_14:
 		LanguageScreen::DisplayWindow();
 		break;
+	case	CP_MENU_ITEM_15:
+		optionsscreen_displayMyWindow(1);
+		break;
 	}
 }
 
@@ -1429,6 +1432,16 @@ void ControlPanelWindow::BuildOptionsMenu()
 		return;
 
 	m_mainMenuBar->SetMenuCallback	(menu,OptionsMenuCallback);
+
+	// The game menu (save, load, options, quit) that Escape opens, for
+	// players without a keyboard (touch screens).
+	{
+		MBCHAR const *  gameMenuText = g_theStringDB->GetNameStr("str_ldl_GameMenu");
+		if (gameMenuText)
+		{
+			m_mainMenuBar->AddMenuItem(menu, gameMenuText, "Esc", (void *)CP_MENU_ITEM_15);
+		}
+	}
 
 	m_mainMenuBar->AddMenuItem(menu, g_theStringDB->GetNameStr("str_ldl_ZoomOut"),
 							   KeyListItem::GetKeyFromKMScreen(theKeyMap->get_keycode(KEY_FUNCTION_ZOOM_OUT1)),

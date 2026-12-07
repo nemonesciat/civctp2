@@ -2324,6 +2324,7 @@ str_ldl_Timeline			"Timeline"
 
 # Options Menu Strings
 str_ldl_Gameplay			"Nastavení Hry"		
+str_ldl_GameMenu				"Game Menu"
 str_ldl_MapFilters			"Filtry Mapy"	
 str_ldl_Graphics			"Grafika"		
 str_ldl_Sound				"Zvuk"			

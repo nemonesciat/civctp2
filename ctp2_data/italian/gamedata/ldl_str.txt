@@ -2324,6 +2324,7 @@ str_ldl_Timeline				"Linea temporale"
 
 # Options Menu Strings
 str_ldl_Gameplay				"Gioco"
+str_ldl_GameMenu				"Game Menu"
 str_ldl_MapFilters				"Filtri della mappa"
 str_ldl_Graphics				"Grafica"
 str_ldl_Sound					"Sonoro"
