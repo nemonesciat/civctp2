@@ -958,6 +958,18 @@ void SelectedItem::NewRegisterClick(const MapPoint &pos, const aui_MouseEvent *d
 	if(button == SELECT_BUTTON_MAX)
 		return;
 
+#if defined(__ANDROID__)
+	// A finger covers the tile it moves to and a mistaken tap is easy: a tap
+	// shows the path first, a second tap on the tile goes.
+	if (mode == SELECT_MODE_CTP2
+	&&  (button == SELECT_BUTTON_LEFT || button == SELECT_BUTTON_LEFT_PATHING)
+	&&  m_select_state[vPlayer] == SELECT_TYPE_LOCAL_ARMY
+	&&  TouchMovePreview(pos, clickedThing))
+	{
+		return;
+	}
+#endif
+
 	ClickFunctionPtr func = m_clickFunc
 		[m_select_state[vPlayer]]
 		[clickedThing]
@@ -965,6 +977,69 @@ void SelectedItem::NewRegisterClick(const MapPoint &pos, const aui_MouseEvent *d
 		[mode];
 
 	(this->*func)(pos, data, doubleClick);
+}
+
+bool SelectedItem::TouchMovePreview(const MapPoint &pos, SELECT_TYPE clickedThing)
+{
+	PLAYER_INDEX const player = GetVisiblePlayer();
+
+	// The preview under way: the order pending is this one's move.
+	bool const previewing = m_touchPreview
+	                     && GetIsPathing()
+	                     && g_controlPanel
+	                     && g_controlPanel->GetTargetingMode() == CP_TARGETING_MODE_ORDER_PENDING
+	                     && g_controlPanel->GetCurrentOrder() == m_moveOrder;
+
+	if (pos == m_select_pos[player])
+	{
+		// The army itself: the preview ends (a later tap deselects, see
+		// MoveDrop); without one, a tap on it is a click as before.
+		if (previewing)
+		{
+			m_touchPreview = false;
+			m_is_pathing   = false;
+			m_isDragging   = false;
+			g_controlPanel->ClearTargetingMode();
+			return true;
+		}
+		m_touchPreview = false;
+		return false;
+	}
+
+	if (!previewing)
+	{
+		// Without a preview another army of the player's is selected as
+		// before; anything else is a place to move to.
+		if (clickedThing == SELECT_TYPE_LOCAL_ARMY || !g_controlPanel || !m_moveOrder)
+		{
+			m_touchPreview = false;
+			return false;
+		}
+		if (g_controlPanel->GetTargetingMode() != CP_TARGETING_MODE_OFF)
+		{
+			return false;      // an order from the control panel waits
+		}
+		g_controlPanel->BeginOrderDelivery(m_moveOrder);
+		if (g_controlPanel->GetTargetingMode() != CP_TARGETING_MODE_ORDER_PENDING)
+		{
+			return false;      // no move from here
+		}
+		m_touchPreview = true;
+		m_touchTarget  = pos;
+		SetDrawablePathDest(m_touchTarget);
+		return true;
+	}
+
+	if (pos == m_touchTarget)
+	{
+		m_touchPreview = false;
+		return false;          // the second tap: the move (ActionClick)
+	}
+
+	// Another tile: the preview goes there.
+	m_touchTarget = pos;
+	SetDrawablePathDest(m_touchTarget);
+	return true;
 }
 
 void SelectedItem::ErrorClick(const MapPoint &pos, const aui_MouseEvent *data, bool doubleClick)
@@ -1362,6 +1437,14 @@ void SelectedItem::MoveDrop(const MapPoint &pos, const aui_MouseEvent *data, boo
 			switch(GetClickedThing(pos, false))
 			{
 				case SELECT_TYPE_LOCAL_ARMY:
+#if defined(__ANDROID__)
+					// A tap on the army already selected deselects it (with
+					// taps for moves, a tap elsewhere no longer does).
+					if (pos == m_select_pos[GetVisiblePlayer()])
+					{
+						DeselectClick(pos, data, doubleClick);
+					}
+#endif
 					break;
 				case SELECT_TYPE_GOOD:
 					SelectGoodClick(pos, data, doubleClick);
