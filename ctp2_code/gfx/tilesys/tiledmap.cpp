@@ -158,11 +158,11 @@ sint32      g_isGridOn              = 0;
 sint32      g_placeGoodsMode        = FALSE;
 BOOL	    g_drawArmyClumps;
 
-sint32 s_zoomTilePixelWidth[k_MAX_ZOOM_LEVELS]  = {48, 56, 64, 72, 80, 88, 96};
-sint32 s_zoomTilePixelHeight[k_MAX_ZOOM_LEVELS] = {24, 28, 32, 36, 40, 44, 48};
-sint32 s_zoomTileGridHeight[k_MAX_ZOOM_LEVELS]  = {36, 42, 48, 54, 60, 66, 72};
-sint32 s_zoomTileHeadroom[k_MAX_ZOOM_LEVELS]    = {12, 14, 16, 18, 20, 22, 24};
-double s_zoomTileScale[k_MAX_ZOOM_LEVELS]       = {0.5, 0.58333, 0.66667, 0.75, 0.83333, 0.91667, 1.0};
+sint32 s_zoomTilePixelWidth[k_MAX_ZOOM_LEVELS]  = {48, 56, 64, 72, 80, 88, 96, 24, 32, 40};
+sint32 s_zoomTilePixelHeight[k_MAX_ZOOM_LEVELS] = {24, 28, 32, 36, 40, 44, 48, 12, 16, 20};
+sint32 s_zoomTileGridHeight[k_MAX_ZOOM_LEVELS]  = {36, 42, 48, 54, 60, 66, 72, 18, 24, 30};
+sint32 s_zoomTileHeadroom[k_MAX_ZOOM_LEVELS]    = {12, 14, 16, 18, 20, 22, 24,  6,  8, 10};
+double s_zoomTileScale[k_MAX_ZOOM_LEVELS]       = {0.5, 0.58333, 0.66667, 0.75, 0.83333, 0.91667, 1.0, 0.25, 0.33333, 0.41667};
 
 namespace
 {
@@ -379,8 +379,11 @@ void TiledMap::BuildViewZoomTable()
 
 			sint32 const mapWidth = realWidth / factor;
 			sint32 level = -1;
-			for (sint32 r = k_ZOOM_SMALLEST; r <= k_ZOOM_LARGEST; ++r)
+			for (sint32 r = 0; r < k_MAX_ZOOM_LEVELS; ++r)
 			{
+#if !defined(__ANDROID__)
+				if (r >= k_ZOOM_EXTRA_FIRST) continue;
+#endif
 				if (s_zoomTilePixelWidth[r] * artScale == mapWidth) level = r;
 			}
 			if (level < 0) continue;

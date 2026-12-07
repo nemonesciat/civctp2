@@ -75,10 +75,17 @@ struct  TILEHITMASK;
 // own size). The drawing code only shrinks art; k_ZOOM_LARGEST is its
 // unscaled fast path. These are not the zoom levels the player steps through:
 // see the view zoom levels below.
-#define k_MAX_ZOOM_LEVELS           7
+//
+// Levels k_ZOOM_EXTRA_FIRST and up are smaller still (24 to 40-pixel tiles,
+// 0.25 to 0.42), after the others so that the levels above keep their
+// numbers (k_ZOOM_SMALLEST is the half-size level sprites keep frames for);
+// only the Android build offers them as view levels, so far: with a larger
+// interface (InterfacePercent) the map could not zoom out far enough.
+#define k_MAX_ZOOM_LEVELS           10
 #define k_ZOOM_NORMAL               6
 #define k_ZOOM_SMALLEST             0
 #define k_ZOOM_LARGEST              6
+#define k_ZOOM_EXTRA_FIRST          7
 
 // View zoom levels (what the zoom buttons, keys and mouse wheel step through):
 // a render zoom level plus a map display factor, see TiledMap::MapToLogical.
