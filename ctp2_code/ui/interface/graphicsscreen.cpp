@@ -20,6 +20,7 @@
 #include "SpriteGroupList.h"
 #if defined(__AUI_USE_SDL__)
 #include "aui_sdlmouse.h"   // aui_SDLMouse::RefreshCursor
+#include "radarwindow.h"    // radarwindow_Layout
 #if defined(__ANDROID__)
 #include <algorithm>
 #include <SDL2/SDL.h>
@@ -81,6 +82,23 @@ static aui_Switch	*s_walk						= NULL,
 
 #if defined(__AUI_USE_SDL__)
 static void graphicsscreen_cursorScalePress(aui_Control *control, uint32 action, uint32 data, Cookie cookie);
+static void graphicsscreen_minimapSizePress(aui_Control *control, uint32 action, uint32 data, Cookie cookie);
+
+// The minimap size switch's states (MinimapPercent, percent of the screen
+// height): medium (unlit, the old size), small, large.
+enum { GS_MINIMAP_SIZES = 3 };
+static sint32 const s_minimapSizes[GS_MINIMAP_SIZES] = { 33, 25, 45 };
+static aui_Switch * s_minimapSize        = NULL;
+static bool         s_minimapSizeSetting = false;
+
+static sint32 graphicsscreen_minimapSizeState(sint32 percent)
+{
+	for (sint32 i = 0; i < GS_MINIMAP_SIZES; ++i)
+	{
+		if (s_minimapSizes[i] == percent) return i;
+	}
+	return 0;
+}
 #if defined(__ANDROID__)
 static void graphicsscreen_interfaceSizePress(aui_Control *control, uint32 action, uint32 data, Cookie cookie);
 static void graphicsscreen_interfaceSizeLabel();
@@ -244,6 +262,12 @@ void graphicsscreen_initializeValues()
 #endif
 	s_cursorScale     ->SetState(graphicsscreen_cursorSizeState(g_theProfileDB->GetCursorScale()));
 #endif
+	if (s_minimapSize)
+	{
+		s_minimapSizeSetting = true;
+		s_minimapSize->SetState(graphicsscreen_minimapSizeState(g_theProfileDB->GetMinimapPercent()));
+		s_minimapSizeSetting = false;
+	}
 }
 
 
@@ -332,6 +356,7 @@ AUI_ERRCODE graphicsscreen_Initialize( void )
 #endif
 	s_cursorScale      = spNew_aui_Switch  (&errcode, windowBlock, "CursorScaleButton",      graphicsscreen_cursorScalePress);
 #endif
+	s_minimapSize      = spNew_aui_Switch  (&errcode, windowBlock, "MinimapSizeButton",      graphicsscreen_minimapSizePress);
 	s_unitSpeed        = spNew_C3Slider    (&errcode, windowBlock, "UnitSpeedSlider",        graphicsscreen_unitSpeedSlide);
 	s_unitSpeedN       = spNew_c3_Static   (&errcode, windowBlock, "UnitSpeedName");
 
@@ -386,6 +411,7 @@ void graphicsscreen_Cleanup()
 	mycleanup(s_integerScaling);
 	mycleanup(s_uiScale);
 	mycleanup(s_cursorScale);
+	mycleanup(s_minimapSize);
 #endif
 #undef mycleanup
 }
@@ -589,6 +615,17 @@ static void graphicsscreen_interfaceSizePress(aui_Control *control, uint32 actio
 	graphicsscreen_interfaceSizeLabel();
 }
 #endif
+
+// The minimap takes its new size at once.
+static void graphicsscreen_minimapSizePress(aui_Control *control, uint32 action, uint32 data, Cookie cookie)
+{
+	if (s_minimapSizeSetting || !s_minimapSize) return;
+	if (action != (uint32)AUI_SWITCH_ACTION_ON && action != (uint32)AUI_SWITCH_ACTION_OFF) return;
+	if (data >= GS_MINIMAP_SIZES) return;
+
+	g_theProfileDB->SetMinimapPercent(s_minimapSizes[data]);
+	radarwindow_Layout();
+}
 
 static void graphicsscreen_cursorScalePress(aui_Control *control, uint32 action, uint32 data, Cookie cookie)
 {

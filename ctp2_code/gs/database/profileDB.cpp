@@ -273,6 +273,7 @@ ProfileDB::ProfileDB()
     m_uiScale                           (1),
     m_cursorScale                       (100),
     m_interfacePercent                  (100),
+    m_minimapPercent                    (33),
     m_spectatorDelay                    (500),
     m_playIntroMovie                    (TRUE),
     // Add above this line new profile options
@@ -507,6 +508,8 @@ ProfileDB::ProfileDB()
 	Var("CursorScale"                , PV_NUM   , &m_cursorScale                , NULL);
 	// Android: interface size in percent (100 normal, up to what leaves 800x600)
 	Var("InterfacePercent"           , PV_NUM   , &m_interfacePercent           , NULL);
+	// Minimap size in percent of the screen height (Graphics options)
+	Var("MinimapPercent"             , PV_NUM   , &m_minimapPercent             , NULL);
 #else
 	Var("WindowedMode"               , PV_BOOL  , &m_windowedMode               , NULL, false);
 	Var("SharpScaling"               , PV_BOOL  , &m_sharpScaling               , NULL, false);
@@ -514,6 +517,7 @@ ProfileDB::ProfileDB()
 	Var("UIScale"                    , PV_NUM   , &m_uiScale                    , NULL, false);
 	Var("CursorScale"                , PV_NUM   , &m_cursorScale                , NULL, false);
 	Var("InterfacePercent"           , PV_NUM   , &m_interfacePercent           , NULL, false);
+	Var("MinimapPercent"             , PV_NUM   , &m_minimapPercent             , NULL);
 #endif
 
 	Var("SleepingUnitsBoard"          , PV_BOOL  , &m_sleepingUnitsBoard         , NULL);

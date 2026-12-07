@@ -449,6 +449,8 @@ private:
     /// screen: the game renders at the screen size divided by it (at least
     /// 800x600) and the screen is scaled up
     sint32 m_interfacePercent;
+    /// Minimap size in percent of the screen height (33: a third)
+    sint32 m_minimapPercent;
     /// Spectator mode: milliseconds each new round is held (spectator.h)
     sint32 m_spectatorDelay;
     /// Play the intro movie at startup (the nointromovie command line
@@ -667,6 +669,7 @@ public:
     void SetUIScale(sint32 val)                         { m_uiScale = val; }
     void SetCursorScale(sint32 val)                     { m_cursorScale = val; }
     void SetInterfacePercent(sint32 val)                { m_interfacePercent = val; }
+    void SetMinimapPercent(sint32 val)                  { m_minimapPercent = val; }
     void SetSpectatorDelay(sint32 val)                  { m_spectatorDelay = val; }
     void SetPlayIntroMovie(BOOL val)                    { m_playIntroMovie = val; }
 
@@ -942,6 +945,7 @@ public:
     sint32  GetUIScale() const                  { return m_uiScale; }
     sint32  GetCursorScale() const              { return m_cursorScale; }
     sint32  GetInterfacePercent() const         { return m_interfacePercent; }
+    sint32  GetMinimapPercent() const           { return m_minimapPercent; }
     sint32  GetSpectatorDelay() const           { return m_spectatorDelay; }
     BOOL    IsPlayIntroMovie() const            { return m_playIntroMovie; }
 };
