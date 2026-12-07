@@ -26,6 +26,24 @@ android {
         jniLibs.srcDirs = [project.property('ctp2NativeLibs')]
     }
 
+    // The game data the APK carries (build_assets.ps1 stages it):
+    // open: the overhaul's own data (the repository's files); the player
+    //       imports their Call to Power II files on the first start.
+    // personal: everything from your local ctp2_data, Activision's files
+    //       included: for your own devices only.
+    flavorDimensions 'data'
+    productFlavors {
+        open {
+            dimension 'data'
+        }
+        personal {
+            dimension 'data'
+            versionNameSuffix '-personal'
+        }
+    }
+    sourceSets.open.assets.srcDirs = [project.findProperty('ctp2OpenAssets') ?: 'D:/Android/build/assets-open']
+    sourceSets.personal.assets.srcDirs = [project.findProperty('ctp2PersonalAssets') ?: 'D:/Android/build/assets-personal']
+
     buildTypes {
         release {
             minifyEnabled false
