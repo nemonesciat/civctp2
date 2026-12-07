@@ -2277,7 +2277,17 @@ void DoFinalCleanup(int exitCode)
 	Debug_Close();
 #endif
 
+#if defined(__ANDROID__)
+	// exit() runs the global destructors while Android's own threads (its
+	// drawing threads) still run and use what they destroy: the app ended
+	// with a crash ("pthread_mutex_lock called on a destroyed mutex") each
+	// time it was quit. The game has cleaned up above; end the process.
+	fflush(stdout);
+	fflush(stderr);
+	_exit(exitCode);
+#else
 	exit(exitCode);
+#endif
 }
 
 #define k_MSWHEEL_ROLLMSG		0xC7AF

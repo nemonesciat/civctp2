@@ -43,6 +43,9 @@ android {
     }
     sourceSets.open.assets.srcDirs = [project.findProperty('ctp2OpenAssets') ?: 'D:/Android/build/assets-open']
     sourceSets.personal.assets.srcDirs = [project.findProperty('ctp2PersonalAssets') ?: 'D:/Android/build/assets-personal']
+    // The personal build's icon: the title screen's gear, cut from the local
+    // game files by make_icons.py --personal (never committed).
+    sourceSets.personal.res.srcDirs += [project.findProperty('ctp2PersonalRes') ?: 'D:/Android/build/res-personal']
 
     buildTypes {
         release {
