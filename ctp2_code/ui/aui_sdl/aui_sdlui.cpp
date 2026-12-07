@@ -125,6 +125,11 @@ AUI_ERRCODE aui_SDLUI::CreateNativeScreen( BOOL useExclusiveMode )
 
 	// Windows are right now not resizable, the content is also be shrunken, which should not happen.
 	uint32 sdl_flags = g_theProfileDB->IsWindowedMode() ? SDL_WINDOW_ALLOW_HIGHDPI /*| SDL_WINDOW_RESIZABLE*/ : SDL_WINDOW_FULLSCREEN_DESKTOP;
+#if defined(__ANDROID__)
+	// Always full screen: SDL then hides Android's status and navigation
+	// bars (immersive mode); a swipe from the edge shows them for a moment.
+	sdl_flags = SDL_WINDOW_FULLSCREEN_DESKTOP;
+#endif
 
 	// m_width and m_height are the interface's logical size; the screen surfaces
 	// and the window are UIScale times larger (see doc/HIGHRES.md).
