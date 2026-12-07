@@ -99,10 +99,15 @@ private:
 
 	virtual void ResetCurrentRenderFlags();
 
+	// A symbol drawn in the middle of the button over its art: '-' or '+'
+	// (a text minus sits low in its line, like an underscore); 0: none.
+	void SetSymbol(char symbol) { m_symbol = symbol; ShouldDraw(TRUE); }
+
 	void RenderDown(bool status = true);
 
 	bool m_ignoreHighlight;
 	bool m_attract;
+	char m_symbol;
 	uint32 m_attractTicks;
 	bool m_isDropdownButton;
 

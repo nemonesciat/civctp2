@@ -341,8 +341,16 @@ sint32 radarwindow_Initialize()
 
 	ctp2_Button *zoomOutButton = static_cast<ctp2_Button *>(aui_Ldl::GetObject("RadarWindow.TopBorder.ZoomOut"));
 	ctp2_Button *zoomInButton  = static_cast<ctp2_Button *>(aui_Ldl::GetObject("RadarWindow.TopBorder.ZoomIn"));
-	if (zoomOutButton) zoomOutButton->SetActionFuncAndCookie(ZoomButtonActionCallback, nullptr);
-	if (zoomInButton)  zoomInButton->SetActionFuncAndCookie(ZoomButtonActionCallback, (void *) 1);
+	if (zoomOutButton)
+	{
+		zoomOutButton->SetActionFuncAndCookie(ZoomButtonActionCallback, nullptr);
+		zoomOutButton->SetSymbol('-');
+	}
+	if (zoomInButton)
+	{
+		zoomInButton->SetActionFuncAndCookie(ZoomButtonActionCallback, (void *) 1);
+		zoomInButton->SetSymbol('+');
+	}
 
 	g_c3ui->AddWindow(g_radarWindow);
 
