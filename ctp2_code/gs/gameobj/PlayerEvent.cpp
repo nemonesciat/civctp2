@@ -60,6 +60,10 @@
 #include "Score.h"
 
 #include "profileDB.h"
+#include "Diffcly.h"                // diffutil_GetYearStringFromTurn: the banner
+#include "GameSettings.h"           // g_theGameSettings
+#include "StrDB.h"                  // g_theStringDB
+#include "tiledmap.h"               // g_tiledMap
 #include "civapp.h"
 #include "SelItem.h"
 
@@ -342,6 +346,19 @@ STDEHANDLER(FinishBeginTurnEvent)
 	if ( p->m_owner == g_selected_item->GetVisiblePlayer() )
 	{
 		g_c3ui->AddAction( new SW_UpdateAction );
+
+#if defined(__ANDROID__)
+		// The turn that begins, over the map (the year on the control
+		// panel is small on a phone).
+		if (p->IsHuman() && g_tiledMap && g_theGameSettings)
+		{
+			MBCHAR const * format = g_theStringDB->GetNameStr("str_ldl_TurnBanner");
+			MBCHAR const * year   = diffutil_GetYearStringFromTurn(g_theGameSettings->GetDifficulty(), p->GetCurRound());
+			MBCHAR text[256];
+			snprintf(text, sizeof(text), format ? format : "Turn %d, %s", p->GetCurRound() + 1, year ? year : "");
+			g_tiledMap->ShowBanner(text, 2500);
+		}
+#endif
 	}
 
 	if(g_network.IsHost())

@@ -293,6 +293,11 @@ public:
 	RECT            DrawSomeTextOn(MapLabelCanvas & canvas, MBCHAR const * text, sint32 tx, sint32 ty,
 	                               COLORREF bgColorRef, COLORREF fgColorRef);
 	sint32          DrawChatLines(MapLabelCanvas & canvas, RECT & chatRect);
+	// A line of text in the middle of the map's top for a while (the turn
+	// that begins, all units moved), drawn with the chat (DrawChatLines).
+	void            ShowBanner(MBCHAR const * text, uint32 milliseconds);
+	// Draws the banner; returns the label pixels drawn on (empty: none).
+	RECT            DrawBanner(MapLabelCanvas & canvas);
 	void            AddLabelDirty(MapLabelCanvas & canvas, const RECT & rect);
 	void            DrawLabelsOnWindow(aui_Surface * windowSurface, aui_DirtyList * windowDirty,
 	                                   sint32 width, sint32 height);
@@ -785,6 +790,8 @@ protected:
 	GridRect		**m_gridRects;
 
 	RECT m_chatRect;
+	MBCHAR m_bannerText[256];
+	uint32 m_bannerUntil;
 
 	// Labels drawn on the background window (LabelsAfterPresent).
 	struct PostText
