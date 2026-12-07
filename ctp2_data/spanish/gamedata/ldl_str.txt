@@ -2325,6 +2325,7 @@ str_ldl_Timeline				"Línea temporal"
 # Options Menu Strings
 str_ldl_Gameplay				"Jugar"
 str_ldl_GameMenu				"Game Menu"
+str_ldl_SendLastTurn			"Send Last Turn"
 str_ldl_MapFilters				"Filtros de mapas"
 str_ldl_Graphics				"Gráficos"
 str_ldl_Sound					"Sonido"

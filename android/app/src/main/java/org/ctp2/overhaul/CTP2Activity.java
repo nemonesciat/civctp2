@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.util.Log;
+import android.view.inputmethod.InputMethodManager;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -46,6 +47,31 @@ public class CTP2Activity extends SDLActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         receiveTurn(intent);
+    }
+
+    /**
+     * Called by the game (any thread) when a text field takes or loses the
+     * keyboard focus. SDL shows the on-screen keyboard only for the window it
+     * thinks has the keyboard focus, which it has not learnt on Android (the
+     * activity's focus comes before the game's window): nothing appeared.
+     */
+    public static void setKeyboardShown(boolean shown) {
+        if (shown) {
+            SDLActivity.showTextInput(0, 0, 1, 1);
+            return;
+        }
+        if (mSingleton == null) return;
+        mSingleton.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (mSurface == null) return;
+                // The window's token (SDL's text box is a private class).
+                InputMethodManager imm = (InputMethodManager) mSingleton.getSystemService(INPUT_METHOD_SERVICE);
+                imm.hideSoftInputFromWindow(mSurface.getWindowToken(), 0);
+                mScreenKeyboardShown = false;
+                mSurface.requestFocus();
+            }
+        });
     }
 
     /** Called by the game (any thread): offers the saved turn to the share sheet. */

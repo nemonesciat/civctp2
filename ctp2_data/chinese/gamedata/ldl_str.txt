@@ -2325,6 +2325,7 @@ str_ldl_Timeline			"时间表"
 # Options Menu Strings
 str_ldl_Gameplay			"游戏操作"		
 str_ldl_GameMenu				"Game Menu"
+str_ldl_SendLastTurn			"Send Last Turn"
 str_ldl_MapFilters			"地图滤镜"	
 str_ldl_Graphics			"画面"		
 str_ldl_Sound				"音效"			

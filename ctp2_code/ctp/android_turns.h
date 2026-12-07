@@ -16,8 +16,16 @@
 // Offers the saved turn to Android's share sheet; text goes with it.
 void android_ShareTurn(char const * path, char const * text);
 
+// Offers the last turn shared again (the share sheet may have been closed):
+// the one shared in this run, else the newest "CTP2 Email To" save.
+void android_ShareLastTurn();
+
 // Once a frame on the main thread: loads a turn file that arrived.
 void android_TurnsFrame();
+
+// Shows or hides the on-screen keyboard (a text field took or lost the
+// keyboard focus).
+void android_ShowKeyboard(bool shown);
 
 #endif
 
