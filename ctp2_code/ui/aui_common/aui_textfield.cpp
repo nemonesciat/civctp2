@@ -1,4 +1,7 @@
 #include "c3.h"
+#if defined(__ANDROID__)
+#include <SDL2/SDL.h>    // SDL_StartTextInput: the on-screen keyboard
+#endif
 #include "aui_textfield.h"
 
 #include "aui_ui.h"
@@ -401,12 +404,19 @@ aui_Control *aui_TextField::SetKeyboardFocus( void )
 		m_blink = TRUE;
 		m_blinkThisFrame = FALSE;
 		m_startWaitTime = 0;
+#if defined(__ANDROID__)
+		// A touch screen has no keyboard until one is asked for.
+		SDL_StartTextInput();
+#endif
 	}
 	return aui_Win::SetKeyboardFocus();
 }
 
 AUI_ERRCODE aui_TextField::ReleaseKeyboardFocus( void )
 {
+#if defined(__ANDROID__)
+	SDL_StopTextInput();
+#endif
 	m_blink = FALSE;
 	m_blinkThisFrame = FALSE;
 	m_draw |= m_drawMask & k_AUI_REGION_DRAWFLAG_UPDATE;

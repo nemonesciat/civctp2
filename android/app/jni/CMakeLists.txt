@@ -143,8 +143,9 @@ set(CTP2_CXX_FLAGS -fpermissive -fms-extensions -fexceptions -frtti -fsigned-cha
     -include ${CMAKE_CURRENT_SOURCE_DIR}/config/android_compat.h
     -Wno-everything)
 
-# Android only (not in the Makefile.am files): touch screen input.
+# Android only (not in the Makefile.am files): touch screen input, play by text.
 list(APPEND CTP2_SOURCES ${CTP2_CODE}/ui/aui_sdl/aui_sdltouch.cpp)
+list(APPEND CTP2_SOURCES ${CTP2_CODE}/ctp/android_turns.cpp)
 add_library(main SHARED ${CTP2_SOURCES})
 target_include_directories(main PRIVATE ${CTP2_INCLUDES})
 target_compile_definitions(main PRIVATE ${CTP2_DEFINES})

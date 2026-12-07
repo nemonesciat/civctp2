@@ -25,6 +25,19 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Play by text: a turn file opened from a message, or shared to the game. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
         </activity>
+
+        <!-- Gives a saved turn to the app it is shared with (read only). -->
+        <provider android:name=".TurnProvider"
+            android:authorities="org.ctp2.overhaul.turns"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>
