@@ -3333,5 +3333,3 @@ str_tbl_ldl_BarbarianCities_On			"允许野蛮人移居城市 - 开"	# Entrenched barbaria
 str_tbl_ldl_BarbarianCamps_On			"允许野蛮人建造设施 - 开"	# Entrenched barbarians create an imp
 str_tbl_ldl_AINoSinking_On			"AI船只沉没 - 开 "				# AI ships don't sink
 str_tbl_ldl_AINoSinking_Off			"AI船只沉没 - 关"				# AI ships don't sink
-str_ldl_MinimapZoomOut	"-"
-str_ldl_MinimapZoomIn	"+"

@@ -3175,18 +3175,38 @@ RadarWindow {
 			string	statustext	"STATUSBAR_MINIMAP_SHOW_RELATIONS_BUTTON"
 		}
 		# Zoom the map out and in (placed by radarwindow_Layout).
-		ZoomOut:CTP2_GENERIC_SIZABLE_TEXT_BUTTON_20 {
+		ZoomOut {
+			# A button as the toggles beside it (pattern, bevel), its icon
+			# drawn for the overhaul (a text minus sat low, like an underscore).
+			string	objecttype		"ctp2_Button"
+			int		widthpix		20
+			int		heightpix		20
 			int		xpix			58
 			int		ypix			14
-			string	text			"str_ldl_MinimapZoomOut"
-			int		fontsize		16
+			string	pattern			"uptg32.tga"
+			int		bevelwidth		3
+			string	imagebltflag	"chromakey"
+			int		numberoflayers	1
+			int		imagesperlayer	1
+			bool	layeralways0	true
+			string	image00			"upzm01.tga"
 			string	statustext		"STATUSBAR_MINIMAP_ZOOM_OUT"
 		}
-		ZoomIn:CTP2_GENERIC_SIZABLE_TEXT_BUTTON_20 {
+		ZoomIn {
+			# A button as the toggles beside it (pattern, bevel), its icon
+			# drawn for the overhaul (a text minus sat low, like an underscore).
+			string	objecttype		"ctp2_Button"
+			int		widthpix		20
+			int		heightpix		20
 			int		xpix			80
 			int		ypix			14
-			string	text			"str_ldl_MinimapZoomIn"
-			int		fontsize		16
+			string	pattern			"uptg32.tga"
+			int		bevelwidth		3
+			string	imagebltflag	"chromakey"
+			int		numberoflayers	1
+			int		imagesperlayer	1
+			bool	layeralways0	true
+			string	image00			"upzm02.tga"
 			string	statustext		"STATUSBAR_MINIMAP_ZOOM_IN"
 		}
 #		Button10:RADARWINDOW_TOGGLE_BUTTON {
