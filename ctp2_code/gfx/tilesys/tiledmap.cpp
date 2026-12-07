@@ -234,6 +234,7 @@ TiledMap::TiledMap(MapPoint &size)
 	m_one_over_gridHeight   (1.0f),
 	m_gridRects             (NULL),
 	m_chatRect              (RECT_INVISIBLE),
+	m_bannerUntil           (0),
 	m_postTexts             (),
 	m_recordPostTexts       (false),
 	m_lastLabelRects        (),
@@ -877,6 +878,12 @@ void TiledMap::DrawLabelsOnWindow(aui_Surface * windowSurface, aui_DirtyList * w
 	if (DrawChatLines(canvas, chatRect) > 0)
 	{
 		canvas.Drawn(chatRect);
+	}
+
+	RECT const bannerRect = DrawBanner(canvas);
+	if (bannerRect.right > bannerRect.left)
+	{
+		canvas.Drawn(bannerRect);
 	}
 
 	canvas.End();

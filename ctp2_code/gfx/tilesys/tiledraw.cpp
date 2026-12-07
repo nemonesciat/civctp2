@@ -118,6 +118,7 @@
 #include "wonderutil.h"
 
 extern Background	*g_background;
+extern RECT		g_backgroundViewport;   // the visible part of the map surface
 extern ScreenManager *g_screenManager;
 
 extern sint32		g_fog_toggle;
@@ -4721,16 +4722,26 @@ void TiledMap::DrawChatText()
 			g_screenManager->UnlockSurface();
 
 			sint32 c = 0;
+			RECT bannerRect = { 0, 0, 0, 0 };
 			{
 				MapLabelCanvas canvas(mixSurf, m_uiScale, m_displayFactor);
 				RECT chatRect;
 				c = DrawChatLines(canvas, chatRect);
 				m_chatRect = canvas.ToMap(chatRect);
+
+				RECT const drawn = DrawBanner(canvas);
+				if (drawn.right > drawn.left)
+				{
+					bannerRect = canvas.ToMap(drawn);
+				}
 			}
 			g_screenManager->LockSurface(mixSurf);
 
 			if(c > 0) {
 				AddDirtyRectToMix(m_chatRect);
+			}
+			if (bannerRect.right > bannerRect.left) {
+				AddDirtyRectToMix(bannerRect);
 			}
 		}
 	}
@@ -4804,6 +4815,34 @@ sint32 TiledMap::DrawChatLines(MapLabelCanvas & canvas, RECT & chatRect)
 			}
 			}
 			return c;
+}
+
+void TiledMap::ShowBanner(MBCHAR const * text, uint32 milliseconds)
+{
+	if (!text) return;
+	strncpy(m_bannerText, text, sizeof(m_bannerText) - 1);
+	m_bannerText[sizeof(m_bannerText) - 1] = '\0';
+	m_bannerUntil = GetTickCount() + milliseconds;
+	if (m_bannerUntil == 0) m_bannerUntil = 1;
+}
+
+// The banner in the middle of the map's top, as the map's other text
+// (DrawSomeTextOn: centred on a point in map pixels).
+RECT TiledMap::DrawBanner(MapLabelCanvas & canvas)
+{
+	RECT none = { 0, 0, 0, 0 };
+	if (m_bannerUntil == 0 || !m_font || !m_surface) return none;
+	if (GetTickCount() >= m_bannerUntil)
+	{
+		m_bannerUntil = 0;
+		return none;
+	}
+
+	// The middle of what the screen shows of the map surface (it reaches
+	// beyond the screen, see PlaceBackground), a seventh down.
+	sint32 const tx = g_backgroundViewport.left + ScreenMapWidth(m_displayFactor) / 2;
+	sint32 const ty = g_backgroundViewport.top + ScreenMapHeight(m_displayFactor) / 7;
+	return DrawSomeTextOn(canvas, m_bannerText, tx, ty, GetColorRef(COLOR_BLACK), GetColorRef(COLOR_YELLOW));
 }
 
 void TiledMap::AddChatDirtyRectToMap()

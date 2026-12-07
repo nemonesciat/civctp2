@@ -89,6 +89,7 @@
 #include "colorset.h"
 #include "maputils.h"
 #include "tiledmap.h"
+#include "StrDB.h"                  // g_theStringDB: the banner
 
 #include "network.h"
 #include "net_action.h"
@@ -651,6 +652,16 @@ void SelectedItem::NextUnmovedUnit(bool isFirst, bool manualNextUnit)
 
 	if(!found)
 	{
+#if defined(__ANDROID__)
+		// On a small screen the flashing End Turn button is easy to miss:
+		// a line over the map says so too (not at the turn's start, which
+		// has its own, see FinishBeginTurnEvent).
+		if (!isFirst && g_tiledMap)
+		{
+			MBCHAR const * text = g_theStringDB->GetNameStr("str_ldl_AllUnitsMoved");
+			g_tiledMap->ShowBanner(text ? text : "All units have moved: tap End Turn", 4000);
+		}
+#endif
 		g_attractWindow->HighlightControl("ControlPanelWindow.ControlPanel.TurnButton");
 		if(g_theProfileDB->GetEndTurnSound())
 		{
