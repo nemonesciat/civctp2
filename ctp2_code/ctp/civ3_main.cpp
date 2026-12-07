@@ -1890,6 +1890,10 @@ int CivMain
 	char **	    pSzCmdLine   // argv
 )
 {
+	// On Android the system's crash reporter (debuggerd) writes the stack
+	// of a crash to the log (adb logcat -b crash); the game's own handler
+	// would only print the signal's name.
+#if !defined(__ANDROID__)
 	signal(SIGABRT, main_CivExceptionHandler);
 	signal(SIGFPE,  main_CivExceptionHandler);
 	signal(SIGILL,  main_CivExceptionHandler);
@@ -1897,6 +1901,7 @@ int CivMain
 	signal(SIGSEGV, main_CivExceptionHandler);
 	signal(SIGTERM, main_CivExceptionHandler);
 	signal(SIGQUIT, main_CivExceptionHandler);
+#endif
 
 	// backtrace() can do lazy one-time setup (e.g. loading libgcc's unwind
 	// tables) on its first call, which glibc does not guarantee is safe to

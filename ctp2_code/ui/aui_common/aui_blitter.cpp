@@ -2396,7 +2396,10 @@ AUI_ERRCODE aui_Blitter::StretchBlt8To8(
 				double(srcRect->bottom - srcRect->top) /
 				double(destRect->bottom - destRect->top);
 
-			double srcPtr = (double)size_t(srcBuf);
+			// As in StretchBlt16To16: the row's start as a pointer, the
+			// distance into it as a double (a pointer does not fit a double).
+			uint8 * srcRow = srcBuf;
+			double srcPtr = 0.0;
 			double srcLine = 0.0;
 
 			if ( flags & k_AUI_BLITTER_FLAG_COPY )
@@ -2407,13 +2410,13 @@ AUI_ERRCODE aui_Blitter::StretchBlt8To8(
 					{
 						*destBuf = *srcBuf;
 
-						srcBuf =
-							(uint8 *)size_t((srcPtr += stepHorizontal) + 0.5);
+						srcBuf = srcRow + size_t((srcPtr += stepHorizontal) + 0.5);
 
 					} while ( ++destBuf != stopHorizontal );
 
-					srcPtr = (double)size_t(origSrcBuf +
-						size_t((srcLine += stepVertical) + 0.5) * srcPitch);
+					srcRow = origSrcBuf +
+						size_t((srcLine += stepVertical) + 0.5) * srcPitch;
+					srcPtr = 0.0;
 
 					stopHorizontal += destPitch;
 
@@ -2435,13 +2438,13 @@ AUI_ERRCODE aui_Blitter::StretchBlt8To8(
 						if ( *srcBuf != chromakey )
 							*destBuf = *srcBuf;
 
-						srcBuf =
-							(uint8 *)size_t((srcPtr += stepHorizontal) + 0.5);
+						srcBuf = srcRow + size_t((srcPtr += stepHorizontal) + 0.5);
 
 					} while ( ++destBuf != stopHorizontal );
 
-					srcPtr = (double)size_t(srcBuf = origSrcBuf +
-						uint32((srcLine += stepVertical) + 0.5) * srcPitch);
+					srcRow = srcBuf = origSrcBuf +
+						uint32((srcLine += stepVertical) + 0.5) * srcPitch;
+					srcPtr = 0.0;
 
 					stopHorizontal += destPitch;
 
@@ -2535,7 +2538,13 @@ AUI_ERRCODE aui_Blitter::StretchBlt16To16(
 				double(srcRect->bottom - srcRect->top) /
 				double(destRect->bottom - destRect->top);
 
-			double srcPtr = (double)(size_t)srcBuf;
+			// The source position: the row's start as a pointer and the
+			// distance into the row (in bytes) as a double. The pointer itself
+			// was kept in a double, which holds 53 bits: Android's tagged heap
+			// pointers (0xb4...) lost their low bits and the blit ran past the
+			// buffer. Same pixels as before where pointers fit.
+			uint8 * srcRow = (uint8 *)srcBuf;
+			double srcPtr = 0.0;
 			double srcLine = 0.0;
 
 			if ( flags & k_AUI_BLITTER_FLAG_COPY )
@@ -2546,17 +2555,15 @@ AUI_ERRCODE aui_Blitter::StretchBlt16To16(
 					{
 						*destBuf = *srcBuf;
 
-						srcBuf =
-							(uint16 *)size_t((srcPtr += stepHorizontal) + 0.0);
-
-						if ( (size_t)srcBuf & 0x1 )
-							srcBuf = (uint16 *)(size_t(srcBuf) - 1);
+						srcBuf = (uint16 *)(srcRow +
+							(size_t((srcPtr += stepHorizontal) + 0.0) & ~size_t(1)));
 
 					} while ( ++destBuf != stopHorizontal );
 
 					srcBuf = (uint16 *)(origSrcBuf +
 						sint32((srcLine += stepVertical) + 0.0) * srcPitch);
-					srcPtr = (double)(size_t)srcBuf;
+					srcRow = (uint8 *)srcBuf;
+					srcPtr = 0.0;
 
 					stopHorizontal += destPitch;
 
@@ -2578,17 +2585,15 @@ AUI_ERRCODE aui_Blitter::StretchBlt16To16(
 						if ( *srcBuf != chromakey )
 							*destBuf = *srcBuf;
 
-						srcBuf =
-							(uint16 *)size_t((srcPtr += stepHorizontal) + 0.0);
-
-						if ( (size_t)srcBuf & 0x1 )
-							srcBuf = (uint16 *)(size_t(srcBuf) - 1);
+						srcBuf = (uint16 *)(srcRow +
+							(size_t((srcPtr += stepHorizontal) + 0.0) & ~size_t(1)));
 
 					} while ( ++destBuf != stopHorizontal );
 
 					srcBuf = (uint16 *)(origSrcBuf +
 						sint32((srcLine += stepVertical) + 0.0) * srcPitch);
-					srcPtr = (double)(size_t)srcBuf;
+					srcRow = (uint8 *)srcBuf;
+					srcPtr = 0.0;
 
 					stopHorizontal += destPitch;
 
