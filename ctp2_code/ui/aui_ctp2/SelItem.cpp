@@ -90,6 +90,8 @@
 #include "maputils.h"
 #include "tiledmap.h"
 #include "StrDB.h"                  // g_theStringDB: the banner
+#include "Advances.h"               // the banner: research
+#include "BldQue.h"                 // the banner: city builds
 
 #include "network.h"
 #include "net_action.h"
@@ -659,7 +661,19 @@ void SelectedItem::NextUnmovedUnit(bool isFirst, bool manualNextUnit)
 		if (!isFirst && g_tiledMap)
 		{
 			MBCHAR const * text = g_theStringDB->GetNameStr("str_ldl_AllUnitsMoved");
-			g_tiledMap->ShowBanner(text ? text : "All units have moved: tap End Turn", 4000);
+			MBCHAR warnings[200];
+			if (selecteditem_TurnWarnings(player, warnings, sizeof(warnings)))
+			{
+				// What is still to do comes first, before ending the turn.
+				MBCHAR const * moved = g_theStringDB->GetNameStr("str_ldl_AllUnitsMovedBut");
+				MBCHAR line[256];
+				snprintf(line, sizeof(line), "%s%s", moved ? moved : "All units have moved. ", warnings);
+				g_tiledMap->ShowBanner(line, 6000);
+			}
+			else
+			{
+				g_tiledMap->ShowBanner(text ? text : "All units have moved: tap End Turn", 4000);
+			}
 		}
 #endif
 		g_attractWindow->HighlightControl("ControlPanelWindow.ControlPanel.TurnButton");
@@ -3387,4 +3401,50 @@ bool SelectedItem::GetSelectedArmy(Army &a)
 		default:
 			return false;
 	}
+}
+
+bool selecteditem_TurnWarnings(PLAYER_INDEX player, MBCHAR * text, size_t size)
+{
+	text[0] = 0;
+	Player * p = (player >= 0 && player < k_MAX_PLAYERS) ? g_player[player] : NULL;
+	if (!p || !p->m_all_cities || p->m_all_cities->Num() == 0)
+	{
+		return false;
+	}
+
+	// Cities with an empty build queue.
+	sint32         idle      = 0;
+	MBCHAR const * idleName  = NULL;
+	for (sint32 i = 0; i < p->m_all_cities->Num(); ++i)
+	{
+		Unit city = p->m_all_cities->Access(i);
+		if (city.IsValid() && city.CD() && city.CD()->GetBuildQueue()->GetLen() == 0)
+		{
+			if (idle == 0) idleName = city.CD()->GetName();
+			++idle;
+		}
+	}
+
+	if (idle == 1)
+	{
+		MBCHAR const * format = g_theStringDB->GetNameStr("str_ldl_IdleCity");
+		snprintf(text, size, format ? format : "%s is building nothing", idleName ? idleName : "");
+	}
+	else if (idle > 1)
+	{
+		MBCHAR const * format = g_theStringDB->GetNameStr("str_ldl_IdleCities");
+		snprintf(text, size, format ? format : "%d cities are building nothing", idle);
+	}
+
+	// No advance chosen (the last one is known), or no science made.
+	Advances * advances = p->m_advances;
+	if (advances &&
+	    (p->HasAdvance(advances->GetResearching()) || advances->GetProjectedScience() <= 0))
+	{
+		MBCHAR const * none = g_theStringDB->GetNameStr("str_ldl_NoResearch");
+		size_t const   used = strlen(text);
+		snprintf(text + used, size - used, "%s%s", used > 0 ? ". " : "", none ? none : "Nothing is being researched");
+	}
+
+	return text[0] != 0;
 }

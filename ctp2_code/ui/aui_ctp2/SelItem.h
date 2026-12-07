@@ -400,4 +400,8 @@ extern uint32 SelectedItem_GetVersion(void);
 
 extern SelectedItem *g_selected_item;
 
+// What the player has left undone (Android banners): a city building
+// nothing, nothing researched. Writes "" and returns false if nothing.
+bool selecteditem_TurnWarnings(PLAYER_INDEX player, MBCHAR * text, size_t size);
+
 #endif
