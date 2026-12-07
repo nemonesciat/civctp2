@@ -398,6 +398,62 @@ size_t aui_TextField::SetMaxFieldLen( size_t maxFieldLen )
 	return prevMaxFieldLen;
 }
 
+#if defined(__ANDROID__)
+namespace
+{
+	// The on-screen keyboard covers the lower half of the screen or more (the
+	// game's frame does not shrink for it): a window whose text field takes
+	// the keyboard is moved up so the field is in the top part.
+	aui_Window *    s_liftedWindow  = NULL;
+	sint32          s_liftedBy      = 0;
+
+	// Where a window's bottom may be when the whole window fits above the
+	// keyboard (its OK button stays in reach), else the field's bottom (parts
+	// of the screen's height).
+	double const    k_WINDOW_BOTTOM_MAX = 0.44;
+	double const    k_FIELD_BOTTOM_MAX  = 0.38;
+
+	void LiftForKeyboard(aui_TextField * field)
+	{
+		aui_Window * window = field->GetParentWindow();
+		if (!window || window == s_liftedWindow || !g_ui) return;
+
+		// The field's bottom in the window, through the controls it is in.
+		sint32 bottom = field->Y() + field->Height();
+		for (aui_Region * parent = field->GetParent();
+		     parent && parent != window;
+		     parent = parent->GetParent())
+		{
+			bottom += parent->Y();
+		}
+
+		sint32 const windowLimit = sint32(g_ui->Height() * k_WINDOW_BOTTOM_MAX);
+		sint32 const by = (window->Height() <= windowLimit)
+		                ? window->Y() + window->Height() - windowLimit
+		                : window->Y() + bottom - sint32(g_ui->Height() * k_FIELD_BOTTOM_MAX);
+		if (by <= 0) return;
+
+		window->Move(window->X(), window->Y() - by);
+		s_liftedWindow = window;
+		s_liftedBy     = by;
+	}
+
+	// The window stays where it was lifted to: the field lets the keyboard
+	// go when a finger goes down elsewhere, often on the window's own OK
+	// button, and moving the window then would take the button away from
+	// under the finger before it is lifted. A window that fits above the
+	// keyboard is fully on the screen up there.
+	void LowerAfterKeyboard(aui_TextField * field)
+	{
+		if (field->GetParentWindow() == s_liftedWindow)
+		{
+			s_liftedWindow = NULL;
+			s_liftedBy     = 0;
+		}
+	}
+}
+#endif
+
 aui_Control *aui_TextField::SetKeyboardFocus( void )
 {
 	// First the focus change: it releases the previous focus, which may be
@@ -415,6 +471,7 @@ aui_Control *aui_TextField::SetKeyboardFocus( void )
 		// events on, and the keyboard shown (android_turns.cpp).
 		SDL_StartTextInput();
 		android_ShowKeyboard(true);
+		LiftForKeyboard(this);
 #endif
 	}
 	return prevFocus;
@@ -425,6 +482,7 @@ AUI_ERRCODE aui_TextField::ReleaseKeyboardFocus( void )
 #if defined(__ANDROID__)
 	SDL_StopTextInput();
 	android_ShowKeyboard(false);
+	LowerAfterKeyboard(this);
 #endif
 	m_blink = FALSE;
 	m_blinkThisFrame = FALSE;

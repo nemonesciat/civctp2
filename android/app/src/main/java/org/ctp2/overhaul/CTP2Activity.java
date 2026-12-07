@@ -88,7 +88,11 @@ public class CTP2Activity extends SDLActivity {
                     send.putExtra(Intent.EXTRA_TEXT, text);
                     send.setClipData(ClipData.newRawUri(file.getName(), uri));
                     send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    startActivity(Intent.createChooser(send, "Send your turn"));
+                    Intent chooser = Intent.createChooser(send, "Send your turn");
+                    // Not to this game itself (it takes turn files in).
+                    chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new android.content.ComponentName[] {
+                        new android.content.ComponentName(CTP2Activity.this, CTP2Activity.class) });
+                    startActivity(chooser);
                 } catch (Exception e) {
                     Log.e(TAG, "sharing the turn failed", e);
                 }
@@ -110,12 +114,22 @@ public class CTP2Activity extends SDLActivity {
             File folder = new File(getExternalFilesDir(null), "save/games");
             folder.mkdirs();
             File target = new File(folder, safeName(displayName(uri)));
+            // Through a file beside it: the turn may be that very file (one
+            // of this game's own turns opened again), which writing to it
+            // directly would empty before it is read.
+            File part = new File(folder, target.getName() + ".part");
             try (InputStream in = getContentResolver().openInputStream(uri);
-                 OutputStream out = new FileOutputStream(target)) {
+                 OutputStream out = new FileOutputStream(part)) {
                 byte[] buffer = new byte[65536];
                 int n;
                 while ((n = in.read(buffer)) > 0) {
                     out.write(buffer, 0, n);
+                }
+            }
+            if (!part.renameTo(target)) {
+                target.delete();
+                if (!part.renameTo(target)) {
+                    throw new java.io.IOException("cannot replace " + target);
                 }
             }
             Log.i(TAG, "turn received: " + target);
