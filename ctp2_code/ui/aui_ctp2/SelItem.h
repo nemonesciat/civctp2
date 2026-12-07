@@ -125,6 +125,11 @@ class SelectedItem
 	bool         m_gotClick;
 	bool         m_justNowSelectedArmy;
 	bool         m_justGotDoubleClick;
+	// Touch screens: a tap shows the move's path, a second tap on the same
+	// tile goes (TouchMovePreview).
+	bool         m_touchPreview;
+	MapPoint     m_touchTarget;
+	bool         m_touchWasSelected;    // the tapped army was selected before
 
 	// Box selection (Shift + left drag on the map, TiledMap::EndBoxSelect):
 	// several of the visible player's armies at once. Interface state only,
@@ -348,6 +353,9 @@ public:
 	bool GetSelectedArmy(Army &a);
 
 	OrderRecord *GetMoveOrder() { return m_moveOrder; }
+	// A tap of the touch screen with an army selected: whether it was taken
+	// for the move's preview (true) or goes on as a click (false).
+	bool TouchMovePreview(const MapPoint &pos, SELECT_TYPE clickedThing);
 	OrderRecord *GetTransportOrder() {return m_transportOrder;}
 
 	// Box selection, see m_groupSelection. SelectArmies takes the armies
