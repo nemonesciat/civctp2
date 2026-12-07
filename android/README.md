@@ -19,7 +19,7 @@ compiled with the NDK, packaged as an app with SDL's Java activity.
     cd android
     $env:JAVA_HOME='D:\Android\jdk\jdk-17.0.21.1+2'; $env:ANDROID_HOME='D:\Android\Sdk'
     $env:JAVA_TOOL_OPTIONS='-Djava.io.tmpdir=D:\Android	mp -Djdk.net.unixdomain.tmpdir=D:\Android	mp'
-    D:\Android\deps\gradle-8.9in\gradle.bat assembleOpenDebug --max-workers=2
+    D:\Android\deps\gradle-8.9\bin\gradle.bat assembleOpenDebug --max-workers=2
 
 `build_native.ps1` builds `app/jni/CMakeLists.txt` with CMake and Ninja
 outside Gradle (so the number of compile jobs is ours) and copies the
