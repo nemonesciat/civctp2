@@ -125,6 +125,10 @@ public:
 	void NotifyBecameHost();
 	void SendNextPlayerMessage();
 	void SendNextPlayerMessageEvent();
+
+	// The email turn's end, after the message for the next player was
+	// asked for (message: NULL or empty for none).
+	void FinishEmailTurn(MBCHAR const * message);
 };
 
 extern TurnCount *g_turn;

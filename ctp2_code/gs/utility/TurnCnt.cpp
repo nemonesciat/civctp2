@@ -38,9 +38,17 @@
 #include "android_turns.h"     // play by text (Android)
 #include "TurnCnt.h"
 
+#include <string>
+
 #include "AgreementPool.h"          // g_theAgreementPool
 #include "AICause.h"
 #include "Barbarians.h"
+#include "c3_utilitydialogbox.h"   // the message for the next player
+#include "c3textfield.h"
+#include "c3ui.h"                   // g_c3ui
+#include "c3_popupwindow.h"
+
+extern C3UI *g_c3ui;
 #include "BuildingRecord.h"
 #include "buildingutil.h"
 #include "Cell.h"
@@ -1149,6 +1157,56 @@ void TurnCount::SendNextPlayerMessage()
 
 }
 
+// The message for the next player of an email game: asked for at the end of
+// the turn, saved in the turn file's note, shown when the turn is opened.
+namespace
+{
+	size_t const                k_TURN_MESSAGE_MAX  = 250;   // the note holds _MAX_PATH
+	c3_UtilityTextFieldPopup *  s_turnMessagePopup  = NULL;
+
+	void TurnMessageCallback(MBCHAR const * text, sint32 accepted, void *)
+	{
+		// Cancel sends the turn without a message.
+		MBCHAR message[k_TURN_MESSAGE_MAX + 1] = "";
+		if (accepted && text)
+		{
+			strncpy(message, text, k_TURN_MESSAGE_MAX);
+			message[k_TURN_MESSAGE_MAX] = '\0';
+		}
+		delete [] text;     // the popup's, given to the callback
+
+		if (g_turn)
+		{
+			g_turn->FinishEmailTurn(message);
+		}
+	}
+
+	bool AskTurnMessage()
+	{
+		if (!s_turnMessagePopup)
+		{
+			MBCHAR const * ask = g_theStringDB->GetNameStr("str_ldl_TurnMessageAsk");
+			s_turnMessagePopup = new c3_UtilityTextFieldPopup(TurnMessageCallback,
+				ask ? ask : "Message for the next player (optional):",
+				"", NULL, NULL, NULL, true);
+			if (!s_turnMessagePopup->m_window || !s_turnMessagePopup->m_text)
+			{
+				delete s_turnMessagePopup;
+				s_turnMessagePopup = NULL;
+				return false;
+			}
+			// The field across the window, not the city name's 200 pixels.
+			s_turnMessagePopup->m_text->Move(15, 120);
+			s_turnMessagePopup->m_text->Resize(370, 20);
+			s_turnMessagePopup->m_text->SetMaxFieldLen(k_TURN_MESSAGE_MAX);
+		}
+
+		s_turnMessagePopup->DisplayWindow();       // an empty field
+		s_turnMessagePopup->m_text->SetKeyboardFocus();
+		return true;
+	}
+}
+
 // Only called from the event:
 void TurnCount::SendNextPlayerMessageEvent()
 {
@@ -1160,8 +1218,32 @@ void TurnCount::SendNextPlayerMessageEvent()
 	if(!g_player[player])
 		return;
 
-	if(m_isEmail) {
+	if(m_isEmail)
+	{
+		// First a message for the next player (optional): it travels in the
+		// turn file. The turn stops here in an email game, so the save can
+		// wait for the answer.
+		if (g_c3ui && AskTurnMessage())
+			return;
 
+		FinishEmailTurn(NULL);
+		return;
+	}
+
+	SlicObject * so = new SlicObject("104NextHotSeatPlayer");
+	so->AddRecipient(player);
+	so->AddCivilisation(player);
+	g_slicEngine->Execute(so);
+}
+
+void TurnCount::FinishEmailTurn(MBCHAR const * message)
+{
+	sint32 player = g_selected_item->GetCurPlayer();
+
+	if(!g_player[player])
+		return;
+
+	{
 		g_isScenario = FALSE;
 
 		MBCHAR fullPath[_MAX_PATH], *fc;
@@ -1205,24 +1287,35 @@ void TurnCount::SendNextPlayerMessageEvent()
 		sprintf(turnString, " (Turn %d)", GetRound()); // New turn is changed with the BeginTurn event, which still has to be executed.
 		strcat(fullPath, turnString);
 		strcat(fullPath, ".c2g");
-		GameFile::SaveGame(fullPath, NULL);
+
+		// The message goes in the save's note (the one the Load Game screen
+		// shows); without one the note is empty, so an old message is not
+		// passed on again.
+		SaveInfo * info = new SaveInfo();
+		GameFile::GetExtendedInfoFromProfile(info);
+		strncpy(info->note, message ? message : "", sizeof(info->note) - 1);
+		info->note[sizeof(info->note) - 1] = '\0';
+		g_theProfileDB->SetSaveNote(info->note);
+		GameFile::SaveGame(fullPath, info);
+		delete info;
 
 #if defined(__ANDROID__)
 		// Play by text: the turn goes on through the phone's messaging.
-		MBCHAR text[256];
-		snprintf(text, sizeof(text), "Call to Power II: your turn (turn %d). Open the file with Call to Power II.",
-		         GetRound());
-		android_ShareTurn(fullPath, text);
+		std::string text = "Call to Power II: your turn (turn " + std::to_string(GetRound())
+		                 + "). Open the file with Call to Power II.";
+		if (message && *message)
+		{
+			text += "\n\n";
+			text += message;
+		}
+		android_ShareTurn(fullPath, text.c_str());
 #endif
 	}
 
-	SlicObject * so =
-	    new SlicObject(m_isHotSeat ? "104NextHotSeatPlayer" : "105NextEmailPlayer");
+	SlicObject * so = new SlicObject("105NextEmailPlayer");
 	so->AddRecipient(player);
 	so->AddCivilisation(player);
-	if(m_isEmail)
-		so->AddAction(g_player[player]->m_email);
+	so->AddAction(g_player[player]->m_email);
 
 	g_slicEngine->Execute(so);
-
 }

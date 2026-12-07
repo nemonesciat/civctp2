@@ -186,6 +186,9 @@ public:
 
 	static bool ValidateGameFile(MBCHAR const * path, SaveInfo *info);
 	static bool FetchExtendedSaveInfo(MBCHAR const * path, SaveInfo *info);
+	// Only the note of a saved game (an email turn's message), without
+	// touching the loading state; note holds _MAX_PATH.
+	static bool ReadNote(MBCHAR const * path, MBCHAR * note);
 	static PointerList<GameInfo> * BuildSaveList(C3SAVEDIR dir);
 };
 
