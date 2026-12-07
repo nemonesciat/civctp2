@@ -6113,20 +6113,31 @@ bool TiledMap::ZoomIn(void)
 bool TiledMap::CanZoomOut() const
 {
 
-	if (m_viewZoomLevel > 0) {
-
-		RECT zoomViewRectangle;
-		CalculateZoomViewRectangle(m_viewZoomLevel - 1, zoomViewRectangle);
-
-		sint32 width, height;
-		GetMapMetrics(&width, &height);
-
-		if((zoomViewRectangle.right <= width) &&
-			(zoomViewRectangle.bottom <= height))
-			return(true);
+	if (m_viewZoomLevel <= 0)
+	{
+		return false;
 	}
 
-	return(false);
+	// The map zooms out until all of it is in view. On a wrapping axis the
+	// view may not be larger than the map (the land would show twice); on
+	// the other it may (empty space beyond the edge, as when the view is
+	// scrolled to an edge). Before, both axes had to fit, so on a small map
+	// with a large screen the map could not be zoomed out very far.
+	RECT current;
+	RECT next;
+	CalculateZoomViewRectangle(m_viewZoomLevel, current);
+	CalculateZoomViewRectangle(m_viewZoomLevel - 1, next);
+
+	sint32 width, height;
+	GetMapMetrics(&width, &height);
+
+	bool const wrapX = g_theWorld->IsXwrap();
+	bool const wrapY = g_theWorld->IsYwrap();
+	if (wrapX && next.right > width)   return false;
+	if (wrapY && next.bottom > height) return false;
+
+	// Some of the map is still out of view.
+	return (current.right < width) || (current.bottom < height);
 }
 
 bool TiledMap::ZoomOut(void)
