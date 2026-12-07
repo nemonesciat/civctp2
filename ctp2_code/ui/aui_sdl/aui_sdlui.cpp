@@ -493,18 +493,17 @@ AUI_ERRCODE aui_SDLUI::SDLDrawScreen( void )
 		// Two fingers pinching: the frame stretched around the point between
 		// them, then the interface windows over it at their own size, so only
 		// the map follows the fingers (the zoom level changes on release).
-		int outWidth = 0, outHeight = 0;
-		SDL_GetRendererOutputSize(m_SDLRenderer, &outWidth, &outHeight);
-		float const toOutX = m_primary->RealWidth()  > 0 ? float(outWidth)  / m_primary->RealWidth()  : 1.0f;
-		float const toOutY = m_primary->RealHeight() > 0 ? float(outHeight) / m_primary->RealHeight() : 1.0f;
-		float const fx = pinchX * toOutX;
-		float const fy = pinchY * toOutY;
+		// Draw positions are in interface pixels (the renderer's logical
+		// size); the texture is UIScale times larger.
+		sint32 const scale = g_uiScale > 1 ? g_uiScale : 1;
+		float const fx = pinchX;
+		float const fy = pinchY;
 
 		SDL_Rect stretched;
 		stretched.x = int(fx - fx * pinchScale);
 		stretched.y = int(fy - fy * pinchScale);
-		stretched.w = int(outWidth  * pinchScale);
-		stretched.h = int(outHeight * pinchScale);
+		stretched.w = int(m_width  * pinchScale);
+		stretched.h = int(m_height * pinchScale);
 		errcode = SDL_RenderCopy(m_SDLRenderer, m_SDLTexture, NULL, &stretched);
 
 		for (size_t i = 0; i < NumChildren(); ++i)
@@ -512,9 +511,8 @@ AUI_ERRCODE aui_SDLUI::SDLDrawScreen( void )
 			aui_Region * window = GetChildByIndex(i);
 			if (!window || window->IsHidden() || window == static_cast<aui_Region *>(g_background)) continue;
 
-			SDL_Rect source = { int(window->X()), int(window->Y()), int(window->Width()), int(window->Height()) };
-			SDL_Rect target = { int(source.x * toOutX), int(source.y * toOutY),
-			                    int(source.w * toOutX + 0.5f), int(source.h * toOutY + 0.5f) };
+			SDL_Rect const target = { int(window->X()), int(window->Y()), int(window->Width()), int(window->Height()) };
+			SDL_Rect const source = { target.x * scale, target.y * scale, target.w * scale, target.h * scale };
 			SDL_RenderCopy(m_SDLRenderer, m_SDLTexture, &source, &target);
 		}
 	}
