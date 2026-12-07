@@ -363,7 +363,7 @@ AUI_ERRCODE C3Blitter::Blt16To16FastMMX(
 	   					shr ecx,1
 	   					rep movsw
 					}
-#elif!defined(_MSC_VER) // _MSCVER
+#elif !defined(_MSC_VER) && (defined(__i386__) || defined(__x86_64__)) // _MSCVER
 //					Assert(0);
                     //fprintf(stderr, "%s L%d: Using Blt16To16FastMMX!\n", __FILE__, __LINE__);
                     __asm__ (

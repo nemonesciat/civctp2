@@ -44,7 +44,47 @@ char* _fullpath(char* absolute, const char* relative, size_t bufsize)
 	}
 	else
 	{
-#ifdef __USE_GNU
+#if defined(__ANDROID__)
+		// realpath() looks at every folder up to the root, and an app may
+		// not look at /storage/emulated/0/Android/data: it fails even for
+		// files that exist. The path is made absolute from the current
+		// folder by hand ("." and ".." taken out); callers check that it
+		// exists.
+		char joined[MAX_PATH];
+		if (!getcwd(joined, sizeof(joined)))
+		{
+			return NULL;
+		}
+		strncat(joined, FILE_SEP, sizeof(joined) - strlen(joined) - 1);
+		strncat(joined, CI_FixName(relative), sizeof(joined) - strlen(joined) - 1);
+
+		size_t len = 0;
+		dest[0] = '\0';
+		for (char *part = strtok(joined, FILE_SEP); part; part = strtok(NULL, FILE_SEP))
+		{
+			if (strcmp(part, ".") == 0 || part[0] == '\0')
+			{
+				continue;
+			}
+			if (strcmp(part, "..") == 0)
+			{
+				char *last = strrchr(dest, FILE_SEPC);
+				if (last) { *last = '\0'; len = last - dest; }
+				continue;
+			}
+			if (len + 1 + strlen(part) >= size)
+			{
+				return NULL;
+			}
+			dest[len++] = FILE_SEPC;
+			strcpy(dest + len, part);
+			len += strlen(part);
+		}
+		if (len == 0)
+		{
+			strcpy(dest, FILE_SEP);
+		}
+#elif defined(__USE_GNU)
 		const char *fixedName = CI_FixName(relative);
 		char *abs = canonicalize_file_name(fixedName);
 		if(abs)
@@ -363,6 +403,31 @@ void InflateRect(RECT *pr, int x, int y)
 	pr->right += x;
 	pr->top -= y;
 }
+// The smallest rectangle containing both (an empty one counts for nothing).
+BOOL UnionRect(RECT *dest, const RECT *a, const RECT *b)
+{
+	if (!dest || !a || !b)
+	{
+		return FALSE;
+	}
+
+	bool const aEmpty = (a->right <= a->left) || (a->bottom <= a->top);
+	bool const bEmpty = (b->right <= b->left) || (b->bottom <= b->top);
+	if (aEmpty && bEmpty)
+	{
+		dest->left = dest->top = dest->right = dest->bottom = 0;
+		return FALSE;
+	}
+	if (aEmpty) { *dest = *b; return TRUE; }
+	if (bEmpty) { *dest = *a; return TRUE; }
+
+	dest->left   = (a->left   < b->left)   ? a->left   : b->left;
+	dest->top    = (a->top    < b->top)    ? a->top    : b->top;
+	dest->right  = (a->right  > b->right)  ? a->right  : b->right;
+	dest->bottom = (a->bottom > b->bottom) ? a->bottom : b->bottom;
+	return TRUE;
+}
+
 void OffsetRect(RECT *pr, int x, int y)
 {
 	if (!pr)

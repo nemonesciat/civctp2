@@ -939,7 +939,7 @@ void TileSet::QuickLoad(void)
             fpos_t	pos;
 			if (c3files_fgetpos(file, &pos)) goto Error;
 
-#ifndef LINUX
+#if !defined(LINUX) || defined(__ANDROID__)
 			fileSize = (uint32)pos;
 #else
 			fileSize = pos.__pos;

@@ -2176,6 +2176,8 @@ long SpriteFile::GetFilePos(void)
 
 #ifdef WIN32
 	return static_cast<long>(m_filePos);
+#elif defined(__ANDROID__)
+	return static_cast<long>(m_filePos);
 #elif defined(LINUX)
 	return m_filePos.__pos;
 #endif
@@ -2187,6 +2189,8 @@ void SpriteFile::SetFilePos(long pos)
 	sint32		err;
 
 #ifdef WIN32
+	filePos = pos;
+#elif defined(__ANDROID__)
 	filePos = pos;
 #elif defined(LINUX)
 	err = c3files_fgetpos(m_file, &filePos);

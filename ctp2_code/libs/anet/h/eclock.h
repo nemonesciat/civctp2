@@ -51,6 +51,10 @@ clock_t eclock_sparc(void);
 #include <time.h>
 #include <sys/times.h>
 
+#if !defined(CLK_TCK) && defined(__ANDROID__)
+/* Android's C library numbers the sysconf settings its own way. */
+#define CLK_TCK ((clock_t) sysconf(_SC_CLK_TCK))
+#endif
 #ifndef CLK_TCK
 /* CLOCKS_PER_SEC and CLK_TCK are not identical as some people claim */
 /* on the internet */

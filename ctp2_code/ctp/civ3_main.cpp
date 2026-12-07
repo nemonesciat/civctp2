@@ -1780,6 +1780,20 @@ static LONG WINAPI main_LastChanceCrashReport(EXCEPTION_POINTERS * info)
 
 int main(int argc, char **argv)
 {
+#if defined(__ANDROID__)
+	// An app starts in "/": the game's files (civpaths.txt, the data, the
+	// profile, saves) are in its external files folder.
+	char const * filesDir = SDL_AndroidGetExternalStoragePath();
+	if (filesDir)
+	{
+		if (chdir(filesDir) != 0) {}
+	}
+	// Nothing reads an app's standard output: keep it in files to look at.
+	if (!freopen("stdout.txt", "w", stdout)) {}
+	if (!freopen("stderr.txt", "w", stderr)) {}
+	setvbuf(stdout, NULL, _IOLBF, 0);
+	setvbuf(stderr, NULL, _IONBF, 0);
+#endif
 	atexit(AtExitProc);
 	int const   r = CivMain(argc, argv);
 
@@ -1942,7 +1956,9 @@ int WINAPI CivMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLine,
 			SetCurrentDirectory(exepath);
 		}
 	}
-#elif defined(LINUX)
+#elif defined(LINUX) && !defined(__ANDROID__)
+	// (On Android the executable is the system's app launcher: main() has
+	// already changed to the app's files folder.)
 	char result[PATH_MAX];
 	ssize_t count = readlink("/proc/self/exe", result, PATH_MAX);
 
