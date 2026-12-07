@@ -79,6 +79,7 @@
 #include "appstrings.h"
 #if defined(__ANDROID__)
 #include "aui_sdltouch.h"         // touch screen input
+void aui_sdlui_ShowPending();       // aui_sdlui.cpp: a frame kept back
 #endif
 #include "aui.h"
 #include "aui_Factory.h"
@@ -2116,6 +2117,7 @@ int WINAPI CivMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLine,
 		spectator_Frame();
 #if defined(__ANDROID__)
 		touch_Frame();
+		aui_sdlui_ShowPending();
 #endif
 		if (g_c3ui && g_c3ui->TheMouse())
 		{

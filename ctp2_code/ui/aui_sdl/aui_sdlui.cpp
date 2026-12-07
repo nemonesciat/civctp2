@@ -426,12 +426,48 @@ void aui_SDLUI::DumpFrame()
 	}
 }
 
+#if defined(__ANDROID__)
+static Uint32 s_frameShowStart = 0;   // frame rate log
+
+// The game draws its screen several times in each pass of its main loop,
+// and each time the whole frame went to the graphics chip: on a tablet
+// about 130 times a second at 6 ms each, most of the game's time, for a
+// screen that shows 60. A frame within k_MIN_SHOW_MS of the last is kept
+// for the main loop to show (aui_sdlui_ShowPending).
+static Uint32 const k_MIN_SHOW_MS   = 16;
+static Uint32       s_lastShow      = 0;
+static bool         s_showPending   = false;
+
+void aui_sdlui_ShowPending()
+{
+	if (s_showPending && g_ui && SDL_GetTicks() - s_lastShow >= k_MIN_SHOW_MS)
+	{
+		g_ui->SDLDrawScreen();
+	}
+}
+#endif
+
 AUI_ERRCODE aui_SDLUI::SDLDrawScreen( void )
 {
+#if defined(__ANDROID__)
+	{
+		Uint32 const now = SDL_GetTicks();
+		if (now - s_lastShow < k_MIN_SHOW_MS && !m_frameDumpRequested)
+		{
+			s_showPending = true;
+			return AUI_ERRCODE_OK;
+		}
+		s_lastShow    = now;
+		s_showPending = false;
+	}
+#endif
 	Assert(m_primary);
 	Assert(m_SDLTexture);
 	Assert(m_SDLRenderer);
 	int errcode;
+#if defined(__ANDROID__)
+	s_frameShowStart = SDL_GetTicks();
+#endif
 	errcode= SDL_UpdateTexture(m_SDLTexture, NULL, m_primary->Buffer(), m_primary->Pitch());
 	if (m_frameDumpRequested)
 	{
@@ -451,6 +487,39 @@ AUI_ERRCODE aui_SDLUI::SDLDrawScreen( void )
 	if (errcode < 0) std::cerr << "SDL error: " << SDL_GetError() << std::endl;
 #endif
 	SDL_RenderPresent(m_SDLRenderer);
+
+#if defined(__ANDROID__)
+	// Frame rate log (stdout.txt): every two seconds the frames shown, the
+	// time between them and the part of it spent here (upload and show).
+	{
+		static Uint32 s_periodStart = 0;
+		static Uint32 s_lastFrame   = 0;
+		static Uint32 s_frames      = 0;
+		static Uint32 s_showMs      = 0;
+		static Uint32 s_longestMs   = 0;
+		Uint32 const now = SDL_GetTicks();
+		if (s_lastFrame)
+		{
+			Uint32 const gap = now - s_lastFrame;
+			if (gap > s_longestMs) s_longestMs = gap;
+		}
+		s_lastFrame = now;
+		++s_frames;
+		s_showMs += now - s_frameShowStart;
+		if (!s_periodStart) s_periodStart = now;
+		if (now - s_periodStart >= 2000)
+		{
+			printf("frames: %.1f per second, %.1f ms apart (longest %u ms), %.1f ms of each showing it\n",
+			       s_frames * 1000.0 / (now - s_periodStart),
+			       (now - s_periodStart) / double(s_frames), s_longestMs,
+			       s_showMs / double(s_frames));
+			s_periodStart = now;
+			s_frames      = 0;
+			s_showMs      = 0;
+			s_longestMs   = 0;
+		}
+	}
+#endif
 
 	if (errcode < 0)
 		return AUI_ERRCODE_SURFACEFAILURE;
