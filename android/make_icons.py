@@ -137,7 +137,7 @@ def adaptive_personal():
     gear in the shown middle); the foreground is empty."""
     source = os.path.join(REPO, 'ctp2_data', 'default', 'graphics', 'pictures', 'upsg001.tga')
     im = Image.open(source).convert('RGBA')
-    background = im.crop((288, 240, 513, 465)).resize((864, 864), Image.LANCZOS)
+    background = im.crop((289, 235, 514, 460)).resize((864, 864), Image.LANCZOS)
     background = background.filter(ImageFilter.UnsharpMask(2, 60, 2))
     return background, Image.new('RGBA', (864, 864), (0, 0, 0, 0))
 
