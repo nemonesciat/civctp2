@@ -221,6 +221,20 @@ GraphicsWindow {
 			string	string2	"str_ldl_Cursor_Scale_Larger"
 		}
 	}
+	MinimapSizeButton:GRAPHICS_CHECKBOX {
+		int	xpix	30
+		int	ypix	430
+		int	numstates	3
+		# Minimap size (MinimapPercent): medium (unlit), then small and large
+		# (lit), as CursorScaleButton
+		string	image2	"upbt11u1.tga"
+		string	disabledimage2	"upbt11x1.tga"
+		stringtable {
+			string	string0	"str_ldl_Minimap_Size_Medium"
+			string	string1	"str_ldl_Minimap_Size_Small"
+			string	string2	"str_ldl_Minimap_Size_Large"
+		}
+	}
 	PlayIntroMovieButton:GRAPHICS_CHECKBOX {
 		int	xpix	30
 		int	ypix	400

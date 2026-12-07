@@ -32,6 +32,10 @@ int FilterEvents(void* userData, SDL_Event *event)
 		case SDL_MOUSEBUTTONDOWN:
 		case SDL_MOUSEBUTTONUP:
 		case SDL_MOUSEWHEEL:
+		// Touch screen (Android build: aui_sdltouch.h)
+		case SDL_FINGERDOWN:
+		case SDL_FINGERUP:
+		case SDL_FINGERMOTION:
 		// Window event
 		case SDL_WINDOWEVENT:
 			return 1;

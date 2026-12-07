@@ -179,6 +179,7 @@ uint32 aui_SDLKeyboard::convertSDLKey(SDL_Keysym keysym)
 {
 	switch (keysym.sym) {
 		case SDLK_ESCAPE:
+		case SDLK_AC_BACK:  // Android's Back gesture
 			return AUI_KEYBOARD_KEY_ESCAPE;
 		case SDLK_RETURN:
 			return AUI_KEYBOARD_KEY_RETURN;

@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application'
+}
+
+def deps = project.property('ctp2AndroidDeps')
+def sdlProject = "${deps}/SDL2-2.30.12/android-project/app/src/main"
+
+android {
+    namespace 'org.ctp2.overhaul'
+    compileSdk 35
+    ndkVersion '28.2.13676358'
+
+    defaultConfig {
+        applicationId 'org.ctp2.overhaul'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '0.1'
+    }
+
+    sourceSets.main {
+        // SDL's Java side (org.libsdl.app).
+        java.srcDirs += "${sdlProject}/java"
+        // The native libraries, built by build_native.ps1 (CMake and Ninja
+        // with 2 jobs, outside Gradle).
+        jniLibs.srcDirs = [project.property('ctp2NativeLibs')]
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint {
+        abortOnError false
+    }
+}

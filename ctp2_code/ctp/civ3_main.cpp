@@ -77,6 +77,11 @@
 #endif
 #include "ancientwindows.h"
 #include "appstrings.h"
+#if defined(__ANDROID__)
+#include "aui_sdltouch.h"         // touch screen input
+void aui_sdlui_ShowPending();       // aui_sdlui.cpp: a frame kept back
+#include "android_turns.h"          // play by text
+#endif
 #include "aui.h"
 #include "aui_Factory.h"
 #include "aui_ldl.h"
@@ -533,6 +538,15 @@ int ui_Initialize(void)
 /// \return true if the map moved this frame
 static bool ui_CheckForDragPan()
 {
+#if defined(__ANDROID__)
+	// Two fingers moving: the map follows them (aui_sdltouch.h).
+	sint32 touchX = 0;
+	sint32 touchY = 0;
+	if (touch_TakePan(touchX, touchY) && g_civApp && g_civApp->IsGameLoaded() && g_tiledMap)
+	{
+		return g_tiledMap->PanView(-touchX, -touchY);
+	}
+#endif
 #if defined(USE_SDL)
 	static bool   s_dragging = false;
 	static sint32 s_lastX    = 0;
@@ -756,7 +770,13 @@ bool ui_CheckForScroll(void)
 	sint32 x = g_c3ui->TheMouse()->X();
 	sint32 y = g_c3ui->TheMouse()->Y();
 
+#if defined(__ANDROID__)
+	// A touch screen has no pointer resting at an edge: the last tap stays
+	// there and would scroll the map for ever.
+	if (true)
+#else
 	if (g_theProfileDB && !g_theProfileDB->IsScreenEdgeScroll())
+#endif
 	{
 		// Screen-edge scrolling switched off (Gameplay options): treat the
 		// mouse as away from the edges.
@@ -1780,6 +1800,22 @@ static LONG WINAPI main_LastChanceCrashReport(EXCEPTION_POINTERS * info)
 
 int main(int argc, char **argv)
 {
+#if defined(__ANDROID__)
+	touch_Init();
+
+	// An app starts in "/": the game's files (civpaths.txt, the data, the
+	// profile, saves) are in its external files folder.
+	char const * filesDir = SDL_AndroidGetExternalStoragePath();
+	if (filesDir)
+	{
+		if (chdir(filesDir) != 0) {}
+	}
+	// Nothing reads an app's standard output: keep it in files to look at.
+	if (!freopen("stdout.txt", "w", stdout)) {}
+	if (!freopen("stderr.txt", "w", stderr)) {}
+	setvbuf(stdout, NULL, _IOLBF, 0);
+	setvbuf(stderr, NULL, _IONBF, 0);
+#endif
 	atexit(AtExitProc);
 	int const   r = CivMain(argc, argv);
 
@@ -1876,6 +1912,10 @@ int CivMain
 	char **	    pSzCmdLine   // argv
 )
 {
+	// On Android the system's crash reporter (debuggerd) writes the stack
+	// of a crash to the log (adb logcat -b crash); the game's own handler
+	// would only print the signal's name.
+#if !defined(__ANDROID__)
 	signal(SIGABRT, main_CivExceptionHandler);
 	signal(SIGFPE,  main_CivExceptionHandler);
 	signal(SIGILL,  main_CivExceptionHandler);
@@ -1883,6 +1923,7 @@ int CivMain
 	signal(SIGSEGV, main_CivExceptionHandler);
 	signal(SIGTERM, main_CivExceptionHandler);
 	signal(SIGQUIT, main_CivExceptionHandler);
+#endif
 
 	// backtrace() can do lazy one-time setup (e.g. loading libgcc's unwind
 	// tables) on its first call, which glibc does not guarantee is safe to
@@ -1942,7 +1983,9 @@ int WINAPI CivMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLine,
 			SetCurrentDirectory(exepath);
 		}
 	}
-#elif defined(LINUX)
+#elif defined(LINUX) && !defined(__ANDROID__)
+	// (On Android the executable is the system's app launcher: main() has
+	// already changed to the app's files folder.)
 	char result[PATH_MAX];
 	ssize_t count = readlink("/proc/self/exe", result, PATH_MAX);
 
@@ -2073,6 +2116,11 @@ int WINAPI CivMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLine,
 		g_civApp->Process();
 		aibench_Frame();
 		spectator_Frame();
+#if defined(__ANDROID__)
+		touch_Frame();
+		aui_sdlui_ShowPending();
+		android_TurnsFrame();
+#endif
 		if (g_c3ui && g_c3ui->TheMouse())
 		{
 			g_c3ui->TheMouse()->ProcessAnimation();
@@ -2131,6 +2179,16 @@ int WINAPI CivMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLine,
 			if(SDL_QUIT == event.type) {
 				gDone = TRUE;
 			}
+
+#if defined(__ANDROID__)
+			// Fingers: the mouse and map gestures (aui_sdltouch.h), here on
+			// the game's thread.
+			if (event.type == SDL_FINGERDOWN || event.type == SDL_FINGERUP || event.type == SDL_FINGERMOTION)
+			{
+				touch_HandleEvent(event);
+				continue;
+			}
+#endif
 
 			// framedump:<prefix> (testing): Pause saves the next frame.
 			if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_PAUSE && g_frameDumpPrefix[0] && g_c3ui)
@@ -2270,6 +2328,7 @@ int SDLMessageHandler(void* userdata, SDL_Event* event)
 			SDLKCONV(SDLK_RETURN, VK_RETURN + 128);
 			SDLKCONV(SDLK_KP_ENTER, VK_RETURN + 128);
 			SDLKCONV(SDLK_ESCAPE, VK_ESCAPE); // set to VK_ESCAPE to hit escape rules in keypress.cpp
+			SDLKCONV(SDLK_AC_BACK, VK_ESCAPE); // Android's Back gesture
 			SDLKCONVSHIFTANDCTRL(SDLK_UP, SDLK_UP + 256, SDLK_UP + 512, SDLK_UP + 768, SDLK_UP + 1024);
 			SDLKCONVSHIFTANDCTRL(SDLK_DOWN, SDLK_DOWN + 256, SDLK_DOWN + 512, SDLK_DOWN + 768, SDLK_DOWN + 1024);
 			SDLKCONVSHIFTANDCTRL(SDLK_LEFT, SDLK_LEFT + 256, SDLK_LEFT + 512, SDLK_LEFT + 768, SDLK_LEFT + 1024);

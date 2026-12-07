@@ -66,9 +66,11 @@ public:
     :   m_id    (val)
     {  };
 
-    ID (const ID & i)
-    :   m_id    (i.m_id)
-    {  };
+    // Defaulted (the same copy), so that ID and the classes built on it
+    // (Unit, Army, ...) are trivially copyable: the game passes them through
+    // "..." (GameEventManager::AddEvent, SlicEngine::CallMod), which clang
+    // compiles into a trap for non-trivial classes (Android build).
+    ID (const ID & i) = default;
 
 	void DelPointers()
     {

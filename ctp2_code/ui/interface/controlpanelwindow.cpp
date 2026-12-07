@@ -65,6 +65,7 @@
 //----------------------------------------------------------------------------
 
 #include "c3.h"
+#include "android_turns.h"         // Send Last Turn (Android)
 #include "controlpanelwindow.h"
 
 #include <inttypes.h>
@@ -933,6 +934,14 @@ void OptionsMenuCallback(ctp2_Menu *menu, CTP2_MENU_ACTION action, sint32 itemIn
 	case	CP_MENU_ITEM_14:
 		LanguageScreen::DisplayWindow();
 		break;
+	case	CP_MENU_ITEM_15:
+		optionsscreen_displayMyWindow(1);
+		break;
+	case	CP_MENU_ITEM_16:
+#if defined(__ANDROID__)
+		android_ShareLastTurn();
+#endif
+		break;
 	}
 }
 
@@ -1429,6 +1438,27 @@ void ControlPanelWindow::BuildOptionsMenu()
 		return;
 
 	m_mainMenuBar->SetMenuCallback	(menu,OptionsMenuCallback);
+
+	// The game menu (save, load, options, quit) that Escape opens, for
+	// players without a keyboard (touch screens).
+	{
+		MBCHAR const *  gameMenuText = g_theStringDB->GetNameStr("str_ldl_GameMenu");
+		if (gameMenuText)
+		{
+			m_mainMenuBar->AddMenuItem(menu, gameMenuText, "Esc", (void *)CP_MENU_ITEM_15);
+		}
+	}
+#if defined(__ANDROID__)
+	// Play by text: the end-of-turn share sheet again, if it was closed.
+	if (g_turn && g_turn->IsEmail())
+	{
+		MBCHAR const *  sendText = g_theStringDB->GetNameStr("str_ldl_SendLastTurn");
+		if (sendText)
+		{
+			m_mainMenuBar->AddMenuItem(menu, sendText, "", (void *)CP_MENU_ITEM_16);
+		}
+	}
+#endif
 
 	m_mainMenuBar->AddMenuItem(menu, g_theStringDB->GetNameStr("str_ldl_ZoomOut"),
 							   KeyListItem::GetKeyFromKMScreen(theKeyMap->get_keycode(KEY_FUNCTION_ZOOM_OUT1)),

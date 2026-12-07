@@ -129,7 +129,9 @@ void DrawTradeRouteSegment(aui_Surface *surf, MapPoint &pos, WORLD_DIRECTION dir
 	primitives_ClippedPatternLine16(*surf, x1, y1, x2, y2, route, LINE_PATTERN_TRADE_DASH,
 			LINE_PATTERN_TRADE_DASH_LENGTH);
 
-	if (g_tiledMap->GetZoomLevel() > k_ZOOM_SMALLEST + 2) {
+	// Thicker at the larger zoom levels (by scale: the smallest levels come
+	// after the others, see k_ZOOM_EXTRA_FIRST).
+	if (g_tiledMap->GetZoomScale(g_tiledMap->GetZoomLevel()) > g_tiledMap->GetZoomScale(k_ZOOM_SMALLEST + 2)) {
 		if (x1 == x2) {
 			x1++;
 			x2++;

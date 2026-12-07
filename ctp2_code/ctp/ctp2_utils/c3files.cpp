@@ -69,7 +69,9 @@
 #include <features.h>
 #include <sys/ioctl.h>
 #include <sys/mount.h>
+#if !defined(__ANDROID__)
 #include <fstab.h>
+#endif
 // MS_* dupes with sys/mount.h
 #include <linux/fs.h>
 #include <linux/iso_fs.h>

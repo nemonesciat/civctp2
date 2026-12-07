@@ -158,11 +158,11 @@ sint32      g_isGridOn              = 0;
 sint32      g_placeGoodsMode        = FALSE;
 BOOL	    g_drawArmyClumps;
 
-sint32 s_zoomTilePixelWidth[k_MAX_ZOOM_LEVELS]  = {48, 56, 64, 72, 80, 88, 96};
-sint32 s_zoomTilePixelHeight[k_MAX_ZOOM_LEVELS] = {24, 28, 32, 36, 40, 44, 48};
-sint32 s_zoomTileGridHeight[k_MAX_ZOOM_LEVELS]  = {36, 42, 48, 54, 60, 66, 72};
-sint32 s_zoomTileHeadroom[k_MAX_ZOOM_LEVELS]    = {12, 14, 16, 18, 20, 22, 24};
-double s_zoomTileScale[k_MAX_ZOOM_LEVELS]       = {0.5, 0.58333, 0.66667, 0.75, 0.83333, 0.91667, 1.0};
+sint32 s_zoomTilePixelWidth[k_MAX_ZOOM_LEVELS]  = {48, 56, 64, 72, 80, 88, 96, 24, 32, 40};
+sint32 s_zoomTilePixelHeight[k_MAX_ZOOM_LEVELS] = {24, 28, 32, 36, 40, 44, 48, 12, 16, 20};
+sint32 s_zoomTileGridHeight[k_MAX_ZOOM_LEVELS]  = {36, 42, 48, 54, 60, 66, 72, 18, 24, 30};
+sint32 s_zoomTileHeadroom[k_MAX_ZOOM_LEVELS]    = {12, 14, 16, 18, 20, 22, 24,  6,  8, 10};
+double s_zoomTileScale[k_MAX_ZOOM_LEVELS]       = {0.5, 0.58333, 0.66667, 0.75, 0.83333, 0.91667, 1.0, 0.25, 0.33333, 0.41667};
 
 namespace
 {
@@ -379,8 +379,11 @@ void TiledMap::BuildViewZoomTable()
 
 			sint32 const mapWidth = realWidth / factor;
 			sint32 level = -1;
-			for (sint32 r = k_ZOOM_SMALLEST; r <= k_ZOOM_LARGEST; ++r)
+			for (sint32 r = 0; r < k_MAX_ZOOM_LEVELS; ++r)
 			{
+#if !defined(__ANDROID__)
+				if (r >= k_ZOOM_EXTRA_FIRST) continue;
+#endif
 				if (s_zoomTilePixelWidth[r] * artScale == mapWidth) level = r;
 			}
 			if (level < 0) continue;
@@ -6110,20 +6113,31 @@ bool TiledMap::ZoomIn(void)
 bool TiledMap::CanZoomOut() const
 {
 
-	if (m_viewZoomLevel > 0) {
-
-		RECT zoomViewRectangle;
-		CalculateZoomViewRectangle(m_viewZoomLevel - 1, zoomViewRectangle);
-
-		sint32 width, height;
-		GetMapMetrics(&width, &height);
-
-		if((zoomViewRectangle.right <= width) &&
-			(zoomViewRectangle.bottom <= height))
-			return(true);
+	if (m_viewZoomLevel <= 0)
+	{
+		return false;
 	}
 
-	return(false);
+	// The map zooms out until all of it is in view. On a wrapping axis the
+	// view may not be larger than the map (the land would show twice); on
+	// the other it may (empty space beyond the edge, as when the view is
+	// scrolled to an edge). Before, both axes had to fit, so on a small map
+	// with a large screen the map could not be zoomed out very far.
+	RECT current;
+	RECT next;
+	CalculateZoomViewRectangle(m_viewZoomLevel, current);
+	CalculateZoomViewRectangle(m_viewZoomLevel - 1, next);
+
+	sint32 width, height;
+	GetMapMetrics(&width, &height);
+
+	bool const wrapX = g_theWorld->IsXwrap();
+	bool const wrapY = g_theWorld->IsYwrap();
+	if (wrapX && next.right > width)   return false;
+	if (wrapY && next.bottom > height) return false;
+
+	// Some of the map is still out of view.
+	return (current.right < width) || (current.bottom < height);
 }
 
 bool TiledMap::ZoomOut(void)

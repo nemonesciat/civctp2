@@ -3733,6 +3733,15 @@ void TiledMap::DrawCityLabels(MapLabelCanvas & canvas)
 							RECT nextPopulationRect = DrawCityNextPopulation(canvas, nextpop, outerCityNameRect,
 									playerColor, alpha);
 							outerCityNameRect.right = nextPopulationRect.right;
+
+							// The units in the city, which its sprite hides.
+							sint32 const units = g_theWorld->GetCell(pos)->GetNumUnits();
+							if (units > 0)
+							{
+								RECT unitCountRect = DrawCityUnitCount(canvas, units, outerCityNameRect,
+										playerColor, alpha);
+								outerCityNameRect.right = unitCountRect.right;
+							}
 						}
 
 						if (isWatchful)
@@ -3941,6 +3950,31 @@ RECT TiledMap::DrawCityNextPopulation(MapLabelCanvas & canvas, sint32 nextPopula
 	InflateRect(&nextPopulationRect, 1, 1);
 	primitives_ClippedFrameRect16(surf, nextPopulationRect, color, alpha);
 	return nextPopulationRect;
+}
+
+// The number of units in one of the player's cities, white on the player's
+// colour (the growth number before it is white on black): units inside a
+// city are hidden by its sprite.
+RECT TiledMap::DrawCityUnitCount(MapLabelCanvas & canvas, sint32 units, const RECT & rect, Pixel16 color,
+		uint8 alpha)
+{
+	aui_Surface & surf = *canvas.Surface();
+	MBCHAR unitString[16];
+	sprintf(unitString, "%i", units);
+
+	sint32 const offsetX = units < 10 ? 1 : 0;
+	sint32 const width   = units < 10 ? 12 : 17;
+	RECT unitRect = { rect.right + 1, rect.top, rect.right + width, rect.bottom - 1 };
+	canvas.PaintRect(unitRect, color, alpha);
+
+	RECT textRect = { unitRect.left + 2 + offsetX, unitRect.top + 1,
+				unitRect.right - offsetX, unitRect.bottom - 3 };
+	RECT clipRect = primitives_GetScreenAdjustedRectCopy(&surf, textRect);
+	m_font->DrawString(&surf, &textRect, &clipRect, unitString, 0, GetColorRef(COLOR_WHITE));
+
+	InflateRect(&unitRect, 1, 1);
+	primitives_ClippedFrameRect16(surf, unitRect, GetColor(COLOR_BLACK), alpha);
+	return unitRect;
 }
 
 RECT TiledMap::DrawCityProductionIcon(MapLabelCanvas & canvas, sint32 population, const POINT & position, Pixel16 color,

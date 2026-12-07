@@ -20,6 +20,14 @@
 #include "SpriteGroupList.h"
 #if defined(__AUI_USE_SDL__)
 #include "aui_sdlmouse.h"   // aui_SDLMouse::RefreshCursor
+#include "radarwindow.h"    // radarwindow_Layout
+#if defined(__ANDROID__)
+#include <algorithm>
+#include <SDL2/SDL.h>
+#include "StrDB.h"            // g_theStringDB
+#include "aui_stringtable.h"
+extern StringDB * g_theStringDB;
+#endif
 #endif
 
 extern C3UI            * g_c3ui;
@@ -74,6 +82,27 @@ static aui_Switch	*s_walk						= NULL,
 
 #if defined(__AUI_USE_SDL__)
 static void graphicsscreen_cursorScalePress(aui_Control *control, uint32 action, uint32 data, Cookie cookie);
+static void graphicsscreen_minimapSizePress(aui_Control *control, uint32 action, uint32 data, Cookie cookie);
+
+// The minimap size switch's states (MinimapPercent, percent of the screen
+// height): medium (unlit, the old size), small, large.
+enum { GS_MINIMAP_SIZES = 3 };
+static sint32 const s_minimapSizes[GS_MINIMAP_SIZES] = { 33, 25, 45 };
+static aui_Switch * s_minimapSize        = NULL;
+static bool         s_minimapSizeSetting = false;
+
+static sint32 graphicsscreen_minimapSizeState(sint32 percent)
+{
+	for (sint32 i = 0; i < GS_MINIMAP_SIZES; ++i)
+	{
+		if (s_minimapSizes[i] == percent) return i;
+	}
+	return 0;
+}
+#if defined(__ANDROID__)
+static void graphicsscreen_interfaceSizePress(aui_Control *control, uint32 action, uint32 data, Cookie cookie);
+static void graphicsscreen_interfaceSizeLabel();
+#endif
 
 // The cursor size switch's states (CursorScale, percent of the cursor art):
 // normal (unlit), smaller, larger. Values the switch doesn't know show normal.
@@ -226,9 +255,19 @@ void graphicsscreen_initializeValues()
 	s_windowedMode    ->SetState(g_theProfileDB->IsWindowedMode());
 	s_sharpScaling    ->SetState(g_theProfileDB->IsSharpScaling());
 	s_integerScaling  ->SetState(g_theProfileDB->IsIntegerScaling());
+#if defined(__ANDROID__)
+	graphicsscreen_interfaceSizeLabel();
+#else
 	s_uiScale         ->SetState(g_theProfileDB->GetUIScale() > 1);
+#endif
 	s_cursorScale     ->SetState(graphicsscreen_cursorSizeState(g_theProfileDB->GetCursorScale()));
 #endif
+	if (s_minimapSize)
+	{
+		s_minimapSizeSetting = true;
+		s_minimapSize->SetState(graphicsscreen_minimapSizeState(g_theProfileDB->GetMinimapPercent()));
+		s_minimapSizeSetting = false;
+	}
 }
 
 
@@ -308,9 +347,16 @@ AUI_ERRCODE graphicsscreen_Initialize( void )
 	s_windowedMode     = spNew_aui_Switch  (&errcode, windowBlock, "WindowedModeButton",     graphicsscreen_checkPress, &check[GS_WINDOWEDMODE]);
 	s_sharpScaling     = spNew_aui_Switch  (&errcode, windowBlock, "SharpScalingButton",     graphicsscreen_checkPress, &check[GS_SHARPSCALING]);
 	s_integerScaling   = spNew_aui_Switch  (&errcode, windowBlock, "IntegerScalingButton",   graphicsscreen_checkPress, &check[GS_INTEGERSCALING]);
+#if defined(__ANDROID__)
+	// Android: the switch is the interface size (InterfacePercent), each tap
+	// the next size.
+	s_uiScale          = spNew_aui_Switch  (&errcode, windowBlock, "UIScaleButton",          graphicsscreen_interfaceSizePress);
+#else
 	s_uiScale          = spNew_aui_Switch  (&errcode, windowBlock, "UIScaleButton",          graphicsscreen_checkPress, &check[GS_UISCALE]);
+#endif
 	s_cursorScale      = spNew_aui_Switch  (&errcode, windowBlock, "CursorScaleButton",      graphicsscreen_cursorScalePress);
 #endif
+	s_minimapSize      = spNew_aui_Switch  (&errcode, windowBlock, "MinimapSizeButton",      graphicsscreen_minimapSizePress);
 	s_unitSpeed        = spNew_C3Slider    (&errcode, windowBlock, "UnitSpeedSlider",        graphicsscreen_unitSpeedSlide);
 	s_unitSpeedN       = spNew_c3_Static   (&errcode, windowBlock, "UnitSpeedName");
 
@@ -365,6 +411,7 @@ void graphicsscreen_Cleanup()
 	mycleanup(s_integerScaling);
 	mycleanup(s_uiScale);
 	mycleanup(s_cursorScale);
+	mycleanup(s_minimapSize);
 #endif
 #undef mycleanup
 }
@@ -503,6 +550,83 @@ void graphicsscreen_checkPress(aui_Control *control, uint32 action, uint32 data,
 #if defined(__AUI_USE_SDL__)
 // The cursor size switch has a state per size; it reports its new state when
 // clicked. The cursor is made again at once.
+#if defined(__ANDROID__)
+// Interface sizes in percent: the next tap takes the next one that fits the
+// screen (at least 800x600 interface pixels), after the largest back to 100.
+static sint32 const s_interfaceSizes[] = { 100, 125, 150, 175, 200 };
+static bool         s_interfaceSizeSetting = false;
+
+static sint32 graphicsscreen_maxInterfacePercent()
+{
+	int width = 0, height = 0;
+	SDL_DisplayMode mode;
+	if (SDL_GetDesktopDisplayMode(0, &mode) == 0)
+	{
+		width  = mode.w;
+		height = mode.h;
+	}
+	if (width <= 0 || height <= 0) return 100;
+	return std::max<sint32>(100, std::min<sint32>(width * 100 / 800, height * 100 / 600));
+}
+
+static void graphicsscreen_interfaceSizeLabel()
+{
+	sint32 const percent = std::min<sint32>(std::max<sint32>(g_theProfileDB->GetInterfacePercent(), 100),
+	                                        graphicsscreen_maxInterfacePercent());
+	MBCHAR const * format = g_theStringDB->GetNameStr("str_ldl_Interface_Size");
+	MBCHAR label[128];
+	snprintf(label, sizeof(label), format ? format : "Interface Size %d%% (after restart)", percent);
+
+	aui_StringTable * table = s_uiScale->m_stringTable;
+	for (size_t i = 0; table && i < table->GetNumStrings(); ++i)
+	{
+		table->SetString(label, i);
+	}
+	s_interfaceSizeSetting = true;
+	s_uiScale->SetState(percent > 100 ? 1 : 0);
+	s_interfaceSizeSetting = false;
+	s_uiScale->ShouldDraw(TRUE);
+}
+
+static void graphicsscreen_interfaceSizePress(aui_Control *control, uint32 action, uint32 data, Cookie cookie)
+{
+	// The switch calls this from its constructor too (s_uiScale not set yet):
+	// that is not a tap.
+	if (s_interfaceSizeSetting || !s_uiScale) return;
+	if (action != (uint32)AUI_SWITCH_ACTION_ON && action != (uint32)AUI_SWITCH_ACTION_OFF) return;
+
+	sint32 const current = std::max<sint32>(g_theProfileDB->GetInterfacePercent(), 100);
+	sint32 const largest = graphicsscreen_maxInterfacePercent();
+	sint32 next = 100;
+	for (size_t i = 0; i < sizeof(s_interfaceSizes) / sizeof(s_interfaceSizes[0]); ++i)
+	{
+		if (s_interfaceSizes[i] > current)
+		{
+			next = s_interfaceSizes[i];
+			break;
+		}
+	}
+	// The largest size that fits counts as a step of its own.
+	if (next > largest)
+	{
+		next = (current < largest) ? largest : 100;
+	}
+	g_theProfileDB->SetInterfacePercent(next);
+	graphicsscreen_interfaceSizeLabel();
+}
+#endif
+
+// The minimap takes its new size at once.
+static void graphicsscreen_minimapSizePress(aui_Control *control, uint32 action, uint32 data, Cookie cookie)
+{
+	if (s_minimapSizeSetting || !s_minimapSize) return;
+	if (action != (uint32)AUI_SWITCH_ACTION_ON && action != (uint32)AUI_SWITCH_ACTION_OFF) return;
+	if (data >= GS_MINIMAP_SIZES) return;
+
+	g_theProfileDB->SetMinimapPercent(s_minimapSizes[data]);
+	radarwindow_Layout();
+}
+
 static void graphicsscreen_cursorScalePress(aui_Control *control, uint32 action, uint32 data, Cookie cookie)
 {
 	if (action != (uint32)AUI_SWITCH_ACTION_ON && action != (uint32)AUI_SWITCH_ACTION_OFF) return;

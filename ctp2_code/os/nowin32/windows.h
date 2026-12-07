@@ -248,6 +248,7 @@ uint8 GetBValue(COLORREF c);
 sint32 MessageBox(HWND parent, const CHAR* msg, const CHAR* title, sint32 flags);
 void InflateRect(RECT *pr, int x, int y);
 void OffsetRect(RECT *pr, int x, int y);
+BOOL UnionRect(RECT *dest, const RECT *a, const RECT *b);
 BOOL PtInRect(RECT* pr, struct POINT m);
 void SetRect(RECT* R, int left, int top, int right, int bottom);
 void SubtractRect(RECT* r, const RECT* a, const RECT* b);

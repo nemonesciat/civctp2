@@ -35,6 +35,7 @@
 //----------------------------------------------------------------------------
 
 #include "c3.h"
+#include "android_turns.h"     // play by text (Android)
 #include "TurnCnt.h"
 
 #include "AgreementPool.h"          // g_theAgreementPool
@@ -1163,12 +1164,27 @@ void TurnCount::SendNextPlayerMessageEvent()
 
 		g_isScenario = FALSE;
 
-		MBCHAR fullPath[_MAX_PATH], *c, *startc, *fc;
-		strcpy(fullPath, g_civPaths->GetDesktopPath());
+		MBCHAR fullPath[_MAX_PATH], *fc;
+		MBCHAR const * c;
+		MBCHAR const * startc;
+		// The desktop where there is one (Windows); elsewhere the save
+		// folder (GetDesktopPath returns none there, which crashed here).
+		MBCHAR const * desktop = g_civPaths->GetDesktopPath();
+		if (desktop)
+		{
+			strcpy(fullPath, desktop);
+		}
+		else if (!g_civPaths->GetSavePath(C3SAVEDIR_GAME, fullPath))
+		{
+			strcpy(fullPath, ".");
+		}
 		// JJB changed this from CTP to CTP2 to avoid confusion between the two games
-		strcat(fullPath, "\\CTP2 Email To ");
+		strcat(fullPath, FILE_SEP "CTP2 Email To ");
 
-		startc = g_player[player]->m_email;
+		// The address, or the leader's name when there is none (a game by
+		// text message needs no address).
+		startc = g_player[player]->m_email ? g_player[player]->m_email : g_player[player]->GetLeaderName();
+		if (!startc) startc = "";
 		c = startc;
 		fc = &fullPath[strlen(fullPath)];
 		while(*c && ((c - startc) < (_MAX_PATH - 50))) {
@@ -1190,6 +1206,14 @@ void TurnCount::SendNextPlayerMessageEvent()
 		strcat(fullPath, turnString);
 		strcat(fullPath, ".c2g");
 		GameFile::SaveGame(fullPath, NULL);
+
+#if defined(__ANDROID__)
+		// Play by text: the turn goes on through the phone's messaging.
+		MBCHAR text[256];
+		snprintf(text, sizeof(text), "Call to Power II: your turn (turn %d). Open the file with Call to Power II.",
+		         GetRound());
+		android_ShareTurn(fullPath, text);
+#endif
 	}
 
 	SlicObject * so =

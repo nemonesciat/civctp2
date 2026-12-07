@@ -92,4 +92,9 @@ typedef aui_SDLUI aui_NativeUI;
 
 #endif
 
+#if defined(__ANDROID__)
+// Shows a frame SDLDrawScreen kept back (main loop, once a pass).
+void aui_sdlui_ShowPending();
+#endif
+
 #endif

@@ -125,6 +125,11 @@ AUI_ERRCODE aui_SDLUI::CreateNativeScreen( BOOL useExclusiveMode )
 
 	// Windows are right now not resizable, the content is also be shrunken, which should not happen.
 	uint32 sdl_flags = g_theProfileDB->IsWindowedMode() ? SDL_WINDOW_ALLOW_HIGHDPI /*| SDL_WINDOW_RESIZABLE*/ : SDL_WINDOW_FULLSCREEN_DESKTOP;
+#if defined(__ANDROID__)
+	// Always full screen: SDL then hides Android's status and navigation
+	// bars (immersive mode); a swipe from the edge shows them for a moment.
+	sdl_flags = SDL_WINDOW_FULLSCREEN_DESKTOP;
+#endif
 
 	// m_width and m_height are the interface's logical size; the screen surfaces
 	// and the window are UIScale times larger (see doc/HIGHRES.md).
@@ -421,12 +426,52 @@ void aui_SDLUI::DumpFrame()
 	}
 }
 
+#if defined(__ANDROID__)
+#include "aui_sdltouch.h"     // touch_GetPinch
+#include "background.h"       // g_background: the map
+extern Background * g_background;
+
+static Uint32 s_frameShowStart = 0;   // frame rate log
+
+// The game draws its screen several times in each pass of its main loop,
+// and each time the whole frame went to the graphics chip: on a tablet
+// about 130 times a second at 6 ms each, most of the game's time, for a
+// screen that shows 60. A frame within k_MIN_SHOW_MS of the last is kept
+// for the main loop to show (aui_sdlui_ShowPending).
+static Uint32 const k_MIN_SHOW_MS   = 16;
+static Uint32       s_lastShow      = 0;
+static bool         s_showPending   = false;
+
+void aui_sdlui_ShowPending()
+{
+	if (s_showPending && g_ui && SDL_GetTicks() - s_lastShow >= k_MIN_SHOW_MS)
+	{
+		g_ui->SDLDrawScreen();
+	}
+}
+#endif
+
 AUI_ERRCODE aui_SDLUI::SDLDrawScreen( void )
 {
+#if defined(__ANDROID__)
+	{
+		Uint32 const now = SDL_GetTicks();
+		if (now - s_lastShow < k_MIN_SHOW_MS && !m_frameDumpRequested)
+		{
+			s_showPending = true;
+			return AUI_ERRCODE_OK;
+		}
+		s_lastShow    = now;
+		s_showPending = false;
+	}
+#endif
 	Assert(m_primary);
 	Assert(m_SDLTexture);
 	Assert(m_SDLRenderer);
 	int errcode;
+#if defined(__ANDROID__)
+	s_frameShowStart = SDL_GetTicks();
+#endif
 	errcode= SDL_UpdateTexture(m_SDLTexture, NULL, m_primary->Buffer(), m_primary->Pitch());
 	if (m_frameDumpRequested)
 	{
@@ -441,11 +486,76 @@ AUI_ERRCODE aui_SDLUI::SDLDrawScreen( void )
 #if !defined(WIN32)
 	if (errcode < 0) std::cerr << "SDL error: " << SDL_GetError() << std::endl;
 #endif
+#if defined(__ANDROID__)
+	float pinchScale, pinchX, pinchY;
+	if (touch_GetPinch(pinchScale, pinchX, pinchY))
+	{
+		// Two fingers pinching: the frame stretched around the point between
+		// them, then the interface windows over it at their own size, so only
+		// the map follows the fingers (the zoom level changes on release).
+		// Draw positions are in interface pixels (the renderer's logical
+		// size); the texture is UIScale times larger.
+		sint32 const scale = g_uiScale > 1 ? g_uiScale : 1;
+		float const fx = pinchX;
+		float const fy = pinchY;
+
+		SDL_Rect stretched;
+		stretched.x = int(fx - fx * pinchScale);
+		stretched.y = int(fy - fy * pinchScale);
+		stretched.w = int(m_width  * pinchScale);
+		stretched.h = int(m_height * pinchScale);
+		errcode = SDL_RenderCopy(m_SDLRenderer, m_SDLTexture, NULL, &stretched);
+
+		for (size_t i = 0; i < NumChildren(); ++i)
+		{
+			aui_Region * window = GetChildByIndex(i);
+			if (!window || window->IsHidden() || window == static_cast<aui_Region *>(g_background)) continue;
+
+			SDL_Rect const target = { int(window->X()), int(window->Y()), int(window->Width()), int(window->Height()) };
+			SDL_Rect const source = { target.x * scale, target.y * scale, target.w * scale, target.h * scale };
+			SDL_RenderCopy(m_SDLRenderer, m_SDLTexture, &source, &target);
+		}
+	}
+	else
+#endif
 	errcode= SDL_RenderCopy(m_SDLRenderer, m_SDLTexture, NULL, NULL);
 #if !defined(WIN32)
 	if (errcode < 0) std::cerr << "SDL error: " << SDL_GetError() << std::endl;
 #endif
 	SDL_RenderPresent(m_SDLRenderer);
+
+#if defined(__ANDROID__)
+	// Frame rate log (stdout.txt): every two seconds the frames shown, the
+	// time between them and the part of it spent here (upload and show).
+	{
+		static Uint32 s_periodStart = 0;
+		static Uint32 s_lastFrame   = 0;
+		static Uint32 s_frames      = 0;
+		static Uint32 s_showMs      = 0;
+		static Uint32 s_longestMs   = 0;
+		Uint32 const now = SDL_GetTicks();
+		if (s_lastFrame)
+		{
+			Uint32 const gap = now - s_lastFrame;
+			if (gap > s_longestMs) s_longestMs = gap;
+		}
+		s_lastFrame = now;
+		++s_frames;
+		s_showMs += now - s_frameShowStart;
+		if (!s_periodStart) s_periodStart = now;
+		if (now - s_periodStart >= 2000)
+		{
+			printf("frames: %.1f per second, %.1f ms apart (longest %u ms), %.1f ms of each showing it\n",
+			       s_frames * 1000.0 / (now - s_periodStart),
+			       (now - s_periodStart) / double(s_frames), s_longestMs,
+			       s_showMs / double(s_frames));
+			s_periodStart = now;
+			s_frames      = 0;
+			s_showMs      = 0;
+			s_longestMs   = 0;
+		}
+	}
+#endif
 
 	if (errcode < 0)
 		return AUI_ERRCODE_SURFACEFAILURE;
