@@ -400,6 +400,11 @@ size_t aui_TextField::SetMaxFieldLen( size_t maxFieldLen )
 
 aui_Control *aui_TextField::SetKeyboardFocus( void )
 {
+	// First the focus change: it releases the previous focus, which may be
+	// this field itself (a tap on a field that has the focus), and releasing
+	// hides the keyboard.
+	aui_Control * prevFocus = aui_Win::SetKeyboardFocus();
+
 	if ( !IsDisabled() )
 	{
 		m_blink = TRUE;
@@ -412,7 +417,7 @@ aui_Control *aui_TextField::SetKeyboardFocus( void )
 		android_ShowKeyboard(true);
 #endif
 	}
-	return aui_Win::SetKeyboardFocus();
+	return prevFocus;
 }
 
 AUI_ERRCODE aui_TextField::ReleaseKeyboardFocus( void )
