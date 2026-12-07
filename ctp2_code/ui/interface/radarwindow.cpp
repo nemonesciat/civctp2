@@ -41,6 +41,7 @@
 #include "gameinit.h"		// g_startHotseatGame
 #include <algorithm>
 #include "profileDB.h"         // MinimapPercent
+#include "tiledmap.h"          // g_tiledMap: the zoom buttons
 extern ProfileDB * g_theProfileDB;
 
 ctp2_Window *g_radarWindow = NULL;
@@ -141,6 +142,21 @@ void TerrainToggleButtonActionCallback(aui_Control *control,
 	case AUI_SWITCH_ACTION_OFF:
 		g_radarMap->DisplayTerrain( false );
 		break;
+	}
+}
+
+// The - and + buttons: the map's zoom, as the keys and a pinch.
+void ZoomButtonActionCallback(aui_Control *control, uint32 action, uint32 data, Cookie cookie)
+{
+	if (action != static_cast<uint32>(AUI_BUTTON_ACTION_EXECUTE) || !g_tiledMap) return;
+
+	if (cookie.m_voidPtr != nullptr)
+	{
+		if (g_tiledMap->CanZoomIn()) g_tiledMap->ZoomIn();
+	}
+	else
+	{
+		if (g_tiledMap->CanZoomOut()) g_tiledMap->ZoomOut();
 	}
 }
 
@@ -323,6 +339,11 @@ sint32 radarwindow_Initialize()
 	capitolsButton->SetActionFuncAndCookie(CapitolsToggleButtonActionCallback, nullptr);
 	relationsButton->SetActionFuncAndCookie(RelationsToggleButtonActionCallback, nullptr);
 
+	ctp2_Button *zoomOutButton = static_cast<ctp2_Button *>(aui_Ldl::GetObject("RadarWindow.TopBorder.ZoomOut"));
+	ctp2_Button *zoomInButton  = static_cast<ctp2_Button *>(aui_Ldl::GetObject("RadarWindow.TopBorder.ZoomIn"));
+	if (zoomOutButton) zoomOutButton->SetActionFuncAndCookie(ZoomButtonActionCallback, nullptr);
+	if (zoomInButton)  zoomInButton->SetActionFuncAndCookie(ZoomButtonActionCallback, (void *) 1);
+
 	g_c3ui->AddWindow(g_radarWindow);
 
 	if (g_startHotseatGame)
@@ -405,6 +426,16 @@ void radarwindow_Layout()
 	if (minimizeButton)
 	{
 		minimizeButton->Move(topBorder->Width() - minimizeButton->Width() - 15, minimizeButton->Y());
+	}
+
+	// - and + at the right of the second row, under the minimize button.
+	aui_Region *zoomOut = aui_Ldl::GetObject("RadarWindow.TopBorder.ZoomOut");
+	aui_Region *zoomIn  = aui_Ldl::GetObject("RadarWindow.TopBorder.ZoomIn");
+	if (zoomOut && zoomIn)
+	{
+		sint32 const y = s_buttonTop + zoomIn->Height();
+		zoomIn->Move(leftSize + childWidth * (k_RADAR_BUTTONS_PER_ROW - 1), y);
+		zoomOut->Move(leftSize + childWidth * (k_RADAR_BUTTONS_PER_ROW - 2), y);
 	}
 
 	bool const minimized = minimizeButton && minimizeButton->GetState() != 0;

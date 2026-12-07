@@ -3174,6 +3174,17 @@ RadarWindow {
 			string	tipwindow	"TOOLTIP_MINIMAP_SHOW_RELATIONS_BUTTON"
 			string	statustext	"STATUSBAR_MINIMAP_SHOW_RELATIONS_BUTTON"
 		}
+		# Zoom the map out and in (placed by radarwindow_Layout).
+		ZoomOut:CTP2_GENERIC_SIZABLE_TEXT_BUTTON_20 {
+			int		xpix			58
+			int		ypix			14
+			string	text			"-"
+		}
+		ZoomIn:CTP2_GENERIC_SIZABLE_TEXT_BUTTON_20 {
+			int		xpix			80
+			int		ypix			14
+			string	text			"+"
+		}
 #		Button10:RADARWINDOW_TOGGLE_BUTTON {
 #			# Location.
 #			int		xpix			58
