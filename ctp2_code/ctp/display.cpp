@@ -348,6 +348,21 @@ int display_Initialize(HINSTANCE hInstance, int iCmdShow)
 	}
 #endif
 
+#if defined(__ANDROID__)
+	// Interface size (Graphics options, InterfacePercent): the game renders
+	// at the screen size divided by it and the frame is scaled up to the
+	// screen, so the interface and map are larger; at least 800x600.
+	{
+		sint32 const maxPercent = std::min<sint32>(g_ScreenWidth * 100 / 800, g_ScreenHeight * 100 / 600);
+		sint32 const percent    = std::min<sint32>(std::max<sint32>(g_theProfileDB->GetInterfacePercent(), 100), maxPercent);
+		if (percent > 100)
+		{
+			g_ScreenWidth  = g_ScreenWidth  * 100 / percent;
+			g_ScreenHeight = g_ScreenHeight * 100 / percent;
+		}
+	}
+#endif
+
 #ifdef __AUI_USE_DIRECTX__
 	display_InitWindow(hInstance, iCmdShow);
 #endif

@@ -427,6 +427,10 @@ void aui_SDLUI::DumpFrame()
 }
 
 #if defined(__ANDROID__)
+#include "aui_sdltouch.h"     // touch_GetPinch
+#include "background.h"       // g_background: the map
+extern Background * g_background;
+
 static Uint32 s_frameShowStart = 0;   // frame rate log
 
 // The game draws its screen several times in each pass of its main loop,
@@ -481,6 +485,40 @@ AUI_ERRCODE aui_SDLUI::SDLDrawScreen( void )
 	errcode= SDL_RenderClear(m_SDLRenderer);
 #if !defined(WIN32)
 	if (errcode < 0) std::cerr << "SDL error: " << SDL_GetError() << std::endl;
+#endif
+#if defined(__ANDROID__)
+	float pinchScale, pinchX, pinchY;
+	if (touch_GetPinch(pinchScale, pinchX, pinchY))
+	{
+		// Two fingers pinching: the frame stretched around the point between
+		// them, then the interface windows over it at their own size, so only
+		// the map follows the fingers (the zoom level changes on release).
+		int outWidth = 0, outHeight = 0;
+		SDL_GetRendererOutputSize(m_SDLRenderer, &outWidth, &outHeight);
+		float const toOutX = m_primary->RealWidth()  > 0 ? float(outWidth)  / m_primary->RealWidth()  : 1.0f;
+		float const toOutY = m_primary->RealHeight() > 0 ? float(outHeight) / m_primary->RealHeight() : 1.0f;
+		float const fx = pinchX * toOutX;
+		float const fy = pinchY * toOutY;
+
+		SDL_Rect stretched;
+		stretched.x = int(fx - fx * pinchScale);
+		stretched.y = int(fy - fy * pinchScale);
+		stretched.w = int(outWidth  * pinchScale);
+		stretched.h = int(outHeight * pinchScale);
+		errcode = SDL_RenderCopy(m_SDLRenderer, m_SDLTexture, NULL, &stretched);
+
+		for (size_t i = 0; i < NumChildren(); ++i)
+		{
+			aui_Region * window = GetChildByIndex(i);
+			if (!window || window->IsHidden() || window == static_cast<aui_Region *>(g_background)) continue;
+
+			SDL_Rect source = { int(window->X()), int(window->Y()), int(window->Width()), int(window->Height()) };
+			SDL_Rect target = { int(source.x * toOutX), int(source.y * toOutY),
+			                    int(source.w * toOutX + 0.5f), int(source.h * toOutY + 0.5f) };
+			SDL_RenderCopy(m_SDLRenderer, m_SDLTexture, &source, &target);
+		}
+	}
+	else
 #endif
 	errcode= SDL_RenderCopy(m_SDLRenderer, m_SDLTexture, NULL, NULL);
 #if !defined(WIN32)

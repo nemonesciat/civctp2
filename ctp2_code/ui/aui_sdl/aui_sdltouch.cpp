@@ -28,7 +28,8 @@ namespace
 	// pinch for a zoom step.
 	float const     k_TAP_SLOP          = 14.0f;
 	Uint32 const    k_LONG_PRESS_MS     = 500;
-	float const     k_PINCH_STEP        = 1.25f;
+	float const     k_PINCH_MIN         = 0.25f;   // the picture's stretch limits
+	float const     k_PINCH_MAX         = 4.0f;
 
 	enum Mode
 	{
@@ -55,7 +56,8 @@ namespace
 	Uint32      s_startTime     = 0;
 	float       s_gestureX      = 0.0f;     // centroid at the last pan
 	float       s_gestureY      = 0.0f;
-	float       s_pinchBase     = 0.0f;     // finger distance at the last zoom step
+	float       s_pinchStart    = 0.0f;     // finger distance when the pinch began
+	float       s_pinchScale    = 1.0f;     // stretch of the map picture
 	float       s_panX          = 0.0f;     // pan waiting for touch_TakePan
 	float       s_panY          = 0.0f;
 
@@ -124,7 +126,67 @@ namespace
 		s_mode      = MODE_GESTURE;
 		s_gestureX  = 0.5f * (s_fingers[0].x + s_fingers[1].x);
 		s_gestureY  = 0.5f * (s_fingers[0].y + s_fingers[1].y);
-		s_pinchBase = Distance();
+		s_pinchStart = Distance();
+		s_pinchScale = 1.0f;
+	}
+
+	// The tile width the map shows, in interface pixels.
+	float TileWidth()
+	{
+		return float(g_tiledMap->MapToLogical(g_tiledMap->GetZoomTilePixelWidth()));
+	}
+
+	// The fingers let go: the zoom level nearest the stretch, then a pan so
+	// the point between the fingers stays where it was (a zoom keeps the
+	// middle of the screen).
+	void EndPinch()
+	{
+		float const scale = s_pinchScale;
+		s_pinchScale = 1.0f;
+		if (!g_civApp || !g_civApp->IsGameLoaded() || !g_tiledMap) return;
+
+		float const before = TileWidth();
+		float const target = before * scale;
+		if (before <= 0.0f) return;
+
+		float best = before;
+		if (scale > 1.0f)
+		{
+			while (g_tiledMap->CanZoomIn())
+			{
+				g_tiledMap->ZoomIn();
+				float const width = TileWidth();
+				if (std::fabs(width - target) >= std::fabs(best - target))
+				{
+					g_tiledMap->ZoomOut();
+					break;
+				}
+				best = width;
+			}
+		}
+		else if (scale < 1.0f)
+		{
+			while (g_tiledMap->CanZoomOut())
+			{
+				g_tiledMap->ZoomOut();
+				float const width = TileWidth();
+				if (std::fabs(width - target) >= std::fabs(best - target))
+				{
+					g_tiledMap->ZoomIn();
+					break;
+				}
+				best = width;
+			}
+		}
+
+		float const ratio = best / before;
+		if (ratio != 1.0f)
+		{
+			// A point o from the middle is now o * ratio away: pan back by
+			// o * (ratio - 1) (touch_TakePan's caller pans by minus).
+			s_panX -= (s_gestureX - 0.5f * g_ScreenWidth)  * (ratio - 1.0f);
+			s_panY -= (s_gestureY - 0.5f * g_ScreenHeight) * (ratio - 1.0f);
+		}
 	}
 
 	void MoveGesture()
@@ -137,21 +199,12 @@ namespace
 		s_gestureY  = cy;
 
 		float const d = Distance();
-		if (s_pinchBase < 1.0f || !g_civApp || !g_civApp->IsGameLoaded() || !g_tiledMap)
+		if (s_pinchStart < 1.0f || !g_civApp || !g_civApp->IsGameLoaded() || !g_tiledMap)
 		{
-			s_pinchBase = d;
+			s_pinchStart = d;
 			return;
 		}
-		if (d > s_pinchBase * k_PINCH_STEP)
-		{
-			g_tiledMap->ZoomIn();
-			s_pinchBase = d;
-		}
-		else if (d < s_pinchBase / k_PINCH_STEP)
-		{
-			g_tiledMap->ZoomOut();
-			s_pinchBase = d;
-		}
+		s_pinchScale = std::min(k_PINCH_MAX, std::max(k_PINCH_MIN, d / s_pinchStart));
 	}
 }
 
@@ -231,7 +284,11 @@ void touch_HandleEvent(SDL_Event const & event)
 			--s_count;
 		}
 
-		if (s_mode == MODE_PENDING)
+		if (s_mode == MODE_GESTURE)
+		{
+			EndPinch();
+		}
+		else if (s_mode == MODE_PENDING)
 		{
 			Click(s_startX, s_startY, SDL_BUTTON_LEFT);
 		}
@@ -263,6 +320,18 @@ void touch_Frame()
 		Click(s_startX, s_startY, SDL_BUTTON_RIGHT);
 		s_mode = MODE_LONG;
 	}
+}
+
+bool touch_GetPinch(float & scale, float & focusX, float & focusY)
+{
+	if (s_mode != MODE_GESTURE || s_pinchScale == 1.0f)
+	{
+		return false;
+	}
+	scale  = s_pinchScale;
+	focusX = s_gestureX;
+	focusY = s_gestureY;
+	return true;
 }
 
 bool touch_TakePan(sint32 & dx, sint32 & dy)
