@@ -672,6 +672,7 @@ protected:
 	RECT     DrawCitySleepingUnits(MapLabelCanvas & canvas, const POINT & position, Pixel16 color, uint8 alpha);
 	RECT     DrawCityIsWatchful(MapLabelCanvas & canvas, const POINT & position, Pixel16 color, uint8 alpha);
 	RECT     DrawCityPopulation(MapLabelCanvas & canvas, sint32 population, const RECT & rect, Pixel16 color, uint8 alpha);
+	RECT     DrawCityUnitCount(MapLabelCanvas & canvas, sint32 units, const RECT & rect, Pixel16 color, uint8 alpha);
 	RECT     DrawCityNextPopulation(MapLabelCanvas & canvas, sint32 nextPopulation, const RECT & rect, Pixel16 color,
 				uint8 alpha);
 	RECT     DrawCityProductionIcon(MapLabelCanvas & canvas, sint32 population, const POINT & position, Pixel16 color,
