@@ -955,6 +955,17 @@ void SoundManager::StartMusic(const sint32 &InTrackNum)
 			Mix_FreeMusic(m_oggTrack);
 			m_oggTrack = NULL;
 		}
+#if defined(__ANDROID__)
+		// SDL on Android opens a relative path from the APK's assets, not
+		// the current folder: the track was "not found".
+		{
+			MBCHAR absolute[_MAX_PATH];
+			if (s[0] != FILE_SEPC && _fullpath(absolute, s, _MAX_PATH))
+			{
+				strcpy(s, absolute);
+			}
+		}
+#endif
 		m_oggTrack = Mix_LoadMUS(CI_FixName(s));
 		if(m_oggTrack)
 			Mix_PlayMusic(m_oggTrack, 1);
