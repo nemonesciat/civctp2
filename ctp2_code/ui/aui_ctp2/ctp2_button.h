@@ -92,10 +92,6 @@ public:
 	virtual void SetAttract(bool on, uint32 ticksSinceStart) ;
 	virtual bool GetAttracting() { return m_attract; }
 
-	// A symbol drawn in the middle of the button over its art: '-' or '+'
-	// (a text minus sits low in its line, like an underscore); 0: none.
-	void SetSymbol(char symbol) { m_symbol = symbol; ShouldDraw(TRUE); }
-
 	void SetToggleState(bool state);
 	bool GetToggleState() { return m_toggleState; }
 
@@ -107,7 +103,6 @@ private:
 
 	bool m_ignoreHighlight;
 	bool m_attract;
-	char m_symbol;
 	uint32 m_attractTicks;
 	bool m_isDropdownButton;
 

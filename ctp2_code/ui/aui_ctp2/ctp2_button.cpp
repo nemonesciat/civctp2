@@ -12,8 +12,6 @@
 
 #include "colorset.h"           // g_colorSet
 #include "primitives.h"
-#include "pixelutils.h"          // pixelutils_RGB: the symbol
-#include <algorithm>
 
 #include "ldl_data.hpp"
 
@@ -96,7 +94,6 @@ AUI_ERRCODE ctp2_Button::InitCommonLdl(const MBCHAR *ldlBlock, const MBCHAR *ldl
 	}
 
 	m_attract = false;
-	m_symbol  = 0;
 
 	return AUI_ERRCODE_OK;
 }
@@ -119,28 +116,6 @@ AUI_ERRCODE ctp2_Button::DrawThis(aui_Surface *surface,
 	DrawLayers(surface, &rect);
 
 	DrawThisText(surface, &rect);
-
-	if (m_symbol == '-' || m_symbol == '+')
-	{
-		// Bars as thick as the text's strokes, half the button's height
-		// long, in the text's colour, a pixel lower and right when pressed.
-		sint32 const w     = rect.right - rect.left;
-		sint32 const h     = rect.bottom - rect.top;
-		sint32 const thick = std::max<sint32>(2, h / 9);
-		sint32 const len   = std::max<sint32>(thick * 3, std::min(w, h) / 2);
-		sint32 const press = IsDown() ? 1 : 0;
-		sint32 const cx    = rect.left + w / 2 + press;
-		sint32 const cy    = rect.top  + h / 2 + press;
-		Pixel16 const ink  = pixelutils_RGB(50, 50, 50);
-
-		RECT bar = { cx - len / 2, cy - thick / 2, cx - len / 2 + len, cy - thick / 2 + thick };
-		primitives_PaintRect16(surface, &bar, ink);
-		if (m_symbol == '+')
-		{
-			RECT up = { cx - thick / 2, cy - len / 2, cx - thick / 2 + thick, cy - len / 2 + len };
-			primitives_PaintRect16(surface, &up, ink);
-		}
-	}
 
 
 	if(surface == m_window->TheSurface())

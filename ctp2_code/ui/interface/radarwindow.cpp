@@ -145,10 +145,13 @@ void TerrainToggleButtonActionCallback(aui_Control *control,
 	}
 }
 
-// The - and + buttons: the map's zoom, as the keys and a pinch.
+// The - and + buttons: the map's zoom, as the keys and a pinch. They are
+// switches as the buttons beside them (to look the same): each press, on or
+// off, is a zoom (both states show the same icon).
 void ZoomButtonActionCallback(aui_Control *control, uint32 action, uint32 data, Cookie cookie)
 {
-	if (action != static_cast<uint32>(AUI_BUTTON_ACTION_EXECUTE) || !g_tiledMap) return;
+	if ((action != static_cast<uint32>(AUI_SWITCH_ACTION_ON) &&
+	     action != static_cast<uint32>(AUI_SWITCH_ACTION_OFF)) || !g_tiledMap) return;
 
 	if (cookie.m_voidPtr != nullptr)
 	{
@@ -339,18 +342,10 @@ sint32 radarwindow_Initialize()
 	capitolsButton->SetActionFuncAndCookie(CapitolsToggleButtonActionCallback, nullptr);
 	relationsButton->SetActionFuncAndCookie(RelationsToggleButtonActionCallback, nullptr);
 
-	ctp2_Button *zoomOutButton = static_cast<ctp2_Button *>(aui_Ldl::GetObject("RadarWindow.TopBorder.ZoomOut"));
-	ctp2_Button *zoomInButton  = static_cast<ctp2_Button *>(aui_Ldl::GetObject("RadarWindow.TopBorder.ZoomIn"));
-	if (zoomOutButton)
-	{
-		zoomOutButton->SetActionFuncAndCookie(ZoomButtonActionCallback, nullptr);
-		zoomOutButton->SetSymbol('-');
-	}
-	if (zoomInButton)
-	{
-		zoomInButton->SetActionFuncAndCookie(ZoomButtonActionCallback, (void *) 1);
-		zoomInButton->SetSymbol('+');
-	}
+	ctp2_Switch *zoomOutButton = static_cast<ctp2_Switch *>(aui_Ldl::GetObject("RadarWindow.TopBorder.ZoomOut"));
+	ctp2_Switch *zoomInButton  = static_cast<ctp2_Switch *>(aui_Ldl::GetObject("RadarWindow.TopBorder.ZoomIn"));
+	if (zoomOutButton) zoomOutButton->SetActionFuncAndCookie(ZoomButtonActionCallback, nullptr);
+	if (zoomInButton)  zoomInButton->SetActionFuncAndCookie(ZoomButtonActionCallback, (void *) 1);
 
 	g_c3ui->AddWindow(g_radarWindow);
 
