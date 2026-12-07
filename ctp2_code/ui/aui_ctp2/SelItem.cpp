@@ -325,6 +325,7 @@ void SelectedItem::Init()
 
 	m_moveOrder                 = NULL;
 	m_touchPreview              = false;
+	m_touchWasSelected          = false;
 
 	m_transportOrder            = NULL;
 

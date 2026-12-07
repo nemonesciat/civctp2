@@ -983,9 +983,12 @@ bool SelectedItem::TouchMovePreview(const MapPoint &pos, SELECT_TYPE clickedThin
 {
 	PLAYER_INDEX const player = GetVisiblePlayer();
 
-	// The preview under way: the order pending is this one's move.
+	m_touchWasSelected = false;
+
+	// The preview under way: the order pending is this one's move (not
+	// whether a path is shown: a finger on the army itself, or on a tile it
+	// cannot reach, leaves none).
 	bool const previewing = m_touchPreview
-	                     && GetIsPathing()
 	                     && g_controlPanel
 	                     && g_controlPanel->GetTargetingMode() == CP_TARGETING_MODE_ORDER_PENDING
 	                     && g_controlPanel->GetCurrentOrder() == m_moveOrder;
@@ -1002,7 +1005,8 @@ bool SelectedItem::TouchMovePreview(const MapPoint &pos, SELECT_TYPE clickedThin
 			g_controlPanel->ClearTargetingMode();
 			return true;
 		}
-		m_touchPreview = false;
+		m_touchPreview     = false;
+		m_touchWasSelected = true;     // a tap on it deselects (MoveDrop)
 		return false;
 	}
 
@@ -1433,18 +1437,21 @@ void SelectedItem::MoveDrop(const MapPoint &pos, const aui_MouseEvent *data, boo
 			return;
 		}
 	} else {
+#if defined(__ANDROID__)
+		// A tap on the army that was selected already deselects it (with
+		// taps for moves, a tap elsewhere no longer does).
+		if (m_touchWasSelected && pos == m_select_pos[GetVisiblePlayer()])
+		{
+			m_touchWasSelected    = false;
+			m_justNowSelectedArmy = false;
+			DeselectClick(pos, data, doubleClick);
+			return;
+		}
+#endif
 		if(!m_justNowSelectedArmy) {
 			switch(GetClickedThing(pos, false))
 			{
 				case SELECT_TYPE_LOCAL_ARMY:
-#if defined(__ANDROID__)
-					// A tap on the army already selected deselects it (with
-					// taps for moves, a tap elsewhere no longer does).
-					if (pos == m_select_pos[GetVisiblePlayer()])
-					{
-						DeselectClick(pos, data, doubleClick);
-					}
-#endif
 					break;
 				case SELECT_TYPE_GOOD:
 					SelectGoodClick(pos, data, doubleClick);

@@ -129,6 +129,7 @@ class SelectedItem
 	// tile goes (TouchMovePreview).
 	bool         m_touchPreview;
 	MapPoint     m_touchTarget;
+	bool         m_touchWasSelected;    // the tapped army was selected before
 
 	// Box selection (Shift + left drag on the map, TiledMap::EndBoxSelect):
 	// several of the visible player's armies at once. Interface state only,
