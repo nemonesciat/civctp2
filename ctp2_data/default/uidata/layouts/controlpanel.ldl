@@ -3178,12 +3178,16 @@ RadarWindow {
 		ZoomOut:CTP2_GENERIC_SIZABLE_TEXT_BUTTON_20 {
 			int		xpix			58
 			int		ypix			14
-			string	text			"-"
+			string	text			"str_ldl_MinimapZoomOut"
+			int		fontsize		16
+			string	statustext		"STATUSBAR_MINIMAP_ZOOM_OUT"
 		}
 		ZoomIn:CTP2_GENERIC_SIZABLE_TEXT_BUTTON_20 {
 			int		xpix			80
 			int		ypix			14
-			string	text			"+"
+			string	text			"str_ldl_MinimapZoomIn"
+			int		fontsize		16
+			string	statustext		"STATUSBAR_MINIMAP_ZOOM_IN"
 		}
 #		Button10:RADARWINDOW_TOGGLE_BUTTON {
 #			# Location.

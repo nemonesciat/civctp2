@@ -3333,3 +3333,5 @@ str_tbl_ldl_BarbarianCities_On			"Barbares retranchés créent villes - Activé"	# 
 str_tbl_ldl_BarbarianCamps_On			"Barbares retranchés créent amén. cases - Activé"	# Entrenched barbarians create an imp
 str_tbl_ldl_AINoSinking_On			"Les navires AI ne coulent pas"			# AI ships don't sink
 str_tbl_ldl_AINoSinking_Off			"Les navires AI peuvent couler"			# AI ships don't sink
+str_ldl_MinimapZoomOut	"-"
+str_ldl_MinimapZoomIn	"+"
