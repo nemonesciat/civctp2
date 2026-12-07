@@ -5,7 +5,8 @@
 #                     the player imports the rest from their own copy)
 #   -Flavor personal  everything in your local ctp2_data (with Activision's
 #                     files: for your own devices only, never to share)
-# Both also carry civpaths.txt, appstr.txt and anet.inf. Intro and wonder
+# Both also carry civpaths.txt, appstr.txt and anet.inf; personal also the
+# music (ctp2_code/ctp/music). Intro and wonder
 # videos are left out (the Android build plays none yet).
 #   powershell -File android/build_assets.ps1 -Flavor personal
 param(
@@ -44,6 +45,13 @@ try {
     foreach ($f in $data) {
         if ($f -match '/videos/') { continue }
         Add-File (Join-Path $repo $f) $f
+    }
+    # The music (Ogg tracks beside ctp2.exe; your own files, not in the
+    # repository): the personal build carries it, the open one imports it.
+    if ($Flavor -eq 'personal' -and (Test-Path 'ctp2_code\ctp\music')) {
+        Get-ChildItem -File 'ctp2_code\ctp\music' -Filter *.ogg | ForEach-Object {
+            Add-File $_.FullName ('music/' + $_.Name)
+        }
     }
 } finally {
     Pop-Location

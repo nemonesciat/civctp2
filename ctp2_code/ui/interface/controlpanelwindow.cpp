@@ -66,6 +66,13 @@
 
 #include "c3.h"
 #include "android_turns.h"         // Send Last Turn (Android)
+#if defined(__ANDROID__)
+#include <algorithm>
+#include <SDL2/SDL.h>         // the display's dpi
+#include "ctp2_MenuButton.h"
+extern sint32 g_ScreenWidth;
+extern sint32 g_ScreenHeight;
+#endif
 #include "controlpanelwindow.h"
 
 #include <inttypes.h>
@@ -1095,6 +1102,36 @@ void ControlPanelWindow::BuildMainMenu()
 	BuildOptionsMenu();
 
 	m_mainMenuBar->BuildNeighbors();
+
+#if defined(__ANDROID__)
+	// A touch screen: the menu buttons at least k_TOUCH_BAR_MM high (on a
+	// phone the bar was about 2 mm), the bar with them; the counters on the
+	// right keep their size at the top.
+	{
+		float const k_TOUCH_BAR_MM = 8.0f;
+		float dpi = 0.0f;
+		if (SDL_GetDisplayDPI(0, &dpi, NULL, NULL) != 0 || dpi <= 0.0f) dpi = 400.0f;
+		SDL_DisplayMode mode;
+		float screenPerInterface = 1.0f;
+		if (SDL_GetDesktopDisplayMode(0, &mode) == 0 && g_ScreenWidth > 0)
+		{
+			screenPerInterface = float(std::max(mode.w, mode.h)) / float(std::max(g_ScreenWidth, g_ScreenHeight));
+		}
+		sint32 const height = sint32(k_TOUCH_BAR_MM / 25.4f * dpi / screenPerInterface + 0.5f);
+		if (height > m_mainMenuBar->Height())
+		{
+			for (size_t i = 0; i < m_mainMenuBar->NumChildren(); ++i)
+			{
+				aui_Region * child = m_mainMenuBar->GetChildByIndex(i);
+				if (dynamic_cast<ctp2_MenuButton *>(child))
+				{
+					child->Resize(child->Width(), height);
+				}
+			}
+			m_mainMenuBar->Resize(m_mainMenuBar->Width(), height);
+		}
+	}
+#endif
 
 	g_c3ui->AddWindow(m_mainMenuBar);
 }

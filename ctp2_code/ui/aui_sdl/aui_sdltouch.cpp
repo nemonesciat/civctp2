@@ -11,15 +11,23 @@
 #include "c3.h"
 #include "aui_sdltouch.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "civapp.h"         // g_civApp
 #include "tiledmap.h"       // g_tiledMap
+#include "aui_ui.h"         // g_ui: the windows, for finger snapping
+#include "aui_window.h"
+#include "aui_button.h"
+#include "aui_switch.h"
+#include "aui_textfield.h"
+#include "aui_dropdown.h"
 
 extern CivApp *     g_civApp;
 extern TiledMap *   g_tiledMap;
 extern sint32       g_ScreenWidth;
 extern sint32       g_ScreenHeight;
+extern sint32       g_modalWindow;
 
 namespace
 {
@@ -93,8 +101,115 @@ namespace
 		SDL_PushEvent(&e);
 	}
 
+	// Finger snapping: a fingertip is far larger than the game's buttons
+	// on a phone (the top menu bar is a few millimetres high), so a tap
+	// that lands on no control goes to the nearest one within a fingertip's
+	// reach, k_SNAP_MM. A tap on a control is never moved; with a modal
+	// window open only its controls count.
+	float const k_SNAP_MM = 4.5f;
+
+	bool IsTouchTarget(aui_Region * region)
+	{
+		return dynamic_cast<aui_Button *>(region) || dynamic_cast<aui_Switch *>(region)
+		    || dynamic_cast<aui_TextField *>(region) || dynamic_cast<aui_DropDown *>(region);
+	}
+
+	// The control's rectangle in interface pixels.
+	void ScreenRect(aui_Region * region, float & left, float & top, float & right, float & bottom)
+	{
+		float x = 0.0f, y = 0.0f;
+		for (aui_Region * r = region; r && r != g_ui; r = r->GetParent())
+		{
+			x += r->X();
+			y += r->Y();
+		}
+		left   = x;
+		top    = y;
+		right  = x + region->Width();
+		bottom = y + region->Height();
+	}
+
+	// Walks a window's controls: whether (x, y) is on one, and the nearest.
+	void FindTarget(aui_Region * region, float x, float y, bool & onOne, float & bestDistance,
+	                float & bestX, float & bestY)
+	{
+		for (size_t i = 0; i < region->NumChildren(); ++i)
+		{
+			aui_Region * child = region->GetChildByIndex(i);
+			if (!child || child->IsHidden()) continue;
+
+			if (IsTouchTarget(child) && !static_cast<aui_Control *>(child)->IsDisabled())
+			{
+				float left, top, right, bottom;
+				ScreenRect(child, left, top, right, bottom);
+				if (right <= left || bottom <= top) continue;
+				float const dx = (x < left) ? left - x : (x > right ? x - right : 0.0f);
+				float const dy = (y < top) ? top - y : (y > bottom ? y - bottom : 0.0f);
+				float const distance = std::sqrt(dx * dx + dy * dy);
+				if (distance == 0.0f)
+				{
+					onOne = true;
+					return;
+				}
+				if (distance < bestDistance)
+				{
+					bestDistance = distance;
+					bestX = 0.5f * (left + right);
+					bestY = 0.5f * (top + bottom);
+				}
+			}
+			else
+			{
+				FindTarget(child, x, y, onOne, bestDistance, bestX, bestY);
+				if (onOne) return;
+			}
+		}
+	}
+
+	void SnapToControl(float & x, float & y)
+	{
+		if (!g_ui) return;
+
+		// Fingertip reach in interface pixels: millimetres to screen pixels
+		// (the display's dpi), screen pixels to interface pixels.
+		float dpi = 0.0f;
+		if (SDL_GetDisplayDPI(0, &dpi, NULL, NULL) != 0 || dpi <= 0.0f) dpi = 400.0f;
+		SDL_DisplayMode mode;
+		float screenPerInterface = 1.0f;
+		if (SDL_GetDesktopDisplayMode(0, &mode) == 0 && g_ScreenWidth > 0)
+		{
+			screenPerInterface = float(std::max(mode.w, mode.h)) / float(std::max(g_ScreenWidth, g_ScreenHeight));
+		}
+		float const reach = k_SNAP_MM / 25.4f * dpi / screenPerInterface;
+
+		bool  onOne        = false;
+		float bestDistance = reach;
+		float bestX = x, bestY = y;
+		if (g_modalWindow > 0 && g_ui->TopWindow())
+		{
+			FindTarget(g_ui->TopWindow(), x, y, onOne, bestDistance, bestX, bestY);
+		}
+		else
+		{
+			for (size_t i = g_ui->NumChildren(); i-- > 0 && !onOne; )
+			{
+				aui_Region * window = g_ui->GetChildByIndex(i);
+				if (window && !window->IsHidden())
+				{
+					FindTarget(window, x, y, onOne, bestDistance, bestX, bestY);
+				}
+			}
+		}
+		if (!onOne && bestDistance < reach)
+		{
+			x = bestX;
+			y = bestY;
+		}
+	}
+
 	void Click(float x, float y, Uint8 button)
 	{
+		SnapToControl(x, y);
 		PushMotion(x, y, 0);
 		PushButton(x, y, button, true);
 		PushButton(x, y, button, false);

@@ -36,8 +36,8 @@ import java.util.zip.ZipInputStream;
  *    unpacked on the first start and after an update (its version changed).
  * 2. If the player's own Call to Power II files are missing (the open build
  *    carries only the overhaul's data), the player picks a zip of their game
- *    folder; its ctp2_data files are copied in, without overwriting the
- *    overhaul's.
+ *    folder; its ctp2_data files and its music (Ogg tracks in a music
+ *    folder) are copied in, without overwriting the overhaul's.
  * 3. The game starts.
  */
 public class SetupActivity extends Activity {
@@ -200,9 +200,18 @@ public class SetupActivity extends Activity {
             while ((entry = in.getNextEntry()) != null) {
                 if (entry.isDirectory()) continue;
                 String name = entry.getName().replace('\\', '/');
-                int at = name.toLowerCase(Locale.ROOT).indexOf("ctp2_data/");
-                if (at < 0) continue;
-                String relative = "ctp2_data/" + name.substring(at + "ctp2_data/".length());
+                String lower = name.toLowerCase(Locale.ROOT);
+                String relative;
+                int at = lower.indexOf("ctp2_data/");
+                int music = lower.lastIndexOf("music/");
+                if (at >= 0) {
+                    relative = "ctp2_data/" + name.substring(at + "ctp2_data/".length());
+                } else if (music >= 0 && lower.endsWith(".ogg")) {
+                    // The music: Ogg tracks in a music folder beside ctp2.exe.
+                    relative = "music/" + name.substring(music + "music/".length());
+                } else {
+                    continue;
+                }
                 if (relative.contains("..") || relative.toLowerCase(Locale.ROOT).contains("/videos/")) continue;
                 File target = new File(filesDir(), relative);
                 if (existsIgnoringCase(target)) continue;   // the overhaul's version stays
