@@ -429,8 +429,8 @@ void radarwindow_Layout()
 	}
 
 	// - and + at the right of the second row, under the minimize button.
-	aui_Region *zoomOut = aui_Ldl::GetObject("RadarWindow.TopBorder.ZoomOut");
-	aui_Region *zoomIn  = aui_Ldl::GetObject("RadarWindow.TopBorder.ZoomIn");
+	aui_Region *zoomOut = static_cast<aui_Region *>(aui_Ldl::GetObject("RadarWindow.TopBorder.ZoomOut"));
+	aui_Region *zoomIn  = static_cast<aui_Region *>(aui_Ldl::GetObject("RadarWindow.TopBorder.ZoomIn"));
 	if (zoomOut && zoomIn)
 	{
 		sint32 const y = s_buttonTop + zoomIn->Height();
