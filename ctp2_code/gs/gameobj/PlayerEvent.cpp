@@ -356,7 +356,18 @@ STDEHANDLER(FinishBeginTurnEvent)
 			MBCHAR const * year   = diffutil_GetYearStringFromTurn(g_theGameSettings->GetDifficulty(), p->GetCurRound());
 			MBCHAR text[256];
 			snprintf(text, sizeof(text), format ? format : "Turn %d, %s", p->GetCurRound() + 1, year ? year : "");
-			g_tiledMap->ShowBanner(text, 2500);
+
+			MBCHAR warnings[200];
+			if (selecteditem_TurnWarnings(p->m_owner, warnings, sizeof(warnings)))
+			{
+				size_t const used = strlen(text);
+				snprintf(text + used, sizeof(text) - used, ": %s", warnings);
+				g_tiledMap->ShowBanner(text, 5000);
+			}
+			else
+			{
+				g_tiledMap->ShowBanner(text, 2500);
+			}
 		}
 #endif
 	}
