@@ -95,6 +95,10 @@ class DiplomacyWindow {
 	void Update();
 	void UpdateProposalList(ctp2_ListBox *propList, bool toPlayer);
 	static void GetProposalDetails(const ProposalData &prop, sint32 sender, sint32 receiver, MBCHAR *finalText, MBCHAR *exchangeText, bool isCounter, const Response *);
+	// A plain line of what an offer from sender means for the receiver
+	// ("In short: they want 100 gold, and they give you Bronze Working.");
+	// "" if a part has no plain text (DIP_SUMMARY_<type>).
+	static void GetProposalPlainSummary(const ProposalData &prop, sint32 sender, sint32 receiver, MBCHAR *finalText, bool isCounter);
 	void GetProposalSummary(const ProposalData &prop, sint32 sender, sint32 receiver, MBCHAR *finalText, bool isCounter, const Response *);
 	void UpdateProposalsReceived();
 	void UpdateProposalsMade();

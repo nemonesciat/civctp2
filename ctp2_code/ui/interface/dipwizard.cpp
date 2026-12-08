@@ -1380,6 +1380,20 @@ void DipWizard::UpdateDetails()
 
 			DiplomacyWindow::GetProposalDetails(propData, sender, receiver, text, text2,
 												(viewingProposal && m_viewResponseType == RESPONSE_COUNTER), NULL);
+
+			// An offer from another nation: what it means, plainly, after
+			// the envoy's words.
+			if (viewingProposal && sender != g_selected_item->GetVisiblePlayer())
+			{
+				MBCHAR plain[k_MAX_NAME_LEN * 5];
+				DiplomacyWindow::GetProposalPlainSummary(propData, sender, receiver, plain,
+				                                         m_viewResponseType == RESPONSE_COUNTER);
+				if (plain[0] && strlen(text) + strlen(plain) + 3 < sizeof(text))
+				{
+					strcat(text, "  ");
+					strcat(text, plain);
+				}
+			}
 			st->SetText(text);
 
 			st = (ctp2_Static *)aui_Ldl::GetObject(s_dipWizardBlock, "Details.Exchange");
