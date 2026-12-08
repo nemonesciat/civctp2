@@ -520,16 +520,16 @@ void SettleMap::GetSettleTargets(const PLAYER_INDEX &playerId,
 				}
 			}
 
-			if(tmp_iter == iter)
-			{
-				++iter;
-			}
-			else
+			if(tmp_iter != iter)
 			{
 				iter = targets.erase(iter);
 				continue;
 			}
 
+			// The first target on its continent gets the bonus. This was
+			// done after moving to the next target: the bonus went to that
+			// one, and after the last target to the list's end, which on
+			// Android is the list's own size (the AI then sorted forever).
 			if(is_land)
 			{
 				if (land_continent_count[cont] == 0)
@@ -546,6 +546,8 @@ void SettleMap::GetSettleTargets(const PLAYER_INDEX &playerId,
 				}
 				water_continent_count[cont]++;
 			}
+
+			++iter;
 		}
 	}
 
