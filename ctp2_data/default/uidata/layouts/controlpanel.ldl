@@ -3174,6 +3174,23 @@ RadarWindow {
 			string	tipwindow	"TOOLTIP_MINIMAP_SHOW_RELATIONS_BUTTON"
 			string	statustext	"STATUSBAR_MINIMAP_SHOW_RELATIONS_BUTTON"
 		}
+		# Zoom the map out and in (placed by radarwindow_Layout).
+		ZoomOut:RADARWINDOW_TOGGLE_BUTTON {
+			# Switches as the buttons beside them; their icons drawn for the
+			# overhaul (upzm01/02.tga).
+			int		xpix			58
+			int		ypix			14
+			string	image0			"upzm01.tga"
+			string	image1			"upzm01.tga"
+			string	statustext		"STATUSBAR_MINIMAP_ZOOM_OUT"
+		}
+		ZoomIn:RADARWINDOW_TOGGLE_BUTTON {
+			int		xpix			80
+			int		ypix			14
+			string	image0			"upzm02.tga"
+			string	image1			"upzm02.tga"
+			string	statustext		"STATUSBAR_MINIMAP_ZOOM_IN"
+		}
 #		Button10:RADARWINDOW_TOGGLE_BUTTON {
 #			# Location.
 #			int		xpix			58
