@@ -2188,6 +2188,10 @@ int WINAPI CivMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLine,
 				touch_HandleEvent(event);
 				continue;
 			}
+
+			// Keys, typed text, Back, window and quit events: here, on the
+			// game's thread (see SDLMessageHandler).
+			SDLMessageHandler(&event, &event);
 #endif
 
 			// framedump:<prefix> (testing): Pause saves the next frame.
@@ -2297,6 +2301,19 @@ int SDLMessageHandler(void* userdata, SDL_Event* event)
 {
 	// Merge into WndProc with keycode converter and
 	// unchanged ui_HandleKeypress(wParam, lParam)
+
+#if defined(__ANDROID__)
+	// An event watch runs on the thread that posts the event: on Android
+	// keys, text and Back come from Android's UI thread, which then worked
+	// on the game's windows while the game's thread drew them (Back froze
+	// the screen, a closed window's picture stayed, the app stopped
+	// responding). The main loop calls this again for the events it takes,
+	// with the event as userdata.
+	if (userdata != event)
+	{
+		return 0;
+	}
+#endif
 
 	static bool swallowNextChar = false;
 

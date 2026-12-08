@@ -363,7 +363,13 @@ sint32 ui_HandleKeypress(WPARAM wParam, LPARAM lParam)
 	{
 		extern OptionsWindow *g_optionsWindow;
 
-		if(g_c3ui->TopWindow() && g_c3ui->TopWindow() == DipWizard::GetWindow())
+		ctp2_Window * dropDown = dynamic_cast<ctp2_Window *>(g_c3ui->TopWindow());
+
+		if (dropDown && dropDown->CancelWeaklyModal())
+		{
+			// A drop-down menu closed, as for a click outside it.
+		}
+		else if(g_c3ui->TopWindow() && g_c3ui->TopWindow() == DipWizard::GetWindow())
 		{
 			DipWizard::Hide();
 		}

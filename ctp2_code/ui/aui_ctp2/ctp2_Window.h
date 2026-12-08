@@ -85,6 +85,10 @@ public:
 	virtual void	MouseLGrabOutside		(aui_MouseEvent * mouseData);
 	virtual void	MouseLDropOutside		(aui_MouseEvent * mouseData);
 
+	// A weakly modal window (a drop-down menu) closes as for a click
+	// outside it, far from everything; false if it is not weakly modal.
+	bool	CancelWeaklyModal();
+
 	void	SetBevelMode(bool on_or_off) { m_bevel=on_or_off;};
 
 

@@ -127,6 +127,18 @@ protected:
 	ctp2_Window *   m_window;
 };
 
+bool ctp2_Window::CancelWeaklyModal()
+{
+	if (IsDisabled() || !IsWeaklyModal()) return false;
+
+	aui_MouseEvent outside = aui_MouseEvent();
+	outside.position.x = -100000;
+	outside.position.y = -100000;
+	outside.lbutton    = TRUE;
+	MouseLGrabOutside(&outside);
+	return true;
+}
+
 void ctp2_Window::MouseLGrabOutside( aui_MouseEvent *mouseData )
 {
 	if ( IsDisabled() ) return;
