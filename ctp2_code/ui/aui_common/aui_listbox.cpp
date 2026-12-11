@@ -33,6 +33,9 @@
 #include "c3.h"
 #include "aui_listbox.h"
 
+#include <algorithm>
+#include <cstdlib>
+
 #include "aui_ui.h"
 #include "aui_blitter.h"
 #include "aui_window.h"
@@ -54,6 +57,20 @@
 #if defined(__AUI_USE_SDL__)
 #include <SDL2/SDL.h>
 #endif
+#if defined(__ANDROID__)
+#include "aui_sdltouch.h"   // touch_InterfacePixelsPerMm
+#endif
+
+namespace
+{
+#if defined(__ANDROID__)
+	// Rows at least this tall on a touch screen, so that a finger can pick
+	// one (the game's rows are 2 mm high on a phone).
+	float const k_TOUCH_ROW_MM = 5.0f;
+	// A list keeps at least this many rows in view.
+	sint32 const k_TOUCH_MIN_ROWS = 3;
+#endif
+}
 
 aui_DragDropWindow *aui_ListBox::m_dragDropWindow = NULL;
 aui_ListBox *aui_ListBox::ms_mouseFocusListBox = NULL;
@@ -154,6 +171,10 @@ AUI_ERRCODE aui_ListBox::InitCommon( void )
 	m_selectStatus = AUI_LISTBOX_SELECTSTATUS_NONE,
 	m_dragIndex = -1,
 	m_scrolling = FALSE,
+	m_touchGrabY = 0,
+	m_touchGrabTop = 0,
+	m_touchScrolling = false,
+	m_touchRows = true,
 	m_scrollDx = 0,
 	m_scrollDy = 0,
 	m_numRows = 0,
@@ -851,10 +872,29 @@ AUI_ERRCODE aui_ListBox::CalculateDimensions( void )
 		}
 	}
 
+#if defined(__ANDROID__)
+	if (m_touchRows && m_maxItemHeight > 0)
+	{
+		sint32 const pitch = std::min<sint32>(TouchRowHeight(m_maxItemHeight),
+		                                      HeightForItems() / k_TOUCH_MIN_ROWS);
+		if (pitch > m_maxItemHeight) m_maxItemHeight = pitch;
+	}
+#endif
+
 	m_itemsPerWidth = m_maxItemWidth ? WidthForItems() / m_maxItemWidth : 0;
 	m_itemsPerHeight = m_maxItemHeight ? HeightForItems() / m_maxItemHeight : 0;
 
 	return AUI_ERRCODE_OK;
+}
+
+sint32 aui_ListBox::TouchRowHeight(sint32 itemHeight)
+{
+#if defined(__ANDROID__)
+	sint32 const pitch = static_cast<sint32>(k_TOUCH_ROW_MM * touch_InterfacePixelsPerMm() + 0.5f);
+	return std::max<sint32>(itemHeight, pitch);
+#else
+	return itemHeight;
+#endif
 }
 
 AUI_ERRCODE aui_ListBox::RepositionItems( void )
@@ -875,7 +915,13 @@ AUI_ERRCODE aui_ListBox::RepositionItems( void )
 		{
 			if ( !IsHidden() )
 				item->Show();
+#if defined(__ANDROID__)
+			// Rows taller than their items (touch): the item in the middle.
+			item->Move( 0, ( i - minVertical ) * m_maxItemHeight
+			               + std::max<sint32>(0, (m_maxItemHeight - item->Height()) / 2) );
+#else
 			item->Move( 0, ( i - minVertical ) * m_maxItemHeight );
+#endif
 
 			if ( m_widthList->L() )
 				item->Resize( m_widthList->GetHead(), item->Height() );
@@ -1528,6 +1574,10 @@ void aui_ListBox::MouseLGrabInside( aui_MouseEvent *mouseData )
 		SetMouseOwnership();
 		SetKeyboardFocus();
 
+		m_touchGrabY     = mouseData->position.y;
+		m_touchGrabTop   = m_verticalRanger->GetValueY();
+		m_touchScrolling = false;
+
 		sint32 relativeY = CalculateRelativeY(mouseData->position.y);
 
 		sint32 maxY = m_itemsPerHeight;
@@ -1734,6 +1784,19 @@ void aui_ListBox::MouseLDropInside( aui_MouseEvent *mouseData )
 		{
 			ReleaseMouseOwnership();
 
+			if (m_touchScrolling)
+			{
+				// The finger scrolled the list: the selection stays as it was.
+				m_touchScrolling = false;
+				m_visualSelectedList->DeleteAll();
+				m_visualSelectedList->AddTail( *m_selectedList );
+				m_selectStatus = AUI_LISTBOX_SELECTSTATUS_NONE;
+				m_draw |= m_drawMask & k_AUI_REGION_DRAWFLAG_UPDATE;
+				if ( m_mouseCode == AUI_ERRCODE_UNHANDLED )
+					m_mouseCode = AUI_ERRCODE_HANDLED;
+				return;
+			}
+
 			PlaySound( AUI_SOUNDBASE_SOUND_EXECUTE );
 
 			SendSelectCallback();
@@ -1830,9 +1893,43 @@ void aui_ListBox::MouseLDropOutside( aui_MouseEvent *mouseData )
 		m_mouseCode = AUI_ERRCODE_HANDLED;
 }
 
+// Touch screens: a finger held in the list and moved scrolls it, the rows
+// following the finger; it does not drag-select. Lists that drag their items
+// elsewhere keep doing that. Returns whether the move was taken.
+bool aui_ListBox::TouchDrag(aui_MouseEvent *mouseData)
+{
+#if defined(__ANDROID__)
+	if (GetMouseOwnership() != this || m_dragDropWindow || m_maxItemHeight <= 0)
+		return false;
+
+	sint32 const dy = m_touchGrabY - mouseData->position.y;
+	if (!m_touchScrolling && std::abs(dy) * 2 >= m_maxItemHeight)
+	{
+		m_touchScrolling = true;
+	}
+	if (m_touchScrolling)
+	{
+		sint32 const top = m_touchGrabTop + dy / m_maxItemHeight;
+		if (top != m_verticalRanger->GetValueY())
+		{
+			m_verticalRanger->SetValue(m_verticalRanger->GetValueX(), top);
+			m_draw |= m_drawMask & k_AUI_REGION_DRAWFLAG_UPDATE;
+		}
+	}
+	m_scrolling = FALSE;
+	if ( m_mouseCode == AUI_ERRCODE_UNHANDLED )
+		m_mouseCode = AUI_ERRCODE_HANDLED;
+	return true;
+#else
+	(void) mouseData;
+	return false;
+#endif
+}
+
 void aui_ListBox::MouseLDragAway( aui_MouseEvent *mouseData )
 {
 	if (IsDisabled()) return;
+	if (TouchDrag(mouseData)) return;
 
 	if ( GetMouseOwnership() == this )
 	{
@@ -1865,6 +1962,7 @@ void aui_ListBox::MouseRDragOver( aui_MouseEvent *mouseData )
 void aui_ListBox::MouseLDragOver( aui_MouseEvent *mouseData )
 {
 	if (IsDisabled()) return;
+	if (TouchDrag(mouseData)) return;
 
 	m_scrolling = FALSE;
 
@@ -1886,6 +1984,7 @@ void aui_ListBox::MouseRDragAway( aui_MouseEvent *mouseData )
 void aui_ListBox::MouseLDragInside( aui_MouseEvent *mouseData )
 {
 	if (IsDisabled()) return;
+	if (TouchDrag(mouseData)) return;
 
 	if ( GetMouseOwnership() == this )
 		DragSelect(CalculateRelativeY(mouseData->position.y));
@@ -1894,6 +1993,7 @@ void aui_ListBox::MouseLDragInside( aui_MouseEvent *mouseData )
 void aui_ListBox::MouseLDragOutside( aui_MouseEvent *mouseData )
 {
 	if (IsDisabled()) return;
+	if (TouchDrag(mouseData)) return;
 
 	if ( GetMouseOwnership() == this )
 	{
