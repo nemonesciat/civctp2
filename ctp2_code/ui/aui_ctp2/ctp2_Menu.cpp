@@ -312,8 +312,16 @@ void ctp2_Menu::Resize()
 	sint32 extraSpaceX = borderOffset.left + borderOffset.right + k_LEFT_ITEM_MARGIN + k_RIGHT_ITEM_MARGIN;
 	sint32 extraSpaceY = borderOffset.top + borderOffset.bottom;
 	sint32 width = m_maxTextWidth + m_maxIconWidth + m_maxShortcutWidth + extraSpaceX;
+	// Touch screens: the list makes its rows taller; the menu fits them, as
+	// many as the screen has room for (the rest scroll).
+	sint32 const rowHeight = aui_ListBox::TouchRowHeight(m_maxItemHeight);
 	sint32 numberOfVisibleItems = std::min(m_items->GetCount(), k_MAX_NUMBER_OF_VISIBLE_ITEMS);
-	sint32 height = numberOfVisibleItems * m_maxItemHeight + extraSpaceY;
+	if (rowHeight > 0)
+	{
+		numberOfVisibleItems = std::max<sint32>(1, std::min<sint32>(numberOfVisibleItems,
+		                           (g_ScreenHeight - 40 - extraSpaceY) / rowHeight));
+	}
+	sint32 height = numberOfVisibleItems * rowHeight + extraSpaceY;
 	sint32 rangerSpace = (numberOfVisibleItems < m_items->GetCount()) ? m_list->GetRangerSize() : 0;
 	m_window->Resize(width + rangerSpace, height);
 	m_list->Resize(width, height);

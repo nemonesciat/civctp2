@@ -58,6 +58,7 @@ AUI_ERRCODE aui_TextBox::InitCommonLdl( const MBCHAR *ldlBlock )
 
 AUI_ERRCODE aui_TextBox::InitCommon( void )
 {
+	SetTouchRows(false);
 	m_numItems = 0,
 	m_curItem = 0;
 	m_curColor = k_AUI_UI_NOCOLOR;

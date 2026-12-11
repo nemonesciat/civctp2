@@ -39,4 +39,7 @@ bool touch_TakePan(sint32 & dx, sint32 & dy);
 // which point (interface pixels); false when not pinching.
 bool touch_GetPinch(float & scale, float & focusX, float & focusY);
 
+// Interface pixels per millimetre of screen: for sizing things to fingers.
+float touch_InterfacePixelsPerMm();
+
 #endif

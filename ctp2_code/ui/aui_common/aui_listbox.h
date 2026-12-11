@@ -179,6 +179,13 @@ public:
 	BOOL		IsAbsorbant( void ) const { return m_absorbEvents; }
 	BOOL		SetAbsorbancy( BOOL absorbEvents );
 
+	// Touch screens: rows at least a fingertip tall (on by default; text
+	// boxes, whose rows are lines of text, turn it off).
+	void		SetTouchRows(bool on) { m_touchRows = on; }
+	// The row height a list gives items this tall (the same height off
+	// touch screens), for windows sized to their rows.
+	static sint32 TouchRowHeight(sint32 itemHeight);
+
 	sint32		NumItems( void ) const { return static_cast<sint32>(m_numRows); }
 
 	BOOL		IsItem( aui_Region *region );
@@ -284,6 +291,12 @@ protected:
 				*m_visualSelectedList;
 
 	BOOL		m_scrolling;
+	// Touch screens: a finger dragged in the list scrolls it.
+	sint32		m_touchGrabY;
+	sint32		m_touchGrabTop;
+	bool		m_touchScrolling;
+	bool		m_touchRows;
+	bool		TouchDrag(aui_MouseEvent *mouseData);
 	sint32		m_scrollDx;
 	sint32		m_scrollDy;
 

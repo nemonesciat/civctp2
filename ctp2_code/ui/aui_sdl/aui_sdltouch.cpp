@@ -22,6 +22,7 @@
 #include "aui_switch.h"
 #include "aui_textfield.h"
 #include "aui_dropdown.h"
+#include "aui_listbox.h"
 #include "background.h"     // g_background: the map's window
 #include "SelItem.h"        // g_selected_item: a drag from the selected unit
 #include "Army.h"
@@ -157,6 +158,19 @@ namespace
 			aui_Region * child = region->GetChildByIndex(i);
 			if (!child || child->IsHidden()) continue;
 
+			// A tap in a list picks the row under the finger: it is never
+			// moved to a nearby button.
+			if (dynamic_cast<aui_ListBox *>(child))
+			{
+				float left, top, right, bottom;
+				ScreenRect(child, left, top, right, bottom);
+				if (left <= x && x < right && top <= y && y < bottom)
+				{
+					onOne = true;
+					return;
+				}
+			}
+
 			if (IsTouchTarget(child) && !static_cast<aui_Control *>(child)->IsDisabled())
 			{
 				float left, top, right, bottom;
@@ -189,17 +203,7 @@ namespace
 	{
 		if (!g_ui) return;
 
-		// Fingertip reach in interface pixels: millimetres to screen pixels
-		// (the display's dpi), screen pixels to interface pixels.
-		float dpi = 0.0f;
-		if (SDL_GetDisplayDPI(0, &dpi, NULL, NULL) != 0 || dpi <= 0.0f) dpi = 400.0f;
-		SDL_DisplayMode mode;
-		float screenPerInterface = 1.0f;
-		if (SDL_GetDesktopDisplayMode(0, &mode) == 0 && g_ScreenWidth > 0)
-		{
-			screenPerInterface = float(std::max(mode.w, mode.h)) / float(std::max(g_ScreenWidth, g_ScreenHeight));
-		}
-		float const reach = k_SNAP_MM / 25.4f * dpi / screenPerInterface;
+		float const reach = k_SNAP_MM * touch_InterfacePixelsPerMm();
 
 		bool  onOne        = false;
 		float bestDistance = reach;
@@ -611,6 +615,21 @@ bool touch_GetPinch(float & scale, float & focusX, float & focusY)
 	focusX = s_gestureX;
 	focusY = s_gestureY;
 	return true;
+}
+
+// Millimetres to screen pixels (the display's dpi), screen pixels to
+// interface pixels.
+float touch_InterfacePixelsPerMm()
+{
+	float dpi = 0.0f;
+	if (SDL_GetDisplayDPI(0, &dpi, NULL, NULL) != 0 || dpi <= 0.0f) dpi = 400.0f;
+	SDL_DisplayMode mode;
+	float screenPerInterface = 1.0f;
+	if (SDL_GetDesktopDisplayMode(0, &mode) == 0 && g_ScreenWidth > 0)
+	{
+		screenPerInterface = float(std::max(mode.w, mode.h)) / float(std::max(g_ScreenWidth, g_ScreenHeight));
+	}
+	return dpi / 25.4f / screenPerInterface;
 }
 
 bool touch_TakePan(sint32 & dx, sint32 & dy)
