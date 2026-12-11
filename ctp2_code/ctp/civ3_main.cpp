@@ -755,7 +755,11 @@ bool ui_CheckForScroll(void)
 	if (!g_tiledMap) return false;
 
 	// Dragging with the middle mouse button scrolls like the arrow keys.
-	if (ui_CheckForDragPan()) return true;
+	if (ui_CheckForDragPan())
+	{
+		g_tiledMap->CancelGlide();
+		return true;
+	}
 
 	if (g_controlPanel)
 		g_controlPanel->Idle();
@@ -850,6 +854,7 @@ bool ui_CheckForScroll(void)
 			scrolled_last_time = true;
 
 			g_tiledMap->SetScrolling(true);
+			g_tiledMap->CancelGlide();
 			ui_ScrollSteadily(deltaX, deltaY);
 
 			return true;
@@ -918,6 +923,7 @@ bool ui_CheckForScroll(void)
 			g_cursorManager->SetCursor(scrollCursor);
 		}
 		g_tiledMap->SetScrolling(true);
+		g_tiledMap->CancelGlide();
 
 		// Continuous, replacing a whole tile every 50 ticks (and the
 		// unfinished g_smoothScroll / ScrollMapSmooth).
@@ -936,6 +942,12 @@ bool ui_CheckForScroll(void)
 	}
 
 	scrolled_last_time = scrolled;
+
+	// The camera gliding to a unit (TiledMap::GlideTo).
+	if (!scrolled && g_tiledMap->StepGlide())
+	{
+		return true;
+	}
 	return scrolled;
 }
 

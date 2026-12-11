@@ -40,6 +40,7 @@
 
 #include "c3.h"
 #include "director.h"
+#include "aibench.h"             // aibench_IsEnabled: no glide
 
 #include "Action.h"
 #include "Actor.h"
@@ -388,6 +389,13 @@ protected:
 
 	static void CenterMap(const MapPoint &pos)
 	{
+		// Glide there when it is near (the scroll loop moves the view);
+		// not in the AI benchmark, which must not wait for it.
+		if (!aibench_IsEnabled() && g_tiledMap && g_tiledMap->GlideTo(pos))
+		{
+			return;
+		}
+
 		g_radarMap->CenterMap(pos);
 		g_tiledMap->Refresh();
 		g_tiledMap->InvalidateMap();

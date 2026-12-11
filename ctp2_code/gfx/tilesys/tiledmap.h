@@ -338,6 +338,14 @@ public:
 	// Back to no pending offset (zoom, centring). Moves the window only:
 	// the caller redraws the map.
 	void			ResetPan();
+	// A glide: the view moves to centre pos over a short time instead of
+	// jumping (PanView, stepped by StepGlide from the scroll loop). False:
+	// too far for a glide (more than two views), or no map: centre at once.
+	bool			GlideTo(const MapPoint & pos);
+	// One step of a glide; true while one runs (the caller keeps drawing).
+	bool			StepGlide();
+	void			CancelGlide() { m_gliding = false; }
+	bool			IsGliding() const { return m_gliding; }
 	sint32			GetPanX() const { return m_panX; }
 	sint32			GetPanY() const { return m_panY; }
 	// Whether ScrollMap ran since the last call: the map surface then needs
@@ -756,6 +764,12 @@ protected:
 	// 0 <= m_panX < one tile column, 0 <= m_panY < one half row.
 	sint32			m_panX, m_panY;
 	bool			m_mapScrolled;
+	// The glide in progress (GlideTo): its whole move and what is done, in
+	// logical pixels, and when it began.
+	bool			m_gliding;
+	sint32			m_glideTotalX, m_glideTotalY;
+	sint32			m_glideDoneX, m_glideDoneY;
+	uint32			m_glideStart;
 
 	bool						m_overlayActive;
 	TerrainImprovementRecord	*m_overlayRec;
