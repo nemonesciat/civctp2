@@ -84,6 +84,7 @@ namespace
 	bool        s_panOnly       = false;    // moved k_PAN_LOCK first: no zoom
 	float       s_gestureStartX = 0.0f;     // centroid when two fingers began
 	float       s_gestureStartY = 0.0f;
+	bool        s_heldOnMap     = false;    // held with a unit selected: no click
 	float       s_lastX         = 0.0f;     // the finger at the last one-finger pan
 	float       s_lastY         = 0.0f;
 
@@ -271,6 +272,28 @@ namespace
 		return true;
 	}
 
+	// A long press is a right click, which with a unit selected means "move
+	// here": a finger resting before a pan sent the unit away. On the map
+	// with a unit selected it does nothing instead.
+	bool LongPressWouldMove(float x, float y)
+	{
+		if (!g_civApp || !g_civApp->IsGameLoaded() || !g_background || !g_ui || g_modalWindow > 0) return false;
+		Army army;
+		if (!g_selected_item || !g_selected_item->GetSelectedArmy(army) || !army.IsValid()) return false;
+
+		for (size_t i = g_ui->NumChildren(); i-- > 0; )
+		{
+			aui_Region * window = g_ui->GetChildByIndex(i);
+			if (!window || window->IsHidden()) continue;
+			if (x >= window->X() && x < window->X() + window->Width() &&
+			    y >= window->Y() && y < window->Y() + window->Height())
+			{
+				return window == static_cast<aui_Region *>(g_background);
+			}
+		}
+		return false;
+	}
+
 	int Find(SDL_FingerID id)
 	{
 		for (int i = 0; i < s_count; ++i)
@@ -291,8 +314,10 @@ namespace
 	{
 		if (s_mode == MODE_DRAG)
 		{
-			// The drag ends where the first finger is.
-			PushButton(s_fingers[0].x, s_fingers[0].y, SDL_BUTTON_LEFT, false);
+			// The drag ends where it began: ending it under the first finger
+			// gave a dragged unit a move order the player did not mean.
+			PushMotion(s_startX, s_startY, SDL_BUTTON_LMASK);
+			PushButton(s_startX, s_startY, SDL_BUTTON_LEFT, false);
 		}
 		s_mode      = MODE_GESTURE;
 		s_gestureX  = 0.5f * (s_fingers[0].x + s_fingers[1].x);
@@ -467,6 +492,7 @@ void touch_HandleEvent(SDL_Event const & event)
 			s_startX    = x;
 			s_startY    = y;
 			s_startTime = SDL_GetTicks();
+			s_heldOnMap = false;
 			PushMotion(x, y, 0);
 		}
 		else if (s_count == 2 && (s_mode == MODE_PENDING || s_mode == MODE_DRAG || s_mode == MODE_LONG || s_mode == MODE_PAN))
@@ -535,7 +561,7 @@ void touch_HandleEvent(SDL_Event const & event)
 		{
 			EndPinch();
 		}
-		else if (s_mode == MODE_PENDING)
+		else if (s_mode == MODE_PENDING && !s_heldOnMap)
 		{
 			Click(s_startX, s_startY, SDL_BUTTON_LEFT);
 		}
@@ -562,8 +588,14 @@ void touch_HandleEvent(SDL_Event const & event)
 
 void touch_Frame()
 {
-	if (s_mode == MODE_PENDING && SDL_GetTicks() - s_startTime >= k_LONG_PRESS_MS)
+	if (s_mode == MODE_PENDING && !s_heldOnMap && SDL_GetTicks() - s_startTime >= k_LONG_PRESS_MS)
 	{
+		if (LongPressWouldMove(s_startX, s_startY))
+		{
+			// Still pending: moving the finger pans; lifting it does nothing.
+			s_heldOnMap = true;
+			return;
+		}
 		Click(s_startX, s_startY, SDL_BUTTON_RIGHT);
 		s_mode = MODE_LONG;
 	}
