@@ -433,13 +433,6 @@ extern Background * g_background;
 
 static Uint32 s_frameShowStart = 0;   // frame rate log
 
-// The map alone (the background window's surface) for a pinch: stretching
-// the whole frame also stretched copies of the menus over the map.
-static SDL_Texture *  s_pinchTexture  = NULL;
-static SDL_Renderer * s_pinchRenderer = NULL;
-static int            s_pinchWidth    = 0;
-static int            s_pinchHeight   = 0;
-
 // The game draws its screen several times in each pass of its main loop,
 // and each time the whole frame went to the graphics chip: on a tablet
 // about 130 times a second at 6 ms each, most of the game's time, for a
@@ -506,47 +499,12 @@ AUI_ERRCODE aui_SDLUI::SDLDrawScreen( void )
 		float const fx = pinchX;
 		float const fy = pinchY;
 
-		aui_Surface * mapSurface = g_background ? g_background->TheSurface() : NULL;
-		if (mapSurface && mapSurface->Buffer())
-		{
-			// The map's own picture, stretched with its window around the
-			// point between the fingers.
-			int const textureWidth  = int(mapSurface->Width());
-			int const textureHeight = int(mapSurface->Height());
-			if (!s_pinchTexture || s_pinchRenderer != m_SDLRenderer ||
-			    s_pinchWidth != textureWidth || s_pinchHeight != textureHeight)
-			{
-				if (s_pinchTexture && s_pinchRenderer == m_SDLRenderer) SDL_DestroyTexture(s_pinchTexture);
-				s_pinchTexture  = SDL_CreateTexture(m_SDLRenderer,
-					aui_SDLSurface::TransformSurfacePixelFormatToSDL(m_pixelFormat),
-					SDL_TEXTUREACCESS_STREAMING, textureWidth, textureHeight);
-				s_pinchRenderer = m_SDLRenderer;
-				s_pinchWidth    = textureWidth;
-				s_pinchHeight   = textureHeight;
-			}
-		}
-
-		if (mapSurface && mapSurface->Buffer() && s_pinchTexture)
-		{
-			SDL_UpdateTexture(s_pinchTexture, NULL, mapSurface->Buffer(), mapSurface->Pitch());
-			float const bx = float(g_background->X());
-			float const by = float(g_background->Y());
-			SDL_Rect stretched;
-			stretched.x = int(fx + (bx - fx) * pinchScale);
-			stretched.y = int(fy + (by - fy) * pinchScale);
-			stretched.w = int(g_background->Width()  * pinchScale);
-			stretched.h = int(g_background->Height() * pinchScale);
-			errcode = SDL_RenderCopy(m_SDLRenderer, s_pinchTexture, NULL, &stretched);
-		}
-		else
-		{
-			SDL_Rect stretched;
-			stretched.x = int(fx - fx * pinchScale);
-			stretched.y = int(fy - fy * pinchScale);
-			stretched.w = int(m_width  * pinchScale);
-			stretched.h = int(m_height * pinchScale);
-			errcode = SDL_RenderCopy(m_SDLRenderer, m_SDLTexture, NULL, &stretched);
-		}
+		SDL_Rect stretched;
+		stretched.x = int(fx - fx * pinchScale);
+		stretched.y = int(fy - fy * pinchScale);
+		stretched.w = int(m_width  * pinchScale);
+		stretched.h = int(m_height * pinchScale);
+		errcode = SDL_RenderCopy(m_SDLRenderer, m_SDLTexture, NULL, &stretched);
 
 		for (size_t i = 0; i < NumChildren(); ++i)
 		{
