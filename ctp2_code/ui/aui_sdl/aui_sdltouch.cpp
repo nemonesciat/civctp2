@@ -22,12 +22,18 @@
 #include "aui_switch.h"
 #include "aui_textfield.h"
 #include "aui_dropdown.h"
+#include "background.h"     // g_background: the map's window
+#include "SelItem.h"        // g_selected_item: a drag from the selected unit
+#include "Army.h"
+#include "World.h"          // g_theWorld: a wrapping map, for the zoom anchor
 
 extern CivApp *     g_civApp;
 extern TiledMap *   g_tiledMap;
 extern sint32       g_ScreenWidth;
 extern sint32       g_ScreenHeight;
 extern sint32       g_modalWindow;
+extern Background * g_background;
+extern World *      g_theWorld;
 
 namespace
 {
@@ -38,12 +44,18 @@ namespace
 	Uint32 const    k_LONG_PRESS_MS     = 500;
 	float const     k_PINCH_MIN         = 0.25f;   // the picture's stretch limits
 	float const     k_PINCH_MAX         = 4.0f;
+	// Two fingers only zoom when their spread changes this much (a swipe
+	// with two fingers always changes it a little), and not at all once
+	// they have moved this far together first: then the touch is a pan.
+	float const     k_PINCH_START       = 1.25f;
+	float const     k_PAN_LOCK          = 40.0f;
 
 	enum Mode
 	{
 		MODE_IDLE,      // no finger
 		MODE_PENDING,   // one finger down, not yet a tap, drag or long press
 		MODE_DRAG,      // one finger dragging, left button held
+		MODE_PAN,       // one finger moving the map
 		MODE_LONG,      // one finger held: the right click is done
 		MODE_GESTURE,   // two fingers: scroll and zoom
 		MODE_DONE       // a gesture ended: wait until every finger is up
@@ -68,6 +80,13 @@ namespace
 	float       s_pinchScale    = 1.0f;     // stretch of the map picture
 	float       s_panX          = 0.0f;     // pan waiting for touch_TakePan
 	float       s_panY          = 0.0f;
+	bool        s_pinching      = false;    // the spread passed k_PINCH_START
+	bool        s_panOnly       = false;    // moved k_PAN_LOCK first: no zoom
+	float       s_gestureStartX = 0.0f;     // centroid when two fingers began
+	float       s_gestureStartY = 0.0f;
+	bool        s_heldOnMap     = false;    // held with a unit selected: no click
+	float       s_lastX         = 0.0f;     // the finger at the last one-finger pan
+	float       s_lastY         = 0.0f;
 
 	void ToInterface(SDL_TouchFingerEvent const & f, float & x, float & y)
 	{
@@ -215,6 +234,66 @@ namespace
 		PushButton(x, y, button, false);
 	}
 
+	// A one-finger drag that starts on the map moves the map, unless it
+	// starts on the selected unit (dragging it out gives it a path, as with
+	// a mouse) or a game is not loaded. One on a window drags as a mouse.
+	bool DragMovesMap(float x, float y)
+	{
+		if (!g_civApp || !g_civApp->IsGameLoaded() || !g_tiledMap || !g_background || !g_ui) return false;
+		if (g_modalWindow > 0) return false;
+
+		// The top window under the finger must be the map's.
+		for (size_t i = g_ui->NumChildren(); i-- > 0; )
+		{
+			aui_Region * window = g_ui->GetChildByIndex(i);
+			if (!window || window->IsHidden()) continue;
+			if (x >= window->X() && x < window->X() + window->Width() &&
+			    y >= window->Y() && y < window->Y() + window->Height())
+			{
+				if (window != static_cast<aui_Region *>(g_background)) return false;
+				break;
+			}
+		}
+
+		Army army;
+		if (g_selected_item && g_selected_item->GetSelectedArmy(army) && army.IsValid())
+		{
+			POINT point;
+			point.x = g_tiledMap->LogicalToMap(sint32(x) - g_background->X());
+			point.y = g_tiledMap->LogicalToMap(sint32(y) - g_background->Y());
+			MapPoint tile;
+			MapPoint armyPos;
+			army.GetPos(armyPos);
+			if (g_tiledMap->MousePointToTilePos(point, tile) && tile == armyPos)
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	// A long press is a right click, which with a unit selected means "move
+	// here": a finger resting before a pan sent the unit away. On the map
+	// with a unit selected it does nothing instead.
+	bool LongPressWouldMove(float x, float y)
+	{
+		if (!g_civApp || !g_civApp->IsGameLoaded() || !g_background || !g_ui || g_modalWindow > 0) return false;
+		Army army;
+		if (!g_selected_item || !g_selected_item->GetSelectedArmy(army) || !army.IsValid()) return false;
+
+		for (size_t i = g_ui->NumChildren(); i-- > 0; )
+		{
+			aui_Region * window = g_ui->GetChildByIndex(i);
+			if (!window || window->IsHidden()) continue;
+			if (x >= window->X() && x < window->X() + window->Width() &&
+			    y >= window->Y() && y < window->Y() + window->Height())
+			{
+				return window == static_cast<aui_Region *>(g_background);
+			}
+		}
+		return false;
+	}
+
 	int Find(SDL_FingerID id)
 	{
 		for (int i = 0; i < s_count; ++i)
@@ -235,14 +314,32 @@ namespace
 	{
 		if (s_mode == MODE_DRAG)
 		{
-			// The drag ends where the first finger is.
-			PushButton(s_fingers[0].x, s_fingers[0].y, SDL_BUTTON_LEFT, false);
+			// The drag ends where it began: ending it under the first finger
+			// gave a dragged unit a move order the player did not mean.
+			PushMotion(s_startX, s_startY, SDL_BUTTON_LMASK);
+			PushButton(s_startX, s_startY, SDL_BUTTON_LEFT, false);
 		}
 		s_mode      = MODE_GESTURE;
 		s_gestureX  = 0.5f * (s_fingers[0].x + s_fingers[1].x);
 		s_gestureY  = 0.5f * (s_fingers[0].y + s_fingers[1].y);
 		s_pinchStart = Distance();
 		s_pinchScale = 1.0f;
+		s_pinching   = false;
+		s_panOnly    = false;
+		s_gestureStartX = s_gestureX;
+		s_gestureStartY = s_gestureY;
+	}
+
+	// Where a screen point is on the map, in tile columns and half rows
+	// (fractions included): the view's first column and row are at the
+	// screen's left and top, less the smooth-scroll offset (PlaceBackground).
+	void MapPosition(float sx, float sy, double & column, double & row)
+	{
+		RECT const & view = g_tiledMap->GetMapViewRect();
+		double const columnWidth = g_tiledMap->MapToLogical(g_tiledMap->GetZoomTilePixelWidth());
+		double const rowHeight   = g_tiledMap->MapToLogical(g_tiledMap->GetZoomTilePixelHeight() / 2);
+		column = view.left + (sx + g_tiledMap->GetPanX()) / columnWidth;
+		row    = view.top  + (sy + g_tiledMap->GetPanY()) / rowHeight;
 	}
 
 	// The tile width the map shows, in interface pixels.
@@ -263,6 +360,10 @@ namespace
 		float const before = TileWidth();
 		float const target = before * scale;
 		if (before <= 0.0f) return;
+
+		// The map position under the fingers, to put back under them.
+		double anchorColumn, anchorRow;
+		MapPosition(s_gestureX, s_gestureY, anchorColumn, anchorRow);
 
 		float best = before;
 		if (scale > 1.0f)
@@ -294,13 +395,31 @@ namespace
 			}
 		}
 
-		float const ratio = best / before;
-		if (ratio != 1.0f)
+		if (best != before)
 		{
-			// A point o from the middle is now o * ratio away: pan back by
-			// o * (ratio - 1) (touch_TakePan's caller pans by minus).
-			s_panX -= (s_gestureX - 0.5f * g_ScreenWidth)  * (ratio - 1.0f);
-			s_panY -= (s_gestureY - 0.5f * g_ScreenHeight) * (ratio - 1.0f);
+			// The zoom recentres on a whole tile; pan so that the map
+			// position that was under the fingers is under them again
+			// (touch_TakePan's caller pans by minus).
+			double column, row;
+			MapPosition(s_gestureX, s_gestureY, column, row);
+			double columns = anchorColumn - column;
+			double rows    = anchorRow - row;
+			if (g_theWorld && g_theWorld->IsXwrap())
+			{
+				double const w = g_theWorld->GetXWidth();
+				while (columns >  w / 2) columns -= w;
+				while (columns < -w / 2) columns += w;
+			}
+			if (g_theWorld && g_theWorld->IsYwrap())
+			{
+				double const h = g_theWorld->GetYHeight();
+				while (rows >  h / 2) rows -= h;
+				while (rows < -h / 2) rows += h;
+			}
+			double const columnWidth = g_tiledMap->MapToLogical(g_tiledMap->GetZoomTilePixelWidth());
+			double const rowHeight   = g_tiledMap->MapToLogical(g_tiledMap->GetZoomTilePixelHeight() / 2);
+			s_panX -= float(columns * columnWidth);
+			s_panY -= float(rows    * rowHeight);
 		}
 	}
 
@@ -318,6 +437,25 @@ namespace
 		{
 			s_pinchStart = d;
 			return;
+		}
+
+		if (!s_pinching)
+		{
+			// A pan until the spread clearly changes; once the fingers have
+			// moved together far enough first, a pan to the end.
+			if (!s_panOnly &&
+			    (std::fabs(cx - s_gestureStartX) > k_PAN_LOCK || std::fabs(cy - s_gestureStartY) > k_PAN_LOCK))
+			{
+				s_panOnly = true;
+			}
+			float const ratio = d / s_pinchStart;
+			if (s_panOnly || (ratio < k_PINCH_START && ratio > 1.0f / k_PINCH_START))
+			{
+				return;
+			}
+			// The zoom starts from here, without a jump.
+			s_pinching   = true;
+			s_pinchStart = d;
 		}
 		s_pinchScale = std::min(k_PINCH_MAX, std::max(k_PINCH_MIN, d / s_pinchStart));
 	}
@@ -354,9 +492,10 @@ void touch_HandleEvent(SDL_Event const & event)
 			s_startX    = x;
 			s_startY    = y;
 			s_startTime = SDL_GetTicks();
+			s_heldOnMap = false;
 			PushMotion(x, y, 0);
 		}
-		else if (s_count == 2 && (s_mode == MODE_PENDING || s_mode == MODE_DRAG || s_mode == MODE_LONG))
+		else if (s_count == 2 && (s_mode == MODE_PENDING || s_mode == MODE_DRAG || s_mode == MODE_LONG || s_mode == MODE_PAN))
 		{
 			StartGesture();
 		}
@@ -373,11 +512,30 @@ void touch_HandleEvent(SDL_Event const & event)
 		{
 			if (std::fabs(x - s_startX) > k_TAP_SLOP || std::fabs(y - s_startY) > k_TAP_SLOP)
 			{
-				PushMotion(s_startX, s_startY, 0);
-				PushButton(s_startX, s_startY, SDL_BUTTON_LEFT, true);
-				PushMotion(x, y, SDL_BUTTON_LMASK);
-				s_mode = MODE_DRAG;
+				if (DragMovesMap(s_startX, s_startY))
+				{
+					// The map follows the finger from where it is now.
+					s_mode   = MODE_PAN;
+					s_panX  += x - s_startX;
+					s_panY  += y - s_startY;
+					s_lastX  = x;
+					s_lastY  = y;
+				}
+				else
+				{
+					PushMotion(s_startX, s_startY, 0);
+					PushButton(s_startX, s_startY, SDL_BUTTON_LEFT, true);
+					PushMotion(x, y, SDL_BUTTON_LMASK);
+					s_mode = MODE_DRAG;
+				}
 			}
+		}
+		else if (s_mode == MODE_PAN)
+		{
+			s_panX += x - s_lastX;
+			s_panY += y - s_lastY;
+			s_lastX = x;
+			s_lastY = y;
 		}
 		else if (s_mode == MODE_DRAG)
 		{
@@ -403,7 +561,7 @@ void touch_HandleEvent(SDL_Event const & event)
 		{
 			EndPinch();
 		}
-		else if (s_mode == MODE_PENDING)
+		else if (s_mode == MODE_PENDING && !s_heldOnMap)
 		{
 			Click(s_startX, s_startY, SDL_BUTTON_LEFT);
 		}
@@ -430,8 +588,14 @@ void touch_HandleEvent(SDL_Event const & event)
 
 void touch_Frame()
 {
-	if (s_mode == MODE_PENDING && SDL_GetTicks() - s_startTime >= k_LONG_PRESS_MS)
+	if (s_mode == MODE_PENDING && !s_heldOnMap && SDL_GetTicks() - s_startTime >= k_LONG_PRESS_MS)
 	{
+		if (LongPressWouldMove(s_startX, s_startY))
+		{
+			// Still pending: moving the finger pans; lifting it does nothing.
+			s_heldOnMap = true;
+			return;
+		}
 		Click(s_startX, s_startY, SDL_BUTTON_RIGHT);
 		s_mode = MODE_LONG;
 	}

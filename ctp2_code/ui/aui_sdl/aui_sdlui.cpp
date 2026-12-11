@@ -506,6 +506,23 @@ AUI_ERRCODE aui_SDLUI::SDLDrawScreen( void )
 		stretched.h = int(m_height * pinchScale);
 		errcode = SDL_RenderCopy(m_SDLRenderer, m_SDLTexture, NULL, &stretched);
 
+		// The frame holds the windows too: their stretched copies would show
+		// over the map (relics of the menus). Black where each copy lands;
+		// the windows themselves go back on top at their own size below.
+		SDL_SetRenderDrawColor(m_SDLRenderer, 0, 0, 0, 255);
+		for (size_t i = 0; i < NumChildren(); ++i)
+		{
+			aui_Region * window = GetChildByIndex(i);
+			if (!window || window->IsHidden() || window == static_cast<aui_Region *>(g_background)) continue;
+
+			SDL_Rect copy;
+			copy.x = int(fx + (float(window->X()) - fx) * pinchScale);
+			copy.y = int(fy + (float(window->Y()) - fy) * pinchScale);
+			copy.w = int(window->Width()  * pinchScale) + 1;
+			copy.h = int(window->Height() * pinchScale) + 1;
+			SDL_RenderFillRect(m_SDLRenderer, &copy);
+		}
+
 		for (size_t i = 0; i < NumChildren(); ++i)
 		{
 			aui_Region * window = GetChildByIndex(i);
