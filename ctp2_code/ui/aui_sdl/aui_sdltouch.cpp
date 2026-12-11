@@ -25,6 +25,7 @@
 #include "background.h"     // g_background: the map's window
 #include "SelItem.h"        // g_selected_item: a drag from the selected unit
 #include "Army.h"
+#include "World.h"          // g_theWorld: a wrapping map, for the zoom anchor
 
 extern CivApp *     g_civApp;
 extern TiledMap *   g_tiledMap;
@@ -32,6 +33,7 @@ extern sint32       g_ScreenWidth;
 extern sint32       g_ScreenHeight;
 extern sint32       g_modalWindow;
 extern Background * g_background;
+extern World *      g_theWorld;
 
 namespace
 {
@@ -303,6 +305,18 @@ namespace
 		s_gestureStartY = s_gestureY;
 	}
 
+	// Where a screen point is on the map, in tile columns and half rows
+	// (fractions included): the view's first column and row are at the
+	// screen's left and top, less the smooth-scroll offset (PlaceBackground).
+	void MapPosition(float sx, float sy, double & column, double & row)
+	{
+		RECT const & view = g_tiledMap->GetMapViewRect();
+		double const columnWidth = g_tiledMap->MapToLogical(g_tiledMap->GetZoomTilePixelWidth());
+		double const rowHeight   = g_tiledMap->MapToLogical(g_tiledMap->GetZoomTilePixelHeight() / 2);
+		column = view.left + (sx + g_tiledMap->GetPanX()) / columnWidth;
+		row    = view.top  + (sy + g_tiledMap->GetPanY()) / rowHeight;
+	}
+
 	// The tile width the map shows, in interface pixels.
 	float TileWidth()
 	{
@@ -321,6 +335,10 @@ namespace
 		float const before = TileWidth();
 		float const target = before * scale;
 		if (before <= 0.0f) return;
+
+		// The map position under the fingers, to put back under them.
+		double anchorColumn, anchorRow;
+		MapPosition(s_gestureX, s_gestureY, anchorColumn, anchorRow);
 
 		float best = before;
 		if (scale > 1.0f)
@@ -352,13 +370,31 @@ namespace
 			}
 		}
 
-		float const ratio = best / before;
-		if (ratio != 1.0f)
+		if (best != before)
 		{
-			// A point o from the middle is now o * ratio away: pan back by
-			// o * (ratio - 1) (touch_TakePan's caller pans by minus).
-			s_panX -= (s_gestureX - 0.5f * g_ScreenWidth)  * (ratio - 1.0f);
-			s_panY -= (s_gestureY - 0.5f * g_ScreenHeight) * (ratio - 1.0f);
+			// The zoom recentres on a whole tile; pan so that the map
+			// position that was under the fingers is under them again
+			// (touch_TakePan's caller pans by minus).
+			double column, row;
+			MapPosition(s_gestureX, s_gestureY, column, row);
+			double columns = anchorColumn - column;
+			double rows    = anchorRow - row;
+			if (g_theWorld && g_theWorld->IsXwrap())
+			{
+				double const w = g_theWorld->GetXWidth();
+				while (columns >  w / 2) columns -= w;
+				while (columns < -w / 2) columns += w;
+			}
+			if (g_theWorld && g_theWorld->IsYwrap())
+			{
+				double const h = g_theWorld->GetYHeight();
+				while (rows >  h / 2) rows -= h;
+				while (rows < -h / 2) rows += h;
+			}
+			double const columnWidth = g_tiledMap->MapToLogical(g_tiledMap->GetZoomTilePixelWidth());
+			double const rowHeight   = g_tiledMap->MapToLogical(g_tiledMap->GetZoomTilePixelHeight() / 2);
+			s_panX -= float(columns * columnWidth);
+			s_panY -= float(rows    * rowHeight);
 		}
 	}
 
